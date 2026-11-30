@@ -53,14 +53,14 @@
 if stdenv.hostPlatform.isDarwin then
   stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "dbx-desktop";
-    version = "0.6.65-beta.20261103.1";
+    version = "0.6.76-beta.20261128.1";
     # 上游 release tag 与资产名中的版本可能不同（tag v0.6.65 对应资产
     # DBX_0.6.65-beta.20261103.1_arm64.app.tar.gz），故单独声明 tag。
-    releaseTag = "0.6.65";
+    releaseTag = "0.6.76";
 
     src = fetchurl {
       url = "https://github.com/t8y2/dbx/releases/download/v${finalAttrs.releaseTag}/DBX_${finalAttrs.version}_arm64.app.tar.gz";
-      hash = "sha256-ELzKyBkMOC+v2rJiwzaCrigQYtoHb0JJxMydHuHqb3s=";
+      hash = "sha256-lXFsYTsjpDo5Pr6dAOJkzFu0Y8tJAIlAW/z21tX2mu0=";
     };
 
     sourceRoot = ".";
@@ -89,14 +89,14 @@ if stdenv.hostPlatform.isDarwin then
 else
   rustPlatform.buildRustPackage (finalAttrs: {
     pname = "dbx-desktop";
-    version = "0.6.65-beta.20261103.1";
+    version = "0.6.76-beta.20261128.1";
 
     # 上游 release tag 对应的 commit；version/rev/hash 由本目录 update.sh 自动更新
     src = fetchFromGitHub {
       owner = "t8y2";
       repo = "dbx";
-      rev = "8e080e9717c08c7e6a3c08ae1fbf34f1847ff034";
-      hash = "sha256-e8o79zQhM+Fyb1cfauYb9BMaJeaNu+IEJIwhLkrjm/M=";
+      rev = "a67eb717975460d48e40f8c599a257af3f77fdfe";
+      hash = "sha256-UiYzUdezHTs7dtwODjiyYVf2CQdVQwdPEeiQneIwUlU=";
     };
 
     # 上游 packageManager 为 pnpm@10.34.x，其 package.json 里的 pnpm.overrides
@@ -110,7 +110,7 @@ else
       inherit (finalAttrs) pname version src;
       pnpm = pnpm_10;
       fetcherVersion = 4;
-      hash = "sha256-pMa7AX2g0zLlOviY6neTZBMki4JRMR4ffl9NMIf3uSo=";
+      hash = "sha256-1brSXmpcb4ShGmn5vQxMloO+ebALa8ynPe4iKMcMBqA=";
     };
 
     cargoLock = {
@@ -119,8 +119,8 @@ else
       outputHashes = {
         "libsqlite3-hotbundle-1.510300.0" = "sha256-X/DWDF+myQOArYz7131v4y3z6pLO1fuJ202qTGhh78I=";
         "mysql_common-0.38.0" = "sha256-fw1rDLNh0BByLHjS8Cgc7KQxdj3N51HVMHXvRyETsas=";
-        "mysql_async-0.37.0" = "sha256-zIMZitF9fU6wkeuGAv4LJv80bCWbvmUkgQ1/G5MjDv8=";
-        "tokio-postgres-0.7.18" = "sha256-ybf+2siiLokb2iylFEhmLAFCFmbjSKF+zNdH93LggkM=";
+        "mysql_async-0.37.0" = "sha256-7+jbV4FeWEMx06dfEhH5JMw4gi3CerYFDhLRBFpV9cQ=";
+        "tokio-postgres-0.7.18" = "sha256-xQTCKohHIAKneHGeoAuMMsqWkbwMjNVPNuJGCcJIDNY=";
       };
     };
 
