@@ -18,7 +18,13 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 构建验证要编译 dbx-desktop 这类 Tauri/Rust 包：2026-11-02 那次在本 runner 上
+    # 用了 49 分钟，本地 16 线程从零编译 0.6.76 用了 78 分钟；再加上 FOD 重建的
+    # 10-15 分钟，60 分钟不够用（超时会把本轮更新整个丢掉，包停在旧版本）。
+    timeout-minutes: 120
+    outputs:
+      # 停在旧版本、需要人工处理的包；由下面的 `blocked` job 置红。
+      blocked: ${{ steps.blocked.outputs.blocked }}
     steps:
       - uses: actions/checkout@v4
 
@@ -114,15 +120,10 @@ jobs:
         if: steps.changes.outputs.updated == 'true'
         env:
           GOTIFY_TOKEN: ${{ secrets.GOTIFY_TOKEN }}
-          FAILED: ${{ steps.verify.outputs.failed }}
         run: |
-          msg="自定义包（package.nix）已更新并通过构建验证，详见 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          if [ -n "$FAILED" ]; then
-            msg="$msg；以下包构建失败已回退，需人工处理:$FAILED"
-          fi
           curl -sf -X POST "https://gotify.zineyu.cn/message?token=$GOTIFY_TOKEN" \
             -F "title=自定义包已更新" \
-            -F "message=$msg" \
+            -F "message=自定义包（package.nix）已更新并通过构建验证，详见 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             -F "priority=5"
 
       - name: Notify failure via Gotify
@@ -148,14 +149,48 @@ jobs:
             -F "message=以下包的 updateScript 执行失败，本次未更新，需人工处理: $FAILED_SCRIPTS；详见 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             -F "priority=8"
 
-      # 通知发完之后再置红：失败要么来自 updateScript，要么来自构建验证，
-      # 两者都意味着有包停在旧版本上。此前只用 ::warning:: 标注，job 保持绿色，
-      # 检测完全依赖 Gotify 推送。
-      - name: Fail when some packages were not updated
-        if: steps.update_scripts.outputs.failed != '' || steps.verify.outputs.failed != ''
+      # 停更清单：失败要么来自 updateScript，要么来自构建验证，两者都意味着有包停在
+      # 旧版本上。此前只用 ::warning:: 标注、job 保持绿色，检测完全依赖 Gotify 推送
+      # ——这正是 dbx-desktop 静默停更 18 天的原因。
+      # 置红交给独立的 `blocked` job：本 job 因此能跑完（其它包照常提交、通知照常
+      # 发出），workflow 的失败点也只剩一个名字明确的 job。
+      - name: Record packages stuck on an old version
+        id: blocked
         env:
           FAILED_SCRIPTS: ${{ steps.update_scripts.outputs.failed }}
           FAILED_BUILDS: ${{ steps.verify.outputs.failed }}
         run: |
-          echo "::error::更新未完成：updateScript 失败=[$FAILED_SCRIPTS] 构建失败=[$FAILED_BUILDS]"
+          blocked="${FAILED_SCRIPTS} ${FAILED_BUILDS}"
+          echo "blocked=${blocked# }" >> "$GITHUB_OUTPUT"
+          if [[ -n "${blocked// /}" ]]; then
+            echo "::error::以下包停在旧版本：updateScript 失败=[$FAILED_SCRIPTS] 构建失败=[$FAILED_BUILDS]"
+          fi
+
+      # 单独一条通知：上面两条只在"有提交"或"updateScript 失败"时才会发，而这种
+      # 情况（改完又全部回退）以前什么也不发。
+      - name: Notify packages stuck on an old version via Gotify
+        if: steps.blocked.outputs.blocked != ''
+        env:
+          GOTIFY_TOKEN: ${{ secrets.GOTIFY_TOKEN }}
+          BLOCKED: ${{ steps.blocked.outputs.blocked }}
+        run: |
+          curl -sf -X POST "https://gotify.zineyu.cn/message?token=$GOTIFY_TOKEN" \
+            -F "title=自定义包停在旧版本" \
+            -F "message=以下包未能自动更新（updateScript 或构建验证失败），需人工处理: $BLOCKED；详见 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            -F "priority=8"
+
+  # 停更的包单独置红：一个包的 hash 修不好时，update job 仍能跑完并推送其它包的
+  # 更新，workflow 的失败点也只剩这一个 job（名字即结论）。
+  blocked:
+    name: blocked packages
+    needs: update
+    if: needs.update.outputs.blocked != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail on packages stuck on an old version
+        env:
+          BLOCKED: ${{ needs.update.outputs.blocked }}
+        run: |
+          echo "::error::以下包停在旧版本，需要人工处理: $BLOCKED"
           exit 1

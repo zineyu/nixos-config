@@ -33,3 +33,27 @@
   `nix flake prefetch --json . >/dev/null` 一行；helper 本身保留（它仍是这四个配方的唯一
   更新入口）。改完 `nix run .#jj-bond.updateScript` 应仍以 `Not updating version, already …`
   正常退出。
+
+## dbx-desktop 的 `repair_fods` 只修真正失效的那条 FOD
+
+- **为什么**：`pkgs/dbx-desktop/update.sh` 的 `repair_fods` 无条件对 `src` 与
+  `pnpmDeps` 各做一次「置 fake hash → 重建 → 解析 got:」，而 `fix_fod_hash` 必然绕过
+  缓存：即使只有 `cargoLock.outputHashes` 失效（上游改 git 依赖的常见情形），也会重新
+  下载全部 pnpm 依赖，单次约 10-15 分钟。`update` job 的 60 分钟 budget 被这种全量
+  重建吃掉了大半。
+- **怎么改**：先 `nix build .#dbx-desktop.src --no-link`（`pnpmDeps` 同理）判断是否真的
+  失效，只在失败时才走 `fix_fod_hash`；`nix build .#dbx-desktop` 的首个失败点也可以用来
+  只修那一条。
+
+## nix-update 偶尔不刷新 `cargoHash`
+
+- **为什么**：2026-11-29 的 update-pkgs 里 `jj-bond` 0.1.9 → 0.1.10 只更新了 `version`
+  与 `src.hash`，`cargoHash` 仍是 0.1.9 的值，构建报
+  `hash mismatch in fixed-output derivation '…-jj-bond-0.1.10-vendor-staging.drv'`。
+  本地重放 5 次复现 1 次，属偶发：nix-update 用
+  `cargoDeps.vendorStaging` 的 prefetch 求新 hash，这一步有时没有写回配方。
+- **暂时对策**：`update` job 的构建验证会拦下这种配方并回退，包停在旧版本，
+  `blocked` job 置红。
+- **怎么改**：在 `lib/mkUpdateScript.nix` 的 `nix-update --flake` 之后加一条断言
+  （例如 `nix build .#<attr>.cargoDeps.vendorStaging --no-link`），失败即让
+  updateScript 退出非零，把问题暴露成本次运行失败而不是写出不可构建的配方。

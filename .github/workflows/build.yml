@@ -76,10 +76,30 @@ jobs:
         run: nix build .#checks.x86_64-linux.lint -L
 
       # deploy-rs 的 deployChecks 只有一个 `nix flake check` 会求值它，而 update.yml 里
-      # 那次只在 flake.lock 变化时跑。--no-build 只求值不构建闭包：手改 deploy.nodes
+      # 那次只在 flake.lock 变化时跑。这里只求值 deploy 节点与 checks：手改 deploy.nodes
       # 的结构错误（缺 profiles、hostname 拼错）因此立刻失败，成本仍是秒级。
+      #
+      # 不要用 `nix flake check --no-build`：它会把 packages.<host>（整台桌面机闭包）
+      # 一起求值，而 dbx-desktop 的 cargoLock.lockFile 指向 fetchFromGitHub 的产物，
+      # 求值期需要 IFD（import-cargo-lock.nix 的 readFile）。--no-build 是只读求值
+      # （不写 .drv、不构建），IFD 在全新 runner 上必然失败：
+      #   error: path '/nix/store/…-source.drv' is not valid
+      # 与该文件内容无关，lint job 因此每天必红。deploy 节点（aliyun-01，无 gui）
+      # 不依赖这些包，定向求值仍然覆盖本步骤原意。
       - name: Check deploy nodes evaluate
-        run: nix flake check --no-build
+        run: |
+          set -euo pipefail
+          nodes=$(nix eval --json .#deploy.nodes --apply builtins.attrNames)
+          echo "deploy nodes: $nodes"
+          for node in $(jq -r '.[]' <<<"$nodes"); do
+            nix eval --raw ".#deploy.nodes.$node.profiles.system.path.drvPath"
+          done
+          # deployChecks（deploy-schema / deploy-activate）与 lint 都在 checks 里
+          checks=$(nix eval --json .#checks.x86_64-linux --apply builtins.attrNames)
+          echo "checks: $checks"
+          for check in $(jq -r '.[]' <<<"$checks"); do
+            nix eval --raw ".#checks.x86_64-linux.$check.drvPath"
+          done
 
   build:
     needs: inventory

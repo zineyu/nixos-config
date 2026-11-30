@@ -54,10 +54,94 @@ fix_fod_hash() {
   echo "$attr hash -> $got"
 }
 
-# cargoLock.outputHashes：上游 bump Cargo.lock 中的 git 依赖时，
-# cargoDeps FOD 会对每条 checkout 报 hash mismatch（drv 名即 outputHashes 键），逐条修复
+# 列出 Cargo.lock 里 git 依赖的 outputHashes 键与 source（每行 "键<TAB>source"）。
+# nixpkgs 的 importCargoLock 用 "name-version" 索引 outputHashes
+# （pkgs/build-support/rust/import-cargo-lock.nix 的 nameGitSha）。
+cargo_git_deps() {
+  awk '
+    function flush() {
+      if (name != "" && source ~ /^git\+/) print name "-" version "\t" source
+      name = ""; version = ""; source = ""
+    }
+    /^\[\[package\]\]$/ { flush(); next }
+    /^name = /    { name = $0;    sub(/^name = "/, "", name);       sub(/"$/, "", name) }
+    /^version = / { version = $0; sub(/^version = "/, "", version);  sub(/"$/, "", version) }
+    /^source = /  { source = $0;  sub(/^source = "/, "", source);    sub(/"$/, "", source) }
+    END { flush() }
+  ' "$1"
+}
+
+# 把构建日志里的 FOD drv 名映射到 package.nix 的 outputHashes 键。
+# drv 名是 fetchgit 的 "<名字>-<rev 前 7 位>"，名字可能是 crate 名
+# （mysql_async-4cd84d8），也可能是仓库名（tokio-postgres-gaussdb-5aee0b0，同一
+# checkout 的 3 个 crate 共用一个 rev），而键是 Cargo.lock 的 "<crate>-<version>"
+# （mysql_async-0.37.0）。直接把 drv 名当键会让写回静默失效，留下旧 hash。
+output_hash_key() {
+  local drv="$1" lockfile="$2" file="$3"
+  local key source crate shortrev pass i
+  local keys=() sources=() cand_keys=() cand_sources=()
+  while IFS=$'\t' read -r key source; do
+    [[ -z "$key" ]] && continue
+    # drv 名本身就是 name-version 时直接用
+    if [[ "$key" == "$drv" ]]; then
+      printf '%s\n' "$key"
+      return 0
+    fi
+    keys+=("$key")
+    sources+=("$source")
+  done < <(cargo_git_deps "$lockfile")
+
+  shortrev=$(grep -oE '[0-9a-f]{7,}$' <<<"$drv" || true)
+  crate=$(sed -E 's/-[0-9a-f]{7,}$//' <<<"$drv")
+  # 先按 rev 前缀认 checkout，认不出退回到 crate 名前缀
+  for pass in rev crate; do
+    for i in "${!keys[@]}"; do
+      if [[ "$pass" == rev ]]; then
+        [[ -n "$shortrev" && "${sources[$i]}" == *"$shortrev"* ]] || continue
+      else
+        [[ "${keys[$i]}" == "$crate"-* ]] || continue
+      fi
+      cand_keys+=("${keys[$i]}")
+      cand_sources+=("${sources[$i]}")
+    done
+    if (( ${#cand_keys[@]} > 0 )); then
+      break
+    fi
+  done
+
+  if (( ${#cand_keys[@]} == 0 )); then
+    echo "error: 无法把 $drv 映射到 cargoLock.outputHashes 键（Cargo.lock 里没有匹配的 git 依赖）" >&2
+    return 1
+  fi
+  # nixpkgs 把 outputHashes 按 rev 索引，所以候选必须是同一个 checkout，
+  # 否则写回哪一条都不能确定。
+  for i in "${!cand_sources[@]}"; do
+    if [[ "${cand_sources[$i]}" != "${cand_sources[0]}" ]]; then
+      echo "error: $drv 对应多个 checkout，无法确定 outputHashes 键（候选: ${cand_keys[*]}）" >&2
+      return 1
+    fi
+  done
+  # 同一个 checkout 的多个 crate 共用一条 hash：优先就地更新 package.nix 里
+  # 已有的键，否则同一个 rev 会多出第二条（"hash specified twice"）。
+  for i in "${!cand_keys[@]}"; do
+    if grep -qF "\"${cand_keys[$i]}\" = \"sha256-" "$file"; then
+      printf '%s\n' "${cand_keys[$i]}"
+      return 0
+    fi
+  done
+  printf '%s\n' "${cand_keys[0]}"
+}
+
+# cargoLock.outputHashes：上游 bump Cargo.lock 中的 git 依赖时，cargoDeps 的每次
+# checkout 都会报一条 hash mismatch，按 Cargo.lock 反查键名后逐条写回。
 fix_cargo_hashes() {
-  local log key got
+  local log drv key got lockfile before after
+  # Cargo.lock 只在 src 产物里，取 outPath 再读（src 是 FOD，上一步已建好）
+  lockfile="$(nix build "$FLAKE_ROOT#dbx-desktop.src" --no-link --print-out-paths)/Cargo.lock"
+  if [[ ! -f "$lockfile" ]]; then
+    echo "error: 取不到 dbx-desktop 的 Cargo.lock（$lockfile）" >&2
+    exit 1
+  fi
   for _ in $(seq 1 10); do
     log=$(mktemp)
     if nix build "$FLAKE_ROOT#dbx-desktop.cargoDeps" --no-link --print-build-logs >"$log" 2>&1; then
@@ -65,18 +149,32 @@ fix_cargo_hashes() {
       return 0
     fi
     # `|| true` 同 fix_fod_hash：解析不到时由下面的判断打印完整日志再退出
-    key=$(grep -oE "fixed-output derivation '/nix/store/[a-z0-9]+-[^']+\.drv'" "$log" | head -1 | sed -E "s|.*-[0-9a-z]+-([^']+)\.drv'|\1|" || true)
+    # 只剥掉 store 路径前缀（hash 定长 32 位），不要用贪婪的 `.*-[0-9a-z]+-`：
+    # 那会把 postgres-protocol-5aee0b0 解析成 5aee0b0。
+    drv=$(grep -oE "fixed-output derivation '/nix/store/[a-z0-9]+-[^']+\.drv'" "$log" \
+      | head -1 \
+      | sed -E "s|^.*/nix/store/[0-9a-z]{32}-||; s|\.drv'$||" || true)
     got=$(grep -oE 'got:[[:space:]]*sha256-[A-Za-z0-9+/=]+' "$log" | tail -1 | grep -oE 'sha256-[A-Za-z0-9+/=]+' || true)
-    if [[ -z "$key" || -z "$got" ]]; then
+    if [[ -z "$drv" || -z "$got" ]]; then
       echo "error: cargoDeps 构建失败且无法自动解析 outputHashes，需人工处理" >&2
       cat "$log" >&2
       rm -f "$log"
       exit 1
     fi
     rm -f "$log"
-    sed -i -E "s|\"${key}\" = \"sha256-[^\"]+\";|\"${key}\" = \"${got}\";|" "$FILE"
+    key=$(output_hash_key "$drv" "$lockfile" "$FILE") || exit 1
+    before=$(sha256sum "$FILE" | cut -d' ' -f1)
+    perl -0pi -e "s|\Q\"$key\" = \"sha256-\E[^\"]+\";|\"$key\" = \"$got\";|" "$FILE"
+    after=$(sha256sum "$FILE" | cut -d' ' -f1)
+    if [[ "$before" == "$after" ]]; then
+      echo "error: 写回 outputHashes[$key] 失败（$FILE 未变化）" >&2
+      exit 1
+    fi
     echo "cargoLock.outputHashes[$key] -> $got"
   done
+  # 循环耗尽说明修复没有收敛：报错而不是静默成功（否则会提交不可构建的配方）
+  echo "error: cargoDeps 连续 10 轮仍无法构建，outputHashes 修复未收敛，需人工处理" >&2
+  exit 1
 }
 
 # 重建全部 FOD hash（幂等：hash 已正确时写回原值）。
