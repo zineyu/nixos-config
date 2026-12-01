@@ -12,7 +12,7 @@
 }:
 
 let
-  version = "1.6.6";
+  version = "1.6.7";
 
   # Upstream publishes self-contained per-platform bundles (bundled Node.js
   # runtime + JS lib + native Rust kernel addon).
@@ -27,10 +27,10 @@ let
       or (throw "codegraph: unsupported system ${stdenvNoCC.hostPlatform.system}");
 
   hashes = {
-    darwin-arm64 = "sha256-1ORTGXMq9jLyfBriHtdSNwgwyY00kBWHRDL26khrkYQ=";
-    darwin-x64 = "sha256-2VoddCy+ghmj8twR8f5ndAAwkuPjIXzg3aSacZ4baDc=";
-    linux-arm64 = "sha256-poNikSSfmkje8hQWnBL4J68OC2iY1agC4Wl/9gmdobE=";
-    linux-x64 = "sha256-F0HwDebGpaZmS2rhmx9YptRYIAjVLr0lNcstc4QQm7c=";
+    darwin-arm64 = "sha256-du0INexgXufDVCMlwzrzWOU/dduSgOrh7qZjb2L3VC4=";
+    darwin-x64 = "sha256-eUjf6kp01jv7aMcACR3onb03LnbEe6nOVv7LAhr6Qw4=";
+    linux-arm64 = "sha256-vBYoocGu1Y2wiXb8v38pfJoWa2oRLAnKCMWIVJxOTew=";
+    linux-x64 = "sha256-VZEL74BTmXxf/QIk6H1lQ6SY8K16wyBFj7M99mIhehY=";
   };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
