@@ -12,17 +12,18 @@ default:
 build host:
     nix build .#{{host}} -L
 
-# Switch a host configuration (requires confirmation in real use)
+# Switch a host configuration via nh (shows a closure diff, then activates).
+# nh elevates itself, so never prefix it with sudo.
 switch host:
-    sudo nixos-rebuild switch --flake .#{{host}}
+    nh os switch .#{{host}}
 
 # Build a Darwin host configuration without activating it
 build-darwin host:
     nix build .#darwinConfigurations.{{host}}.system
 
-# Switch a Darwin host configuration (requires confirmation in real use)
+# Switch a Darwin host configuration via nh (nh elevates itself; no sudo prefix)
 switch-darwin host:
-    sudo darwin-rebuild switch --flake .#{{host}}
+    nh darwin switch .#{{host}}
 # Run flake checks (formatting, deadnix, statix, eval)
 check:
     nix flake check --print-build-logs

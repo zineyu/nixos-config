@@ -288,6 +288,7 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 | `gnupg/` | GnuPG、gpg-agent 与 SSH agent，通过 sops-nix 导入私钥。 | `programs.gpg`、`services.gpg-agent`、自定义导入服务 |
 | `karabiner-elements/` | Karabiner-Elements 键盘配置（Darwin）。 | 包由 Homebrew cask 安装；`xdg.configFile` |
 | `mihomo/` | mihomo 代理内核的 CLI 本体（系统级部分见 `modules/shared/mihomo/`）。 | `home.packages`；与 `modules/shared/mihomo/` 读同一份 `config.yaml` |
+| `nh/` | nh（`nix-community/nh`）作为 `nixos-rebuild` / `darwin-rebuild` 的前端，属 User Environment 基线。 | `programs.nh`；不设 `flake` 系列选项（`NH_FLAKE` 等）——仓库位置只在桌面机上成立，nh 按 cwd 推断；不开 `clean`——NixOS 已有系统级 `nix.gc` |
 | `rime-ice/` | Rime Ice（雾凇拼音）输入法与 Squirrel 前端（Darwin）。 | `home.file`、`home.activation`；`pkgs/squirrel/` → `.#squirrel` |
 | `sops/` | sops 与 age 命令行工具。 | `home.packages` |
 | `ssh/` | SSH 客户端配置：sops 渲染的公网主机（如 `aliyun-01`）+ tailnet 成员别名 + 公钥授权。 | `sops.templates.ssh-hosts`、`~/.ssh/authorized_keys`（`vars.ssh.zinePublicKey`） |
