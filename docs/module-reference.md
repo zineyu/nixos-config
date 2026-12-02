@@ -139,7 +139,8 @@ Darwin host 的系统级模块。整棵树被 `lib/mkSystem.nix` 无条件导入
 
 | File | Purpose | Notable |
 |------|---------|---------|
-| `default.nix` | 广播入口：无条件导入 `sops.nix` 与 `../shared/` 的 Darwin 叶子，由各叶子自行门控。 | `../shared/tailscale/darwin.nix`（profile）、`../shared/sshd.nix`（profile）、`../shared/mihomo/darwin.nix`（platform） |
+| `default.nix` | 广播入口：无条件导入 `nix.nix`、`sops.nix` 与 `../shared/` 的 Darwin 叶子，由各叶子自行门控。 | `../shared/tailscale/darwin.nix`（profile）、`../shared/sshd.nix`（profile）、`../shared/mihomo/darwin.nix`（platform） |
+| `nix.nix` | nix 守护进程设置：每周 GC，删除 30 天前的旧 generation。 | `nix.gc`（launchd `StartCalendarInterval`，默认周日 03:15）；与 `modules/nixos/common/nix.nix` 的 `dates = "weekly"` 对齐 |
 | `sops.nix` | Darwin host 的 sops-nix 基础配置（age identity rootfs 副本）。 | `/var/lib/sops-nix/key.txt` |
 
 ---
