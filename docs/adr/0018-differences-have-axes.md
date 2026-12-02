@@ -70,9 +70,10 @@ Machine File（`hosts/<hostname>/home.nix`）成为**可选**文件，且只允�
 - `host.gates` / `host.facts` 是两个正交视图，不合并：`facts` 必填无默认，
   `gates` 恒存在默 false，两套策略由两个 lint 规则表达；也只有 1 处模块需要
   facts 的**值**（NVIDIA bus id），31 处只需要布尔。
-- 强制手段（`scripts/lint-structure.py`，R1–R5）是本 ADR 的机检部分：
+- 强制手段（`scripts/lint-structure.py`，R1–R4）是本 ADR 的机检部分：
   R1 模块禁 hostname 分支、R2 imports 不得引用 host metadata、R3 Machine File 只
-  允许 `zine.*`、R4 knob 必有 default、R5 Inventory 必有 facts。
+  允许 `zine.*`、R4 knob 必有 default。Inventory 的完整性不靠文本扫描：
+  `lib/mkSystem.nix` 的 `mkHost` 对缺失的轴与 `facts.gpu` 直接 throw。
 - 后续（ADR-0019）：`profile` / 场景轴已经成为独立轴（`host.profile`），不再
   当作 Tag；`desktop` / `server` / `wsl` 派生 gate 由 `host.form` /
   `host.platform` 取代。仍然不做：TOML 注册表双解析、golden 快照门禁、

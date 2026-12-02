@@ -40,15 +40,18 @@
 
 | 轴 | 判据 | 出口 | 机检 |
 |----|------|------|------|
-| 平台 / 形态 / 场景 | 机器的固定属性 | `inventory.nix` 的 `platform` / `form` / `profile` | R5：每个 host 必须写全 |
-| 事实 | 值来自世界 | `inventory.nix` 的 `facts` | R5：每个 host 必须有 `facts.gpu` |
+| 平台 / 形态 / 场景 | 机器的固定属性 | `inventory.nix` 的 `platform` / `form` / `profile` | `mkHost` 求值期 throw |
+| 事实 | 值来自世界 | `inventory.nix` 的 `facts` | `mkHost` 要求 `facts.gpu` |
 | 标签 | 这台机是什么（描述，不是开关） | `tags`（自由字符串） | `host.hasTag "<tag>"` |
 | 程度 | 有默认值，这台想不一样 | 模块内的 `zine.*` knob | R4：knob 必须有 default；R3：Machine File 只碰 `zine.*` |
 
 `scripts/lint-structure.py`（`just lint-structure`，也挂在 `checks.x86_64-linux.lint`）
-实现 R1–R5：R1 模块禁 hostname 分支、R2 imports 不得引用 host metadata、
-R3 Machine File 只允许 `zine.*`、R4 knob 必须有 default、R5 inventory 必须写全三条轴
-与 `facts.gpu`。
+实现 R1–R4：R1 模块禁 hostname 分支、R2 imports 不得引用 host metadata、
+R3 Machine File 只允许 `zine.*`、R4 knob 必须有 default。
+
+Host Inventory 的完整性不在这份脚本里：`lib/mkSystem.nix` 的 `mkHost` 对缺失的
+`platform` / `form` / `profile` / `facts.gpu` 直接 throw，`checks.x86_64-linux.host-metadata`
+逼那次求值在 CI 里发生。规则只有一处，脚本不再扫一遍文本。
 
 ### `lib/mkSystem.nix` 的广播
 

@@ -53,7 +53,8 @@ Host Inventory 增加三条顶层轴，模块通过 `specialArgs.host` 读取同
   work 场景的 Darwin 机器（`platform.darwin` + `profile.work`）都是合法状态。
 - `zine.host` 审计视图包含 `platform` / `form` / `profile`，可 `nix eval` 检查。
 - `checks.zine-difference-axes` 校验三条轴的投影与 inventory 一致；
-  `scripts/lint-structure.py` R5 要求每个 host 写明 `platform` / `form` / `profile`。
+  `lib/mkSystem.nix` 的 `mkHost` 要求每个 host 写明 `platform` / `form` / `profile`
+  （求值期 throw，`checks.x86_64-linux.host-metadata` 在 CI 里逼它求值）。
 - 新增轴值时只改 `lib/host-axes.nix`；新增能力仍只改 `lib/host-tags.nix`。
 
 ## Alternatives considered

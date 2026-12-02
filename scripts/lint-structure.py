@@ -12,7 +12,10 @@
       home.packages 是漂移的发源地：机器差异必须落在有类型、有默认值的 knob 上。
   R4  每个非 readOnly 的 mkOption 必须声明 default —— knob 必须有默认值，
       否则设备文件就成了唯一取值处，差异表达退化。
-  R5  Host Inventory 的每个 host 必须有 platform / form / profile 与 facts.gpu。
+
+Host Inventory 的校验（每个 host 必须有 platform / form / profile 与 facts.gpu）
+不在这里：lib/mkSystem.nix 的 mkHost 对它们直接 throw，checks.host-metadata 负责
+在 CI 里逼那次求值发生。只有一处规则，不需要再扫一遍文本。
 
 用法：python3 scripts/lint-structure.py [--quiet]
 """
@@ -185,41 +188,11 @@ def check_option_defaults() -> None:
                 fail(path, line, "R4", "mkOption 没有 default；knob 必须有默认值")
 
 
-def check_inventory_facts() -> None:
-    """R5：每个 host 必须有 platform / form / profile 与 facts.gpu。"""
-    path = ROOT / "inventory.nix"
-    text = "\n".join(strip_comment(line) for line in path.read_text(encoding="utf-8").splitlines())
-    for match in re.finditer(r"^  ([a-z][\w-]*)\s*=\s*\{", text, re.MULTILINE):
-        name = match.group(1)
-        start = text.index("{", match.start())
-        depth = 0
-        end = start
-        while end < len(text):
-            if text[end] == "{":
-                depth += 1
-            elif text[end] == "}":
-                depth -= 1
-                if depth == 0:
-                    break
-            end += 1
-        body = text[start : end + 1]
-        line = text.count("\n", 0, match.start()) + 1
-        if not re.search(r"\bplatform\s*=", body):
-            fail(path, line, "R5", f"host `{name}` 缺少 platform")
-        if not re.search(r"\bform\s*=", body):
-            fail(path, line, "R5", f"host `{name}` 缺少 form")
-        if not re.search(r"\bprofile\s*=", body):
-            fail(path, line, "R5", f"host `{name}` 缺少 profile")
-        if not re.search(r"\bgpu\s*[.=]", body):
-            fail(path, line, "R5", f"host `{name}` 缺少 facts.gpu")
-
-
 def main() -> int:
     check_hostname_branches()
     check_imports_are_unconditional()
     check_machine_files()
     check_option_defaults()
-    check_inventory_facts()
 
     if violations:
         print("结构 lint 失败：\n")
@@ -229,7 +202,7 @@ def main() -> int:
         return 1
 
     if "--quiet" not in sys.argv:
-        print("结构 lint 通过：R1–R5 全部满足。")
+        print("结构 lint 通过：R1–R4 全部满足。")
     return 0
 
 

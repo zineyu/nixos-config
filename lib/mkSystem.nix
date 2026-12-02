@@ -18,7 +18,7 @@ let
   mkHost =
     hostname: host:
     let
-      facts = host.facts or (throw "host `${hostname}`: inventory 缺少 facts 段（facts.gpu 必填）");
+      inventoryFacts = host.facts or (throw "host `${hostname}`: inventory 缺少 facts 段（facts.gpu 必填）");
       platformValue =
         host.platform or (throw "host `${hostname}`: inventory 缺少 platform（nixos / wsl / darwin）");
       formValue = host.form or (throw "host `${hostname}`: inventory 缺少 form（vm / pc / server）");
@@ -28,7 +28,10 @@ let
     {
       name = hostname;
       inherit (host) system;
-      inherit facts tags;
+      inherit tags;
+      # facts.gpu 必填，缺失在求值期 throw（checks.host-metadata 逼那次求值）。
+      facts =
+        if inventoryFacts ? gpu then inventoryFacts else throw "host `${hostname}`: inventory 缺少 facts.gpu";
       userEnvironment = host.userEnvironment or false;
       homeStateVersion = host.homeStateVersion or "26.05";
 
@@ -81,6 +84,8 @@ let
     };
 in
 {
+  inherit mkHost;
+
   mkSystem =
     hostname: host:
     inputs.nixpkgs.lib.nixosSystem {
