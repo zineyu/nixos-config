@@ -80,12 +80,14 @@ jobs:
       # 的结构错误（缺 profiles、hostname 拼错）因此立刻失败，成本仍是秒级。
       #
       # 不要用 `nix flake check --no-build`：它会把 packages.<host>（整台桌面机闭包）
-      # 一起求值，而 dbx-desktop 的 cargoLock.lockFile 指向 fetchFromGitHub 的产物，
-      # 求值期需要 IFD（import-cargo-lock.nix 的 readFile）。--no-build 是只读求值
+      # 一起求值，成本远大于本步骤的原意。历史上有第二个理由——dbx-desktop 曾用
+      # `cargoLock.lockFile = "${src}/Cargo.lock"`（fetchFromGitHub 的产物），求值期
+      # 需要 IFD（import-cargo-lock.nix 的 readFile），而 --no-build 是只读求值
       # （不写 .drv、不构建），IFD 在全新 runner 上必然失败：
       #   error: path '/nix/store/…-source.drv' is not valid
-      # 与该文件内容无关，lint job 因此每天必红。deploy 节点（aliyun-01，无 gui）
-      # 不依赖这些包，定向求值仍然覆盖本步骤原意。
+      # 该配方已改成 useFetchCargoVendor + cargoHash（求值期不读 Cargo.lock），这个
+      # 障碍已不存在；保留定向求值是因为它只覆盖 deploy 节点（aliyun-01，无 gui）
+      # 与 checks，秒级失败，不依赖对整机闭包的完整求值。
       - name: Check deploy nodes evaluate
         run: |
           set -euo pipefail

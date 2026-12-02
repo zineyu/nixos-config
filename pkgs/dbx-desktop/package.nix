@@ -113,16 +113,15 @@ else
       hash = "sha256-1brSXmpcb4ShGmn5vQxMloO+ebALa8ynPe4iKMcMBqA=";
     };
 
-    cargoLock = {
-      lockFile = "${finalAttrs.src}/Cargo.lock";
-      # Cargo.lock 中的 git 依赖（每个唯一 checkout 只需一条 name-version 键）
-      outputHashes = {
-        "libsqlite3-hotbundle-1.510300.0" = "sha256-X/DWDF+myQOArYz7131v4y3z6pLO1fuJ202qTGhh78I=";
-        "mysql_common-0.38.0" = "sha256-fw1rDLNh0BByLHjS8Cgc7KQxdj3N51HVMHXvRyETsas=";
-        "mysql_async-0.37.0" = "sha256-7+jbV4FeWEMx06dfEhH5JMw4gi3CerYFDhLRBFpV9cQ=";
-        "tokio-postgres-0.7.18" = "sha256-xQTCKohHIAKneHGeoAuMMsqWkbwMjNVPNuJGCcJIDNY=";
-      };
-    };
+    # 上游 Cargo.lock 含 git 依赖（libsqlite3-hotbundle / mysql_common /
+    # mysql_async / tokio-postgres）。之前用 cargoLock.outputHashes，需按
+    # "crate-version" 逐条维护，上游 bump 依赖时得人工对齐键名。
+    # useFetchCargoVendor 把整份 vendor 目录当作单个 FOD，只有一条 hash；
+    # 且求值期不读 src 里的 Cargo.lock（不再是 IFD，`--no-build` 求值可用）。
+    # hash 失效时（本目录 update.sh 会自动重建）：
+    #   nix build .#dbx-desktop.cargoDeps 2>&1 | grep 'got:'
+    useFetchCargoVendor = true;
+    cargoHash = "sha256-L+Bx4oWDjA3uuivTAsZRuhqUMVZEcX9837LwDUSIK7k=";
 
     nativeBuildInputs = [
       nodejs_22

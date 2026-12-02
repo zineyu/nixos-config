@@ -38,9 +38,9 @@
 
 - **为什么**：`pkgs/dbx-desktop/update.sh` 的 `repair_fods` 无条件对 `src` 与
   `pnpmDeps` 各做一次「置 fake hash → 重建 → 解析 got:」，而 `fix_fod_hash` 必然绕过
-  缓存：即使只有 `cargoLock.outputHashes` 失效（上游改 git 依赖的常见情形），也会重新
-  下载全部 pnpm 依赖，单次约 10-15 分钟。`update` job 的 60 分钟 budget 被这种全量
-  重建吃掉了大半。
+  缓存：即使只有 `cargoDeps`（Cargo vendor 目录）失效——上游改 Cargo.lock 的常见
+  情形——也会重新下载全部 pnpm 依赖，单次约 10-15 分钟。`update-pkgs.yml` 的 `update`
+  job 的 budget 被这种全量重建吃掉了大半（这也是它从 60 分钟涨到 120 分钟的原因之一）。
 - **怎么改**：先 `nix build .#dbx-desktop.src --no-link`（`pnpmDeps` 同理）判断是否真的
   失效，只在失败时才走 `fix_fod_hash`；`nix build .#dbx-desktop` 的首个失败点也可以用来
   只修那一条。
