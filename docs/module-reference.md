@@ -270,7 +270,9 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 | `vscode/` | VS Code。 | `programs.vscode` |
 | `zed/` | Zed 编辑器，含 GLM 模型与 vim 键位。 | `programs.zed-editor` |
 
-只安装包的开发工具叶子模块（每个模块自行门控）：`buf`、`github-cli`、`lazygit`；不门控的叶子：`difftastic`。
+只安装包的开发工具叶子模块（每个模块自行门控）：`buf`、`github-cli`、`lazygit`；不门控的叶子：`ast-grep`、`difftastic`。
+
+`ast-grep/` 装的 `pkgs.ast-grep` 在 nixpkgs 里只导出 `ast-grep` 一个命令（上游的 `sg` 会与 shadow 的 `sg` 撞名，已被去掉了）。
 
 #### `programs/gui/` — 图形界面应用
 
