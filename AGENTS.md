@@ -74,6 +74,12 @@ metadata field means.
   the baseline. Do not register it in the inventory. A per-device parameter
   becomes a `zine.<program>.<name>` option **with a default** in that module;
   never a Machine File writing upstream option paths.
+- **Pure package list**: a module may install several packages at once when they
+  share one purpose and one gate, e.g. `programs/misc/cli-tools/default.nix`.
+  The unit is the reason the packages are installed together, not the package.
+  A single package that needs its own config, knob or gate keeps its own
+  directory; a bare `home.packages = [pkgs.x];` that stands alone may stay a
+  directory too — this rule permits grouping, it does not require it.
 - **New device difference**: decide the axis first.
   Platform/form/profile → their dedicated fields; a label → `tags`, tested with
   `host.hasTag "<tag>"`; hardware → `facts`; a value with a default → a
