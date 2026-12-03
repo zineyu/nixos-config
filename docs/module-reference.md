@@ -302,7 +302,7 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 | `sops/` | sops 与 age 命令行工具。 | `home.packages` |
 | `ssh/` | SSH 客户端配置：sops 渲染的公网主机（如 `aliyun-01`）+ tailnet 成员别名 + 公钥授权。 | `sops.templates.ssh-hosts`、`~/.ssh/authorized_keys`（`vars.ssh.zinePublicKey`） |
 
-只安装包的通用 CLI 叶子模块（属 User Environment 基线，不门控）：`bat`、`bitwarden-cli`、`btop`、`curl`、`eza`、`fastfetch`、`fd`、`fzf`、`hugo`、`imagemagick`、`jq`、`just`、`ncdu`、`nvtop`、`pandoc`、`pigz`、`ripgrep`、`trash-cli`、`tree`、`unzip`、`zip`。
+只安装包的通用 CLI 叶子模块（属 User Environment 基线，不门控）：`bat`、`bitwarden-cli`、`btop`、`curl`、`eza`、`fastfetch`、`fd`、`fzf`、`glow`、`hugo`、`imagemagick`、`jless`、`jq`、`just`、`ncdu`、`nvtop`、`pandoc`、`pigz`、`ripgrep`、`tldr`、`trash-cli`、`tree`、`unzip`、`yq`、`zip`。其中 `tldr/` 装的是 `pkgs.tealdeer`、`yq/` 装的是 `pkgs.yq-go`（目录名取命令名，不取包名）。
 
 ---
 
