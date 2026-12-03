@@ -1,5 +1,5 @@
 {pkgs, ...}: {
   config = {
-    home.packages = [pkgs.nvtopPackages.full];
+    home.packages = [pkgs.nvtop];
   };
 }
