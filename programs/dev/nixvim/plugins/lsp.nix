@@ -1,7 +1,8 @@
-# LSP server 二进制均由各项目的 devenv.nix 提供（devShell 进入后进入 PATH），
-# 这里只注册 server 配置，package = null 表示不通过 nixvim 安装二进制。
-# server 不在 PATH 时 lspconfig 不会启动，无副作用。
-{
+# 大部分 LSP server 二进制由各项目的 devenv.nix 提供（devShell 进入后进入 PATH），
+# package = null 表示不通过 nixvim 安装二进制；server 不在 PATH 时 lspconfig 不会启动，
+# 无副作用。例外是 nixd：本仓库自身的 Nix 代码要在任何目录下都能补全，
+# 因此由 nixvim 直接装进 User Environment。
+{pkgs, ...}: {
   programs.nixvim.plugins.lsp = {
     enable = true;
     # 全局启用 inlay hints（需要 server 支持，如 nil_ls/nixd、lua_ls 均支持）
@@ -14,7 +15,7 @@
       };
       nixd = {
         enable = true;
-        package = null;
+        package = pkgs.nixd;
       };
       lua_ls = {
         enable = true;

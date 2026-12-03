@@ -265,7 +265,7 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 | `git/` | Git 配置，含 GPG 签名与 LFS。 | `programs.git` |
 | `jj/` | Jujutsu 版本控制，含 GPG 签名。 | `programs.jujutsu` |
 | `jj-bond/` | Jujutsu TUI（自定义配方）。 | `pkgs/jj-bond/` → `.#jj-bond` |
-| `nixvim/` | Neovim 编辑器（nixvim），核心与插件配置拆分；WSL 上剪贴板改调 `win32yank.exe`（`host.platform.wsl`）。 | `inputs.nixvim.homeModules.nixvim`；`core.nix`、`plugins/`；`pkgs/win32yank/` |
+| `nixvim/` | Neovim 编辑器（nixvim），核心与插件配置拆分；WSL 上剪贴板改调 `win32yank.exe`（`host.platform.wsl`）。 | `inputs.nixvim.homeModules.nixvim`；`core.nix`、`plugins/`；LSP 二进制多数取自 devenv 的 PATH（`package = null`），`nixd` 例外，由 `plugins/lsp.nix` 通过 nixvim 安装 |
 | `pi/` | pi 编码 Agent；扩展是仓库内源码（`extensions/`），逐个链接进 `~/.pi/agent/extensions/`（仓库不再管理 prompt 模板）。 | `inputs.pi`、`home.file`；`extensions/pi-vcc/` 取自上游 `sting8k/pi-vcc`，`extensions/pi-bg-bash/` 取自上游 `gvanderclay/pi-bg-bash`，`extensions/pi-btw/` 取自上游 `dbachelder/pi-btw`（其技能落在 `skills/tools/btw/`），`extensions/pi-notify/` 取自上游 `bacnh85/pi-extensions` 的 `pi-notify`，`extensions/pi-fff/` 取自同一仓库的 `pi-fff`（带 npm 运行时依赖，由 `package.nix` → `.#pi-fff` 构建后链接），`extensions/pi-jj/` 取自上游 `manojlds/pi-jj`（只保留 checkpoints 与 onboarding） |
 | `vscode/` | VS Code。 | `programs.vscode` |
 | `zed/` | Zed 编辑器，含 GLM 模型与 vim 键位。 | `programs.zed-editor` |
