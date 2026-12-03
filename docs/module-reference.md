@@ -270,7 +270,7 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 | `vscode/` | VS Code。 | `programs.vscode` |
 | `zed/` | Zed 编辑器，含 GLM 模型与 vim 键位。 | `programs.zed-editor` |
 
-只安装包的开发工具叶子模块（每个模块自行门控）：`buf`、`github-cli`、`lazygit`。
+只安装包的开发工具叶子模块（每个模块自行门控）：`buf`、`github-cli`、`lazygit`；不门控的叶子：`difftastic`。
 
 #### `programs/gui/` — 图形界面应用
 
