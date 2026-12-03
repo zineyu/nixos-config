@@ -28,6 +28,10 @@ in {
       # niri 下的 X11 与剪贴板工具
       xwayland-satellite
       wl-clipboard
+      # niri 启动时用 wl-paste 把选区写进 cliphist，DMS 的剪贴板面板（Mod+V）读它
+      cliphist
+      # 复制后关掉应用，Wayland 选区随之消失；这个进程常驻持有最近一次内容
+      wl-clip-persist
 
       # 字体
       noto-fonts

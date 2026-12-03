@@ -219,7 +219,7 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 
 | File | Purpose | Notable |
 |------|---------|---------|
-| `default.nix` | 导入下列模块，并安装桌面环境包（xwayland-satellite、wl-clipboard、字体）。 | `home.packages` |
+| `default.nix` | 导入下列模块，并安装桌面环境包（xwayland-satellite、wl-clipboard、cliphist、wl-clip-persist、字体）。 | `home.packages`；剪贴板三件套分工：`wl-clipboard` 提供 `wl-paste`，`cliphist` 存历史（niri 启动时喂入、DMS 的剪贴板面板读取），`wl-clip-persist` 托管最近一次选区 |
 | `niri.nix` | 安装 niri 配置并启动 `xwayland-satellite` 用户服务。 | 使用 `./niri/build.nix` 校验 `config.kdl` |
 | `env.nix` | Wayland/输入法会话变量与 Qt 平台主题。 | `XDG_SESSION_TYPE = wayland`、fcitx IM 变量 |
 | `dank-material-shell.nix` | DankMaterialShell（DMS）shell 与 greeter 集成。 | `inputs.dms.homeModules.dank-material-shell`、`inputs.dms.homeModules.niri` |
