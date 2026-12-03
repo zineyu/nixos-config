@@ -53,14 +53,14 @@
 if stdenv.hostPlatform.isDarwin then
   stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "dbx-desktop";
-    version = "0.6.76-beta.20261128.1";
+    version = "0.6.77-beta.20261201.1";
     # 上游 release tag 与资产名中的版本可能不同（tag v0.6.65 对应资产
     # DBX_0.6.65-beta.20261103.1_arm64.app.tar.gz），故单独声明 tag。
-    releaseTag = "0.6.76";
+    releaseTag = "0.6.77";
 
     src = fetchurl {
       url = "https://github.com/t8y2/dbx/releases/download/v${finalAttrs.releaseTag}/DBX_${finalAttrs.version}_arm64.app.tar.gz";
-      hash = "sha256-lXFsYTsjpDo5Pr6dAOJkzFu0Y8tJAIlAW/z21tX2mu0=";
+      hash = "sha256-5slJ0NipJm+CSlQM8icMs8fRCQvNPHLUEHBzAFmhjPg=";
     };
 
     sourceRoot = ".";
@@ -89,14 +89,14 @@ if stdenv.hostPlatform.isDarwin then
 else
   rustPlatform.buildRustPackage (finalAttrs: {
     pname = "dbx-desktop";
-    version = "0.6.76-beta.20261128.1";
+    version = "0.6.77-beta.20261201.1";
 
     # 上游 release tag 对应的 commit；version/rev/hash 由本目录 update.sh 自动更新
     src = fetchFromGitHub {
       owner = "t8y2";
       repo = "dbx";
-      rev = "a67eb717975460d48e40f8c599a257af3f77fdfe";
-      hash = "sha256-UiYzUdezHTs7dtwODjiyYVf2CQdVQwdPEeiQneIwUlU=";
+      rev = "ab26781a58887bbcde31c4ca4fce6b98f7e9584e";
+      hash = "sha256-HwhxY16Dt2RY73AtvoA45ioPtUF4SS2c50hM2C5sGhY=";
     };
 
     # 上游 packageManager 为 pnpm@10.34.x，其 package.json 里的 pnpm.overrides
@@ -121,7 +121,7 @@ else
     # hash 失效时（本目录 update.sh 会自动重建）：
     #   nix build .#dbx-desktop.cargoDeps 2>&1 | grep 'got:'
     useFetchCargoVendor = true;
-    cargoHash = "sha256-L+Bx4oWDjA3uuivTAsZRuhqUMVZEcX9837LwDUSIK7k=";
+    cargoHash = "sha256-K70EAbrMj8jZQfpI9YghVNB1b1NSLBC+7FQx2DyX8PA=";
 
     nativeBuildInputs = [
       nodejs_22
