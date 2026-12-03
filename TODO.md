@@ -5,7 +5,8 @@
 ## 决定 `facts.displays` 的去向
 
 - **为什么**：`inventory.nix` 里 tianxuan 条目的 `displays`（输出名、分辨率、刷新率、
-  scale）目前没有任何模块读取——没有模块消费它，R5 也只校验 `facts.gpu`。注释写的是
+  scale）目前没有任何模块读取——没有模块消费它，`mkHost` 只强制 `facts.gpu`，结构 lint 也不校验
+  它。注释写的是
   “只记录事实，不据此生成 niri 配置”，因此它现在是纯文档数据，却看起来像机器事实。
 - **两条出路**：一是让它成为 knob 的默认值（niri 输出布局或 `zine.programs.*` 的默认
   参数），二是删掉字段并把注释改成 `gpu` 必填。二选一之前不要新增第三台带 displays 的

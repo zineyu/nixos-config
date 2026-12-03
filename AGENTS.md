@@ -17,10 +17,10 @@ just lint-skills                         # skill catalog lint
 just deploy <host>                       # deploy-rs to a remote host
 ```
 
-The dev environment is `devenv.nix` (enter with `direnv allow`). Do not add a
+The dev environment is `devenv.nix` (enter with `devenv shell`). Do not add a
 `devShells` output to `flake.nix`. The same checks also run as git hooks (alejandra,
-deadnix, statix, `scripts/lint-structure.py`, `scripts/lint-skills.py`), so structural
-violations fail at commit time instead of only in CI.
+deadnix, statix, `scripts/lint-structure.py` with its self-test, `scripts/lint-skills.py`), so
+structural violations fail at commit time instead of only in CI.
 
 `just table` prints what each host derives (docker, tailscale, mihomo, nvidia, sshd);
 `just programs` prints the Home Manager program modules each host enables. Run them after
@@ -34,7 +34,7 @@ changing a gate instead of evaluating hosts one option at a time.
 | `hosts/<hostname>/default.nix` | Machine facts only: boot loader, kernel, timezone, secret wiring. Imports `hardware-configuration.nix`; never module trees. |
 | `hosts/<hostname>/home.nix` | Optional Machine File: `zine.*` knob assignments only. Most hosts have none; `userEnvironment = true` decides whether a User Environment exists. |
 | `modules/nixos/` | NixOS system modules: `common/` (baseline), `hardware/` (`nvidia.nix`), `platform/` (`wsl.nix`, `wsl-config.nix`), `desktop/` (the system half of the desktop, on `host.hasTag "gui"`), `server/` (on `host.form.server`). |
-| `modules/darwin/` | nix-darwin system modules: `sops.nix`. |
+| `modules/darwin/` | nix-darwin system modules: `nix.nix`, `nix-index.nix`, `sops.nix`. |
 | `modules/home-manager/` | Home Manager modules: `common/` (state version, `agent-skills/`) and `desktop/` (the user half of the desktop, on `gui` + `platform.linux`). |
 | `modules/shared/` | Cross-platform leaves: `sshd.nix`, `tailscale/{nixos,darwin}.nix`, `mihomo/{config.yaml,nixos,darwin}.nix`. |
 | `programs/<category>/<name>/` | One self-contained program: `default.nix` and native config files. Categories: `shell`, `terminal`, `dev`, `gui`, `misc`. |
@@ -43,7 +43,7 @@ changing a gate instead of evaluating hosts one option at a time.
 | `lib/` | Generic helpers (`mkSystem`, `scanPaths`, `nix-settings`, `host-axes`, `mkUpdateScript`). |
 | `vars/` | Shared identity only (`git`, `ssh`). Machine facts belong to the Host Inventory's `facts`. |
 | `secrets/` | sops-nix encrypted secrets (see `docs/secrets.md`). |
-| `scripts/` | Linters that enforce structure: `lint-skills.py`, `lint-structure.py` (difference axes). |
+| `scripts/` | Linters that enforce structure: `lint-skills.py`, `lint-structure.py` (AST-based difference axes) plus its self-test `test-lint-structure.py`. |
 
 Composition is **broadcast-and-gate**: `lib/mkSystem.nix` imports
 every module tree for its platform; each module gates itself on

@@ -159,4 +159,4 @@ Headscale 控制面使用 `hs.zineyu.cn`（TCP 443，复用 nginx）。仓库构
 
 - [sops-nix 文档](https://github.com/Mic92/sops-nix)
 - [Headscale 文档](https://headscale.net/stable/)
-- `docs/mic92-dotfiles-analysis.md`
+- `docs/research/mic92-secret-management.md`

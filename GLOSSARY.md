@@ -64,7 +64,7 @@ never switches software on from outside. It sits inside a module body, never in 
 every host evaluates every module, so a misspelled Axis predicate fails on all hosts at
 once. Tree entries whose leaves cannot deactivate themselves (third-party modules,
 `scanPaths` subtrees) are the only exception and must carry a
-`lint-allow-imports-gate:` comment.
+`lint-allow-imports-gate:` comment directly above the `imports` binding.
 _Avoid_: condition, predicate, enabled flag, import switch.
 
 **Knob**:
@@ -158,9 +158,11 @@ not here.
 _Avoid_: feature flag, addon, plugin.
 
 **Command**:
-A prompt template in `programs/dev/pi/prompts/`, installed as `/<name>`. It answers the *when*: which
-skills run, in which order, with which arguments, behind which gate. Its `## Routing` table names the
-situation that switches to another skill.
+The routing name that groups skills under `skills/<command>/<name>/`; `principles/`, `tools/`
+and `references/` are shared buckets rather than commands. It answers the *when*: which
+skills run, in which order, with which arguments, behind which gate. This repository does
+not ship pi prompt templates; if you add one, pi reads it from `~/.pi/agent/prompts/` and
+the repository does not manage it.
 _Avoid_: entry point, slash command (use command), workflow.
 
 **Skill**:

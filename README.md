@@ -30,7 +30,7 @@ just deploy aliyun-01
 nix fmt
 ```
 
-类型检查：
+配置检查（格式、死代码、结构 lint、求值、deploy 检查）：
 
 ```bash
 nix flake check
@@ -38,11 +38,13 @@ nix flake check
 
 ## 开发环境
 
-开发环境使用 [devenv](https://devenv.sh/)，配置在 `devenv.nix` 中，经 `devenv.yaml` 与 `.envrc`（devenv 官方 direnv 集成 `use devenv`）接入。进入开发环境：
+开发环境使用 [devenv](https://devenv.sh/)，配置在 `devenv.nix` 中。进入开发环境：
 
 ```bash
-direnv allow
+devenv shell
 ```
+
+如果本机装了 direnv，可以自己在仓库根目录放一个 `.envrc`（内容 `use devenv`）后执行 `direnv allow`；仓库不提交这个文件。
 
 开发环境包含 `alejandra`、`deadnix`、`statix`、`sops`、`ssh-to-age`、`just`、`git`、`deploy-rs` 等工具。
 
@@ -61,26 +63,15 @@ direnv allow
 | `modules/darwin/` | nix-darwin 系统模块：`default.nix` 广播，`sops.nix` 恒启用 |
 | `modules/home-manager/` | Home Manager 模块：`common/`（`common.nix` 兼容版本、`agent-skills/`）、`desktop/`（用户级桌面层：niri、DankMaterialShell、环境变量、fontconfig、图标主题、XDG 用户目录等，按 `gui` 标签 + `platform.linux` 生效），由 `lib/mkSystem.nix` 接入 |
 | `modules/shared/` | 跨平台叶子：`sshd.nix`（`host.profile.personal`）、`tailscale/{nixos,darwin}.nix`（`host.profile.personal`）、`mihomo/{config.yaml,nixos,darwin}.nix`（`host.platform` + `host.form.pc`） |
-| `skills/<command>/<name>/` | Agent skill 源目录，目录名即命令：`/refactor` 路由到 `skills/refactor/` 里的技能。`principles/` 与 `tools/` 不属于任何命令，`references/` 放共享清单。每个 skill 经 Home Manager 扁平安装到 `~/.agents/skills/<name>` |
-| `programs/dev/pi/prompts/` | pi 的 prompt 模板源目录：一个 `.md` 就是一个 `/命令`，经 Home Manager 链接到 `~/.pi/agent/prompts/` |
+| `skills/<command>/<name>/` | Agent skill 源目录。`<command>` 是分组名；`principles/`、`tools/` 与 `references/` 是共享桶。每个 skill 经 Home Manager 扁平安装到 `~/.agents/skills/<name>`，pi 侧用 `/skill:<name>` 调用 |
 | `overlays/` | overlay 函数：`nixpaks.nix`（`pkgs.nixpaks.*`）与它的 manifest 目录 `nixpaks/`（`common.nix`、`qq.nix`、`wechat.nix`） |
 | `lib/` | 可复用 Nix 函数（`mkSystem.nix`、`host-axes.nix`、`nix-settings.nix`、`scanPaths.nix`、`mkUpdateScript.nix`） |
 | `vars/default.nix` | 共享身份：`git` 身份与 `ssh.zinePublicKey`。机器事实属于 `inventory.nix` 的 `facts` |
 | `docs/module-reference.md` | 模块与辅助函数速查表 |
 | `docs/secrets.md` | sops-nix 与 secret 管理说明 |
+| `docs/research/` | 外部参考仓库的调研记录（`README.md` 是索引） |
 | `secrets/` | `sops-nix` 加密的 secrets |
 | `Justfile` | 常用命令快捷方式（`build`、`check`、`deploy`、`lint-skills`、`ssh-hosts` 等） |
-
-## 新增内容
-
-- **新增 program**：创建 `programs/<category>/<name>/default.nix`，在模块内测试它需要的前提：`lib.mkIf (host.hasTag "gui")`、`lib.mkIf host.platform.linux`、`lib.mkIf host.form.pc` 等；**不需要任何前提的就直接写 `config = { … };`**（属于 User Environment 基线）。各层 `default.nix` 通过 `scanPaths` 自动导入，**不在 inventory 里登记**。
-- **新增设备差异**：先问它属于哪条轴——标签（这台机带哪些标签）写 `tags`，平台 / 形态 / 场景写 `platform` / `form` / `profile`，硬件（GPU、显示器）写 `facts`，程度（字号、布局）加一个 `zine.*` knob 交给 Machine File 覆盖。`python3 scripts/lint-structure.py`（`just lint-structure`）会拒绝写错轴的改动。
-- **新增自定义包**：在 `pkgs/<name>/package.nix` 写配方，由消费它的模块按路径 `callPackage`，flake 自动暴露为 `.#<目录名>` 并交给 `nix-update` 依 `meta.position` 就地更新；自维护的 `update.sh` 与配方同目录。例外：构建的源码树就是自己所在目录的配方（`src = ./.`，如 `programs/dev/pi/extensions/pi-fff`）留在源码旁。
-- **新增 agent skill**：放入它所属命令的目录，即 `skills/<command>/<name>/SKILL.md`；跨命令的判据进 `principles/`，工具进 `tools/`。`modules/home-manager/common/agent-skills` 会自动安装，无需注册。改完运行 `just lint-skills`，检查 frontmatter、命名与互引链。
-- **新增命令**：在 `programs/dev/pi/prompts/` 写一个 `<name>.md`，正文第一句声明它调用的技能，再加一张 `## Routing` 表说明什么情况换用哪个技能；同名技能目录随之建立。执行 `darwin-rebuild switch` 后成为 `/<name>`。
-- **新增 host**：在 `inventory.nix` 注册条目（`system` / `platform` / `form` / `profile` / `tags` / 可选 `userEnvironment`），创建 `hosts/<hostname>/default.nix`（只写机器事实，导入 `hardware-configuration.nix`）。**不要写 import 列表，也不要点名软件**：模块自己测试 host 的标签与轴；要哪个标签就在 `tags` 里写上它。需要用户环境时再创建 `hosts/<hostname>/home.nix` 并置 `userEnvironment = true`。
-- **新增 Tag**：在该 host 的 `inventory.nix` 条目 `tags` 列表里加一个自由字符串（没有词表文件），并在模块里用 `lib.mkIf (host.hasTag "<tag>")` 测试这个标签（整棵树则在入口用 `lib.optionals (host.hasTag "<tag>")`）。平台 / 形态 / 场景不是 Tag，分别改 `lib/host-axes.nix` 与 inventory。
-- **新增 NixOS 模块**：所有 NixOS host 都必须有的放 `modules/nixos/common/`；只有部分 host 需要的按它的前提选位置——两个平台都要就放 `modules/shared/`，只有一个平台就放 `modules/nixos/` 或 `modules/darwin/`，并在模块体里测试那个前提；服务器专用放 `modules/nixos/server/`；桌面相关的系统配置放 `modules/nixos/desktop/`，用户级放 `modules/home-manager/desktop/`。整棵树的生效条件写在各自的 `default.nix` 里。
 
 ## 安全与 Secrets
 
@@ -89,14 +80,15 @@ direnv allow
 - Secrets 使用 `sops-nix` 管理，由 `secrets/` 和 `.sops.yaml` 配置。禁止在仓库中明文提交 API key、token、密码。
 - 敏感配置应使用占位符或 secret 引用，禁止明文进入 Nix store。
 
-## 代理与项目约定
+## 进一步阅读
 
-代理（AI coding agents）在该仓库中工作前，请先阅读：
-
-- `AGENTS.md` — 构建命令、代码风格、模块结构、安全注意事项。
-- `GLOSSARY.md` — 项目上下文、示例对话与术语表（模块边界）。
-- `docs/module-reference.md` — 模块与辅助函数速查表。
-- `docs/secrets.md` — sops-nix secret 管理流程。
+| 文件 | 内容 |
+|------|------|
+| `AGENTS.md` | 构建命令、代码风格、模块结构、改动规则与安全注意事项 |
+| `GLOSSARY.md` | 项目上下文、术语表与示例对话（模块边界） |
+| `docs/module-reference.md` | 模块与辅助函数速查表，以及结构规则 R1–R4 |
+| `docs/secrets.md` | sops-nix secret 管理流程 |
+| `docs/research/README.md` | 外部参考仓库的调研记录索引 |
 
 ## 许可
 

@@ -47,7 +47,10 @@
 
 `scripts/lint-structure.py`（`just lint-structure`，也挂在 `checks.x86_64-linux.lint`）
 实现 R1–R4：R1 模块禁 hostname 分支、R2 imports 不得引用 host metadata、
-R3 Machine File 只允许 `zine.*`、R4 knob 必须有 default。
+R3 Machine File 只允许 `zine.*`、R4 knob 必须有 default。脚本用 tree-sitter 解析
+Nix 语法树；R2 会展开 let 变量，整棵树的豁免必须在 imports 上方写
+`# lint-allow-imports-gate: <理由>`。规则自测在 `scripts/test-lint-structure.py`，与
+lint 一起在 `checks.x86_64-linux.lint` 和 git hook 里运行。
 
 Host Inventory 的完整性不在这份脚本里：`lib/mkSystem.nix` 的 `mkHost` 对缺失的
 `platform` / `form` / `profile` / `facts.gpu` 直接 throw，`checks.x86_64-linux.host-metadata`
@@ -207,7 +210,7 @@ Headscale tailnet 接入（`hs.zineyu.cn`）。**一份前提、两个平台的�
 |------|---------|---------|
 | `default.nix` | 基础层聚合器：导入 `common.nix` 与 `agent-skills`。 | 由 `modules/home-manager/default.nix` 无条件导入 |
 | `common.nix` | Home Manager 基础状态与自启用。 | `programs.home-manager.enable`；`home.stateVersion` 由 host inventory 注入 |
-| `agent-skills/` | 自动发现仓库根目录 `skills/<command>/<name>/` 并逐项安装 agent skills。 | 每个目录必须包含 `SKILL.md`；目录名即命令，`principles/`、`tools/`、`references/` 除外；目标为 `~/.agents/skills/<name>` |
+| `agent-skills/` | 自动发现仓库根目录 `skills/<command>/<name>/` 并逐项安装 agent skills。 | 每个目录必须包含 `SKILL.md`；`<command>` 是分组名，`principles/`、`tools/`、`references/` 除外；目标为 `~/.agents/skills/<name>` |
 
 ### `modules/home-manager/desktop/` — 用户级桌面层
 
@@ -263,7 +266,7 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 | `jj/` | Jujutsu 版本控制，含 GPG 签名。 | `programs.jujutsu` |
 | `jj-bond/` | Jujutsu TUI（自定义配方）。 | `pkgs/jj-bond/` → `.#jj-bond` |
 | `nixvim/` | Neovim 编辑器（nixvim），核心与插件配置拆分；WSL 上剪贴板改调 `win32yank.exe`（`host.platform.wsl`）。 | `inputs.nixvim.homeModules.nixvim`；`core.nix`、`plugins/`；`pkgs/win32yank/` |
-| `pi/` | pi 编码 Agent；扩展与提示词是仓库内源码（`extensions/`、`prompts/`），逐个链接进 `~/.pi/agent/`。 | `inputs.pi`、`home.file`；`extensions/pi-vcc/` 取自上游 `sting8k/pi-vcc`，`extensions/pi-bg-bash/` 取自上游 `gvanderclay/pi-bg-bash`，`extensions/pi-btw/` 取自上游 `dbachelder/pi-btw`（其技能落在 `skills/tools/btw/`），`extensions/pi-notify/` 取自上游 `bacnh85/pi-extensions` 的 `pi-notify`，`extensions/pi-fff/` 取自同一仓库的 `pi-fff`（带 npm 运行时依赖，由 `package.nix` → `.#pi-fff` 构建后链接），`extensions/pi-jj/` 取自上游 `manojlds/pi-jj`（只保留 checkpoints 与 onboarding） |
+| `pi/` | pi 编码 Agent；扩展是仓库内源码（`extensions/`），逐个链接进 `~/.pi/agent/extensions/`（仓库不再管理 prompt 模板）。 | `inputs.pi`、`home.file`；`extensions/pi-vcc/` 取自上游 `sting8k/pi-vcc`，`extensions/pi-bg-bash/` 取自上游 `gvanderclay/pi-bg-bash`，`extensions/pi-btw/` 取自上游 `dbachelder/pi-btw`（其技能落在 `skills/tools/btw/`），`extensions/pi-notify/` 取自上游 `bacnh85/pi-extensions` 的 `pi-notify`，`extensions/pi-fff/` 取自同一仓库的 `pi-fff`（带 npm 运行时依赖，由 `package.nix` → `.#pi-fff` 构建后链接），`extensions/pi-jj/` 取自上游 `manojlds/pi-jj`（只保留 checkpoints 与 onboarding） |
 | `vscode/` | VS Code。 | `programs.vscode` |
 | `zed/` | Zed 编辑器，含 GLM 模型与 vim 键位。 | `programs.zed-editor` |
 
@@ -347,7 +350,7 @@ overlay 函数与它的 manifest 分开放：`overlays/` 只放 overlay 函数�
 | File | Purpose | Consumers |
 |------|---------|-----------|
 | `lib/default.nix` | 暴露 `scanPaths` 辅助函数。 | 各模块的 `default.nix` |
-| `lib/host-axes.nix` | 三条轴的词表与布尔投影：`platform` / `form` / `profile`。 | `mkSystem` 用作投影 |
+| `lib/host-axes.nix` | 三条轴的词表与布尔投影：`platform` / `form` / `profile`，以及 platform → 构建路径的 `buildSystem` 映射。 | `mkSystem` 用作投影；`flake.nix` 用它选 `nixosSystem` 或 `darwinSystem` |
 | `lib/mkSystem.nix` | 为所有 host 构建 `nixosSystem` / `darwinSystem`（WSL 走 NixOS 路径），接入 home-manager 与 sops-nix，把 `modules/home-manager` 与 `programs` 加入 `home-manager.sharedModules`，注入 `hostname` / `host` / `homeStateVersion`（含三元轴投影与 `host.hasTag`），并在 `userEnvironment = true` 时导入 `hosts/<hostname>/home.nix` 接线 `home-manager.users.zine`。 | `flake.nix` |
 | `modules/home-manager/desktop/niri/build.nix` | 构建并校验 niri 配置 derivation，包含 `dms/` 片段。 | `modules/home-manager/desktop/niri.nix` |
 | `lib/nix-settings.nix` | 共享 Nix substituters、trusted public keys 与 experimental features。 | `modules/nixos/common/nix.nix`、`flake.nix` |

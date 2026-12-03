@@ -1,6 +1,6 @@
 # Host Inventory（结构化主机注册表）。
 #
-# attr key 即 hostname；每台主机声明四条信息，各占一个轴：
+# attr key 即 hostname。三条轴（platform / form / profile）之外还有三类信息：
 #   - system    构建平台（用哪条构建路径的 target，如 x86_64-linux）
 #   - platform  构建路径与运行平台：nixos / wsl / darwin
 #   - form      机器形态：vm / pc / server
