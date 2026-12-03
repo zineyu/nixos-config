@@ -8,7 +8,7 @@
   squirrel = pkgs.callPackage ../../../pkgs/squirrel/package.nix {};
   squirrelApp = "${squirrel}/Library/Input Methods/Squirrel.app";
 in {
-  config = lib.mkIf host.form.pc {
+  config = lib.mkIf (host.hasTag "gui") {
     home.packages = [pkgs.rime-ice] ++ lib.optionals isDarwin [squirrel];
 
     home.file = lib.mkIf isDarwin {
