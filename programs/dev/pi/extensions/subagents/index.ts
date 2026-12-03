@@ -19,8 +19,8 @@ import {
   muxSetupHint,
   createSurface,
   sendCommand,
-  sendLongCommand,
-  pollForExit,
+  writeLaunchScript,
+  pollForPaneExit,
   closeSurface,
   shellEscape,
   readScreen,
@@ -481,16 +481,22 @@ function widgetIcon(kind: StatusSnapshot["kind"]): string {
 }
 
 /**
- * Wait long enough for a freshly created pane to finish shell startup.
- *
- * Some environments do extra shell-init work before the prompt is ready
- * (for example direnv/devenv), so the delay is configurable for users who hit
- * dropped commands. Keep the historical default at 500ms.
+ * 读屏失败不算错误：pane 可能已被关闭（用户手关，或进程退出后 zellij 收尾）。
+ * 用于把"启动就失败"时的最终画面拼进错误信息。
  */
-function getShellReadyDelayMs(): number {
-  const raw = process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS?.trim();
-  const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN;
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 500;
+function readScreenSafe(surface: string, lines: number): string {
+  try {
+    return readScreen(surface, lines).trim();
+  } catch {
+    return "";
+  }
+}
+
+/** 关闭 pane；已经不存在就跳过（关闭失败不算任务失败）。 */
+function closePaneQuietly(surface: string): void {
+  try {
+    closeSurface(surface);
+  } catch {}
 }
 
 function muxUnavailableResult() {
@@ -1111,7 +1117,6 @@ function resolveResumeLaunchBehavior(): { autoExit: boolean; interactive: boolea
 
 export const __test__ = {
   borderLine,
-  getShellReadyDelayMs,
   renderSubagentWidgetLines,
   loadAgentDefaults,
   discoverAgentDefinitions,
@@ -1149,15 +1154,14 @@ function startWidgetRefresh() {
 }
 
 /**
- * Launch a subagent: creates the multiplexer pane, builds the command, and
- * sends it. Returns a RunningSubagent — does NOT poll.
+ * Launch a subagent: builds the launch script, creates the multiplexer pane with
+ * that script as its process, and returns a RunningSubagent — does NOT poll.
  *
  * Call watchSubagent() on the returned object to observe completion.
  */
 async function launchSubagent(
   params: typeof SubagentParams.static,
   ctx: { sessionManager: { getSessionFile(): string | null; getSessionId(): string; getSessionDir(): string }; cwd: string },
-  options?: { surface?: string },
 ): Promise<RunningSubagent> {
   const startTime = Date.now();
   const id = Math.random().toString(16).slice(2, 10);
@@ -1189,14 +1193,6 @@ async function launchSubagent(
     Math.random().toString(16).slice(2, 6),
   ].join("-");
   const subagentSessionFile = join(sessionDir, `${timestamp}_${uuid}.jsonl`);
-
-  // Use pre-created surface (parallel mode) or create a new one.
-  // For new surfaces, pause briefly so the shell is ready before sending the command.
-  const surfacePreCreated = !!options?.surface;
-  const surface = options?.surface ?? createSurface(params.name);
-  if (!surfacePreCreated) {
-    await new Promise<void>((resolve) => setTimeout(resolve, getShellReadyDelayMs()));
-  }
 
   const launchBehavior = resolveLaunchBehavior(params);
 
@@ -1257,8 +1253,9 @@ async function launchSubagent(
     // the caller's task is the follow-up instruction.
     cmdParts.push(shellEscape(params.task));
 
-    const cdPrefix = effectiveCwd ? `cd ${shellEscape(effectiveCwd)} && ` : "";
-    const command = `${cdPrefix}${cmdParts.join(" ")}; echo '__SUBAGENT_DONE_'$?'__'`;
+    // 子进程的下游目录写进脚本（与 pi 路径一致）：pane 的初始 cwd 不可靠。
+    const cdPrefix = `cd ${shellEscape(targetCwdForSession)} && `;
+    const command = `${cdPrefix}${cmdParts.join(" ")}`;
 
     const launchScriptName = `${(params.name || "subagent")
       .toLowerCase()
@@ -1268,14 +1265,15 @@ async function launchSubagent(
       .replace(/^-|-$/g, "") || "subagent"}-${id}.sh`;
     const launchScriptFile = join(artifactDir, "subagent-scripts", launchScriptName);
 
-    sendLongCommand(surface, command, {
+    writeLaunchScript(command, {
       scriptPath: launchScriptFile,
       scriptPreamble: [
         `# Claude Code subagent launch script for ${params.name}`,
         `# Generated: ${new Date().toISOString()}`,
-        `# Surface: ${surface}`,
       ].join("\n"),
     });
+
+    const surface = createSurface(params.name, ["bash", launchScriptFile]);
 
     const running: RunningSubagent = {
       id,
@@ -1363,7 +1361,6 @@ async function launchSubagent(
   envParts.push(`PI_SUBAGENT_SESSION=${shellEscape(subagentSessionFile)}`);
   envParts.push(`PI_SUBAGENT_ID=${shellEscape(id)}`);
   envParts.push(`PI_SUBAGENT_ACTIVITY_FILE=${shellEscape(activityFile)}`);
-  envParts.push(`PI_SUBAGENT_SURFACE=${shellEscape(surface)}`);
   const envPrefix = envParts.join(" ") + " ";
 
   // Pass task and skill prompts to the sub-agent.
@@ -1396,12 +1393,11 @@ async function launchSubagent(
     parts.push(shellEscape(promptArg));
   }
 
-  // Resolve cwd — param overrides agent default, supports absolute and relative paths.
-  // This was already computed above so session placement, PI_CODING_AGENT_DIR, and cd agree.
-  const cdPrefix = effectiveCwd ? `cd ${shellEscape(effectiveCwd)} && ` : "";
+  // 目标目录写进脚本：zellij 0.46.0 会忽略不带命令的 `new-pane --cwd`（0.46.1 才修，
+  // PR #5961），不能让子进程的下游目录取决于 pane 的初始 cwd。
+  const cdPrefix = `cd ${shellEscape(targetCwdForSession)} && `;
 
-  const piCommand = cdPrefix + envPrefix + parts.join(" ");
-  const command = `${piCommand}; echo '__SUBAGENT_DONE_'$?'__'`;
+  const command = cdPrefix + envPrefix + parts.join(" ");
   const launchScriptName = `${(params.name || "subagent")
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, "")
@@ -1409,15 +1405,17 @@ async function launchSubagent(
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "") || "subagent"}-${id}.sh`;
   const launchScriptFile = join(artifactDir, "subagent-scripts", launchScriptName);
-  sendLongCommand(surface, command, {
+  writeLaunchScript(command, {
     scriptPath: launchScriptFile,
     scriptPreamble: [
       `# Subagent launch script for ${params.name}`,
       `# Generated: ${new Date().toISOString()}`,
       `# Session: ${subagentSessionFile}`,
-      `# Surface: ${surface}`,
     ].join("\n"),
   });
+
+  // pane 的进程就是启动脚本：没有交互 shell，也就没有"命令还没写进去"的竞态。
+  const surface = createSurface(params.name, ["bash", launchScriptFile]);
 
   const running: RunningSubagent = {
     id,
@@ -1515,7 +1513,7 @@ async function watchSubagent(
   const { name, task, surface, startTime, sessionFile } = running;
 
   try {
-    const result = await pollForExit(surface, AbortSignal.any([signal, getModuleAbortSignal()]), {
+    const result = await pollForPaneExit(surface, AbortSignal.any([signal, getModuleAbortSignal()]), {
       interval: 1000,
       sessionFile,
       sentinelFile: running.sentinelFile,
@@ -1538,9 +1536,7 @@ async function watchSubagent(
       }
 
       if (!summary) {
-        summary = readScreen(surface, 200)
-          .replace(/__SUBAGENT_DONE_\d+__/, "")
-          .trimEnd();
+        summary = readScreenSafe(surface, 200);
       }
 
       if (!summary) {
@@ -1557,7 +1553,7 @@ async function watchSubagent(
         try { unlinkSync(running.sentinelFile + ".transcript"); } catch {}
       }
 
-      closeSurface(surface);
+      closePaneQuietly(surface);
       runningSubagents.delete(running.id);
 
       return { name, task, summary, exitCode: result.exitCode, elapsed, ...(sessionId ? { claudeSessionId: sessionId } : {}) };
@@ -1575,17 +1571,20 @@ async function watchSubagent(
             ? `Sub-agent exited with code ${result.exitCode}`
             : "Sub-agent exited without output");
     } else {
+      // 没有 session 文件 = 子进程启动就失败了（cwd 不存在、参数错误等）。
+      // 把它留在 pane 上的最终画面拼进结果，父 agent 不必去翻 pane。
+      const screenTail = readScreenSafe(surface, 20);
       summary = result.errorMessage
         ? `Subagent error: ${result.errorMessage}`
         : result.exitCode !== 0
-          ? `Sub-agent exited with code ${result.exitCode}`
+          ? `Sub-agent exited with code ${result.exitCode}${screenTail ? `:\n\n${screenTail}` : ""}`
           : "Sub-agent exited without output";
     }
 
     const stats = existsSync(sessionFile) ? summarizeSessionStats(sessionFile) : null;
     const subagentSessionId = existsSync(sessionFile) ? getSessionId(sessionFile) : null;
 
-    closeSurface(surface);
+    closePaneQuietly(surface);
     runningSubagents.delete(running.id);
 
     return {
@@ -1600,9 +1599,7 @@ async function watchSubagent(
       ...(stats ? { stats } : {}),
     };
   } catch (err: any) {
-    try {
-      closeSurface(surface);
-    } catch {}
+    closePaneQuietly(surface);
     runningSubagents.delete(running.id);
 
     if (signal.aborted) {
@@ -2139,9 +2136,6 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         // transcript doesn't block the UI.
         const entryCountBefore = countSessionEntryLines(sessionPath);
 
-        const surface = createSurface(name);
-        await new Promise<void>((resolve) => setTimeout(resolve, getShellReadyDelayMs()));
-
         // Build pi resume command
         const parts = ["pi", "--session", shellEscape(sessionPath)];
 
@@ -2202,7 +2196,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         // operate where they did before.
         const resumeCdPrefix = loadout.cwd ? `cd ${shellEscape(loadout.cwd)} && ` : "";
 
-        const command = `${resumeCdPrefix}${resumeEnvPrefix}${parts.join(" ")}; echo '__SUBAGENT_DONE_'$?'__'`;
+        const command = `${resumeCdPrefix}${resumeEnvPrefix}${parts.join(" ")}`;
         const launchScriptFile = join(
           artifactDir,
           "subagent-scripts",
@@ -2213,16 +2207,17 @@ export default function subagentsExtension(pi: ExtensionAPI) {
             .replace(/-+/g, "-")
             .replace(/^-|-$/g, "") || "resume"}-resume-${Date.now()}.sh`,
         );
-        sendLongCommand(surface, command, {
+        writeLaunchScript(command, {
           scriptPath: launchScriptFile,
           scriptPreamble: [
             `# Subagent resume script for ${name}`,
             `# Generated: ${new Date().toISOString()}`,
             `# Session: ${sessionPath}`,
-            `# Surface: ${surface}`,
             ...(resumeMsgFile ? [`# Resume message file: ${resumeMsgFile}`] : []),
           ].join("\n"),
         });
+
+        const surface = createSurface(name, ["bash", launchScriptFile]);
 
         // Register as a running subagent for widget tracking
         const running: RunningSubagent = {

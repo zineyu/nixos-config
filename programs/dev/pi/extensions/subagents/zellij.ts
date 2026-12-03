@@ -11,8 +11,7 @@
  * zellij 实现参照上游 HazAT/pi-interactive-subagents 的 cmux.ts 移植，
  * 依赖 zellij 0.44+ 的 `zellij action --pane-id` 定向操作。
  */
-import { execFile, execFileSync } from "node:child_process";
-import { promisify } from "node:util";
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -23,8 +22,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-
-const execFileAsync = promisify(execFile);
 
 // ── 可用性检测 ──
 
@@ -148,6 +145,7 @@ interface ZellijPaneSnapshot {
   is_floating?: boolean;
   is_selectable?: boolean;
   exited?: boolean;
+  exit_status?: number | null;
   pane_rows?: number;
   pane_columns?: number;
   tab_id?: number;
@@ -315,12 +313,30 @@ function readZellijPanes(): ZellijPaneSnapshot[] {
   throw lastError;
 }
 
-function createZellijTiledPane(name: string, tabId: number): string {
-  const args = ["new-pane", "--tab-id", String(tabId), "--name", name, "--cwd", process.cwd()];
+/** `new-pane` / `new-tab` 的 `--` 之后是 pane 自己的进程（不经交互 shell）。 */
+function paneCommandArgs(command: readonly string[]): string[] {
+  return ["--", ...command];
+}
+
+function createZellijTiledPane(name: string, tabId: number, command: readonly string[]): string {
+  const args = [
+    "new-pane",
+    "--tab-id",
+    String(tabId),
+    "--name",
+    name,
+    "--cwd",
+    process.cwd(),
+    ...paneCommandArgs(command),
+  ];
   return parseZellijPaneSurface(zellijActionSync(args).trim(), "new-pane");
 }
 
-function createZellijStackedPane(name: string, anchorSurface: string): string {
+function createZellijStackedPane(
+  name: string,
+  anchorSurface: string,
+  command: readonly string[],
+): string {
   const args = [
     "new-pane",
     "--stacked",
@@ -329,12 +345,20 @@ function createZellijStackedPane(name: string, anchorSurface: string): string {
     name,
     "--cwd",
     process.cwd(),
+    ...paneCommandArgs(command),
   ];
   return parseZellijPaneSurface(zellijActionSync(args, anchorSurface).trim(), "new-pane --stacked");
 }
 
-function createZellijTab(name: string): string {
-  const tabIdRaw = zellijActionSync(["new-tab", "--name", name, "--cwd", process.cwd()]).trim();
+function createZellijTab(name: string, command: readonly string[]): string {
+  const tabIdRaw = zellijActionSync([
+    "new-tab",
+    "--name",
+    name,
+    "--cwd",
+    process.cwd(),
+    ...paneCommandArgs(command),
+  ]).trim();
   const tabId = Number(tabIdRaw);
   if (!Number.isInteger(tabId)) {
     throw new Error(`Unexpected zellij tab id from new-tab: ${tabIdRaw || "(empty)"}`);
@@ -426,8 +450,12 @@ function withZellijSurfaceLock<T>(callback: () => T): T {
  * 为 subagent 创建新 pane：优先在父 pi 所在 tab 内 split，
  * 空间不足时退化为 stacked pane 或新 tab。
  * 返回 `pane:<id>` 形式的 surface 标识。
+ *
+ * pane 的进程就是 `command`（例如 `bash <launch script>`），而不是先起一个交互
+ * shell 再往里打字：往新 pane 打命令既要赌 shell 已就绪，完成判定也只能靠截屏。
+ * 代价是 pane 里没有 shell 可交互，subagent 进程退出后 pane 停在最终画面。
  */
-export function createSurface(name: string): string {
+export function createSurface(name: string, command: readonly string[]): string {
   requireZellij();
   return withZellijSurfaceLock(() => {
     const parentPaneIdRaw = process.env.ZELLIJ_PANE_ID;
@@ -446,14 +474,14 @@ export function createSurface(name: string): string {
       : null;
 
     if (plan?.mode === "split") {
-      return createZellijTiledPane(name, plan.tabId);
+      return createZellijTiledPane(name, plan.tabId, command);
     }
 
     if (plan?.mode === "stack") {
-      return createZellijStackedPane(name, `pane:${plan.targetPaneId}`);
+      return createZellijStackedPane(name, `pane:${plan.targetPaneId}`, command);
     }
 
-    return createZellijTab(name);
+    return createZellijTab(name, command);
   });
 }
 
@@ -468,30 +496,21 @@ export function sendCommand(surface: string, command: string): void {
 }
 
 /**
- * 长命令先写入脚本文件再发送，避免逐字符发送时终端折行
- * 破坏超过 pane 列宽的命令。
+ * 把启动命令写成脚本文件，由 pane 以 `bash <script>` 作为其进程运行。
  *
- * 默认写入临时目录，调用方可以传入稳定路径（例如 session artifacts 目录下），
- * 以便保留完整调用记录用于调试。
+ * 调用方传入 artifacts 目录下的稳定路径，保留完整调用记录用于调试。
  *
  * 返回脚本路径。
  */
-export function sendLongCommand(
-  surface: string,
+export function writeLaunchScript(
   command: string,
-  options?: { scriptPath?: string; scriptPreamble?: string },
+  options: { scriptPath: string; scriptPreamble?: string },
 ): string {
-  const scriptPath =
-    options?.scriptPath ??
-    join(
-      tmpdir(),
-      "pi-subagent-scripts",
-      `cmd-${Date.now()}-${Math.random().toString(16).slice(2, 8)}.sh`,
-    );
+  const { scriptPath } = options;
   mkdirSync(dirname(scriptPath), { recursive: true });
 
   const scriptParts = ["#!/bin/bash"];
-  if (options?.scriptPreamble) {
+  if (options.scriptPreamble) {
     scriptParts.push(options.scriptPreamble.trimEnd());
   }
   scriptParts.push(command);
@@ -499,12 +518,10 @@ export function sendLongCommand(
   writeFileSync(scriptPath, scriptParts.join("\n") + "\n", {
     mode: 0o755,
   });
-  sendCommand(surface, `bash ${shellEscape(scriptPath)}`);
   return scriptPath;
 }
 
-/**
- * 读取 pane 的屏幕内容（同步）。
+/** 读取 pane 的屏幕内容（同步）。
  * zellij 0.44+：使用 --pane-id 定向并直接从 stdout 读取；
  * ZELLIJ_PANE_ID 环境变量对 dump-screen 的定向不可靠。
  */
@@ -512,20 +529,6 @@ export function readScreen(surface: string, lines = 50): string {
   requireZellij();
   const raw = zellijActionSync(["dump-screen"], surface);
   return tailLines(raw, lines);
-}
-
-/** 读取 pane 的屏幕内容（异步）。 */
-export async function readScreenAsync(surface: string, lines = 50): Promise<string> {
-  requireZellij();
-  const { stdout } = await execFileAsync(
-    "zellij",
-    zellijActionArgs(["dump-screen"], surface),
-    {
-      encoding: "utf8",
-      env: zellijEnv(surface),
-    },
-  );
-  return tailLines(stdout, lines);
 }
 
 /** 关闭 pane。zellij 自动平铺，关闭后无需手动重排布局。 */
@@ -536,41 +539,60 @@ export function closeSurface(surface: string): void {
 
 // ── 退出轮询 ──
 
-export interface PollResult {
-  /** subagent 的退出方式 */
-  reason: "done" | "sentinel" | "error";
-  /** Shell 退出码（来自 sentinel）。文件方式退出时为 0。 */
+export interface PaneExitResult {
+  /** 结束方式 */
+  reason: "exited" | "sentinel" | "gone";
+  /** pane 里进程的退出码（sentinel / pane 消失时为 0） */
   exitCode: number;
-  /** reason 为 "error" 时的错误信息（自动重试耗尽、provider 过载等） */
+  /** 错误信息（由 subagent-done.ts 的错误路径写入 `.exit` sidecar） */
   errorMessage?: string;
 }
 
 /**
- * 解释 `.exit` sidecar 的内容（由 subagent-done.ts 的错误路径写入）。
- * 集中在此处，使 pollForExit 的快慢两条路径以相同方式解码。
- * 正常完成不写 sidecar，通过终端 sentinel 检测。
+ * 读取并消费 `.exit` sidecar。
+ *
+ * 正常完成不写 sidecar —— 完成由 pane 里进程退出（`exited` / `exit_status`）
+ * 判定；只有退出码无法表达的失败（stopReason=error、自动重试耗尽）才写入错误信息。
  *
  * 注意：ask_question 不写 `.exit` sidecar —— 它保持 session 打开，
  * 通过单独的 `.ask` 文件通知父 session（见 deliverPendingQuestion）。
  */
-function interpretExitSidecar(data: any): PollResult {
-  if (data?.type === "error") {
+function consumeExitSidecar(sessionFile: string | undefined): { errorMessage?: string } {
+  if (!sessionFile) return {};
+
+  const exitFile = `${sessionFile}.exit`;
+  try {
+    if (!existsSync(exitFile)) return {};
+    const data = JSON.parse(readFileSync(exitFile, "utf-8"));
+    rmSync(exitFile, { force: true });
+    if (data?.type !== "error") return {};
     const errorMessage =
       typeof data.errorMessage === "string" && data.errorMessage.trim() !== ""
         ? data.errorMessage
         : "Subagent exited with stopReason=error (no errorMessage in sidecar).";
-    return { reason: "error", exitCode: 1, errorMessage };
+    return { errorMessage };
+  } catch {
+    return {};
   }
-  return { reason: "done", exitCode: 0 };
 }
 
-export const __pollForExitTest__ = { interpretExitSidecar };
+function findPane(surface: string): ZellijPaneSnapshot | null {
+  const paneId = zellijPaneId(surface);
+  return readZellijPanes().find((pane) => String(pane.id) === paneId) ?? null;
+}
 
 /**
- * 轮询直到 subagent 退出。先检查 `.exit` sidecar 文件（错误路径写入），
- * 再通过终端 sentinel 检测正常完成与崩溃。
+ * 轮询直到 subagent 结束。
+ *
+ * 完成判定来自 zellij 的结构化 pane 状态（`list-panes --json --state` 的
+ * `exited` / `exit_status`），而不是从屏幕文本里刮 sentinel：提示符高度、
+ * direnv/devenv 底部状态行、滚动都会让屏幕文本识别失效，pane 状态不受影响。
+ * pane 消失（用户手动关闭，或 zellij 自行收尾）同样视为结束。
+ *
+ * Claude Code 子进程停在交互式 TUI 里不退出，由它的 Stop hook 写 sentinel 文件
+ * 作为轮次完成信号，因此 `sentinelFile` 仍然优先检查（纯文件检查，不截屏）。
  */
-export async function pollForExit(
+export async function pollForPaneExit(
   surface: string,
   signal: AbortSignal,
   options: {
@@ -579,7 +601,7 @@ export async function pollForExit(
     sentinelFile?: string;
     onTick?: (elapsed: number) => void;
   },
-): Promise<PollResult> {
+): Promise<PaneExitResult> {
   const start = Date.now();
 
   for (;;) {
@@ -587,19 +609,6 @@ export async function pollForExit(
       throw new Error("Aborted while waiting for subagent to finish");
     }
 
-    // 快速路径：检查 .exit sidecar 文件（错误路径写入）
-    if (options.sessionFile) {
-      try {
-        const exitFile = `${options.sessionFile}.exit`;
-        if (existsSync(exitFile)) {
-          const data = JSON.parse(readFileSync(exitFile, "utf-8"));
-          rmSync(exitFile, { force: true });
-          return interpretExitSidecar(data);
-        }
-      } catch {}
-    }
-
-    // 检查 Claude sentinel 文件（由 plugin Stop hook 写入）
     if (options.sentinelFile) {
       try {
         if (existsSync(options.sentinelFile)) {
@@ -608,25 +617,24 @@ export async function pollForExit(
       } catch {}
     }
 
-    // 慢速路径：读取终端屏幕查找 sentinel（崩溃检测）
+    let pane: ZellijPaneSnapshot | null | undefined;
     try {
-      const screen = await readScreenAsync(surface, 5);
-      const match = screen.match(/__SUBAGENT_DONE_(\d+)__/);
-      if (match) {
-        return { reason: "sentinel", exitCode: parseInt(match[1], 10) };
-      }
+      pane = findPane(surface);
     } catch {
-      // Surface 可能已被销毁 —— 检查此期间是否出现了 .exit 文件
-      if (options.sessionFile) {
-        try {
-          const exitFile = `${options.sessionFile}.exit`;
-          if (existsSync(exitFile)) {
-            const data = JSON.parse(readFileSync(exitFile, "utf-8"));
-            rmSync(exitFile, { force: true });
-            return interpretExitSidecar(data);
-          }
-        } catch {}
-      }
+      // zellij 瞬时不可用（繁忙/正在退出）：下一轮再判断，不当成完成。
+      pane = undefined;
+    }
+
+    if (pane === null) {
+      return { reason: "gone", exitCode: 0 };
+    }
+
+    if (pane?.exited) {
+      return {
+        reason: "exited",
+        exitCode: typeof pane.exit_status === "number" ? pane.exit_status : 0,
+        ...consumeExitSidecar(options.sessionFile),
+      };
     }
 
     const elapsed = Math.floor((Date.now() - start) / 1000);

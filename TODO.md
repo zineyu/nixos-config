@@ -67,3 +67,21 @@
 - **暂时对策**：`update-pkgs.yml` 的构建验证会拦下这种配方并回退，包停在旧版本。
 - **怎么改**：在 `passthru.updateScript` 里 `nix-update --flake` 之后加一步，用
   `cargo generate-lockfile` 对 prefetch 下来的源码重新生成 lock 并写回包目录。
+
+## zellij 0.46.0 会忽略不带命令的 `new-pane --cwd`
+
+- **为什么**：0.46.0 里 `zellij action new-pane --cwd <dir>`（不带命令）把 pane 开在
+  焦点 pane 的目录，而不是给定的目录；0.46.1（2026-11-24，zellij-org/zellij#5961）
+  才修。当前 nixpkgs（2026-11-30）仍带 0.46.0。
+- **现状**：`programs/dev/pi/extensions/subagents` 已经不依赖它——subagent pane 现在以
+  `bash <launch script>` 作为进程（带命令时 `--cwd` 正常生效），启动脚本自己也 `cd`。
+- **触发条件**：`nix eval` 出的 zellij ≥ 0.46.1 进锁。
+- **怎么确认**：
+
+  ```bash
+  zellij action new-pane --name cwdprobe --cwd /tmp
+  zellij action list-panes --json --state | grep -o '"pane_cwd": "[^"]*"'
+  ```
+
+  开出来的 pane 的 `pane_cwd` 是 `/tmp` 即已修复。
+- **怎么改**：确认后可以删掉启动脚本里那句显式 `cd`（保留也无害，删掉能少一次 shell 切换）。
