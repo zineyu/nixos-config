@@ -260,7 +260,7 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 | `git/` | Git 配置，含 GPG 签名与 LFS。 | `programs.git` |
 | `jj/` | Jujutsu 版本控制，含 GPG 签名。 | `programs.jujutsu` |
 | `jj-bond/` | Jujutsu TUI（自定义配方）。 | `pkgs/jj-bond/` → `.#jj-bond` |
-| `nixvim/` | Neovim 编辑器（nixvim），核心与插件配置拆分。 | `inputs.nixvim.homeModules.nixvim`；`core.nix`、`plugins/` |
+| `nixvim/` | Neovim 编辑器（nixvim），核心与插件配置拆分；WSL 上剪贴板改调 `win32yank.exe`（`host.platform.wsl`）。 | `inputs.nixvim.homeModules.nixvim`；`core.nix`、`plugins/`；`pkgs/win32yank/` |
 | `pi/` | pi 编码 Agent；扩展与提示词是仓库内源码（`extensions/`、`prompts/`），逐个链接进 `~/.pi/agent/`。 | `inputs.pi`、`home.file`；`extensions/pi-vcc/` 取自上游 `sting8k/pi-vcc`，`extensions/pi-bg-bash/` 取自上游 `gvanderclay/pi-bg-bash`，`extensions/pi-btw/` 取自上游 `dbachelder/pi-btw`（其技能落在 `skills/tools/btw/`），`extensions/pi-notify/` 取自上游 `bacnh85/pi-extensions` 的 `pi-notify`，`extensions/pi-fff/` 取自同一仓库的 `pi-fff`（带 npm 运行时依赖，由 `package.nix` → `.#pi-fff` 构建后链接），`extensions/pi-jj/` 取自上游 `manojlds/pi-jj`（只保留 checkpoints 与 onboarding） |
 | `vscode/` | VS Code。 | `programs.vscode` |
 | `zed/` | Zed 编辑器，含 GLM 模型与 vim 键位。 | `programs.zed-editor` |
@@ -308,6 +308,7 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 | Recipe | Flake attr | 消费方 |
 |--------|-----------|--------|
 | `pkgs/breezex-cursor/package.nix` | `#breezex-cursor` | `programs/gui/{breezex-cursor,cursor}` |
+| `pkgs/win32yank/{package.nix,Cargo.lock}` | `#win32yank` | `programs/dev/nixvim/core.nix`（仅 WSL） |
 | `pkgs/codegraph/{package.nix,update.sh}` | `#codegraph` | `programs/dev/codegraph/default.nix` |
 | `pkgs/dbx-desktop/{package.nix,update.sh}` | `#dbx-desktop` | `programs/gui/dbx-desktop/default.nix` |
 | `pkgs/jj-bond/package.nix` | `#jj-bond` | `programs/dev/jj-bond/default.nix` |
@@ -317,7 +318,9 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 
 `pi-fff` 是唯一留在源码旁的配方：它构建的就是自己所在的扩展源码树（`src = ./.`，带 `package-lock.json`），搬走会把源码与配方拆开（ADR-0022）。
 
-`nix-update --flake <attr>` 依 `meta.position` 定位配方文件，移动目录无需改脚本。`breezex-cursor`、`jj-bond`、`rime-flypy`、`squirrel` 的 `updateScript` 都由 `lib/mkUpdateScript.nix` 生成：它在调用 nix-update 前先 `nix flake prefetch` 把工作树复制进 store，因为 Nix 2.35 起 `nix flake metadata` 只报告路径不再复制，nix-update ≤ 1.16 会因此报 `opening file /nix/store/…-source: No such file or directory`（Mic92/nix-update#687）。`codegraph` 与 `dbx-desktop` 的更新逻辑无法由 nix-update 表达，各自带 `update.sh`；`updateScript` 会被复制进 `/nix/store`，因此脚本用 git 索引按目录名定位配方，而不是靠自身路径。
+`win32yank` 是唯一交叉编译的配方：产物是 `x86_64-pc-windows-gnu` 的 PE（`pkgs/win32yank/Cargo.lock` 随配方维护，上游没有 lock），由 WSL interop 执行，供 WSL 内的 Neovim 读写宿主剪贴板。
+
+`nix-update --flake <attr>` 依 `meta.position` 定位配方文件，移动目录无需改脚本。`breezex-cursor`、`jj-bond`、`rime-flypy`、`squirrel`、`win32yank` 的 `updateScript` 都由 `lib/mkUpdateScript.nix` 生成：它在调用 nix-update 前先 `nix flake prefetch` 把工作树复制进 store，因为 Nix 2.35 起 `nix flake metadata` 只报告路径不再复制，nix-update ≤ 1.16 会因此报 `opening file /nix/store/…-source: No such file or directory`（Mic92/nix-update#687）。`codegraph` 与 `dbx-desktop` 的更新逻辑无法由 nix-update 表达，各自带 `update.sh`；`updateScript` 会被复制进 `/nix/store`，因此脚本用 git 索引按目录名定位配方，而不是靠自身路径。
 
 ---
 

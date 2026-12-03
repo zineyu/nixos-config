@@ -57,3 +57,13 @@
 - **怎么改**：在 `lib/mkUpdateScript.nix` 的 `nix-update --flake` 之后加一条断言
   （例如 `nix build .#<attr>.cargoDeps.vendorStaging --no-link`），失败即让
   updateScript 退出非零，把问题暴露成本次运行失败而不是写出不可构建的配方。
+
+## `win32yank` 的 Cargo.lock 需要手动再生
+
+- **为什么**：上游 `equalsraf/win32yank` 不提交 `Cargo.lock`，而沙箱内 `cargo build`
+  不能联网解析依赖，所以 `pkgs/win32yank/Cargo.lock` 由配方自带、靠 `postPatch`
+  注入源码树。`nix-update` 只改 `version` 与 `src.hash`，不重新解析依赖；上游 bump 后若
+  依赖集合变了，构建会停在 `Validating consistency between Cargo.lock and cargo-vendor-dir`。
+- **暂时对策**：`update-pkgs.yml` 的构建验证会拦下这种配方并回退，包停在旧版本。
+- **怎么改**：在 `passthru.updateScript` 里 `nix-update --flake` 之后加一步，用
+  `cargo generate-lockfile` 对 prefetch 下来的源码重新生成 lock 并写回包目录。
