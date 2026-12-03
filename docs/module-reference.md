@@ -75,6 +75,7 @@ Host Inventory 的完整性不在这份脚本里：`lib/mkSystem.nix` 的 `mkHos
 | `docker.nix` | Docker 守护进程与 `docker` 组；每台 NixOS host 都启用。 | `virtualisation.docker`；`users.users.zine.extraGroups` |
 | `i18n.nix` | 设置系统 locale 为简体中文。 | `i18n.defaultLocale = "zh_CN.UTF-8"` |
 | `nix.nix` | 共享 Nix daemon 设置，并声明 `trusted-users`。 | 导入 `lib/nix-settings.nix`；允许 unfree |
+| `nix-index.nix` | 预构建的 nix-index 数据库（每周更新）与 `comma`，`command-not-found` 改由它接管。 | `inputs.nix-index-database.nixosModules.default`；`programs.nix-index-database.comma.enable` |
 | `packages.nix` | 系统级软件清单（所有 host 共享）：fish、vim、wget。 | `environment.systemPackages` |
 | `users.nix` | 定义单用户 `zine`、用户组与登录 shell，并声明其 OpenSSH 授权公钥。 | `wheel`、`video`、`render`；shell = fish；`vars.ssh.zinePublicKey` |
 
@@ -142,8 +143,9 @@ Darwin host 的系统级模块。整棵树被 `lib/mkSystem.nix` 无条件导入
 
 | File | Purpose | Notable |
 |------|---------|---------|
-| `default.nix` | 广播入口：无条件导入 `nix.nix`、`sops.nix` 与 `../shared/` 的 Darwin 叶子，由各叶子自行门控。 | `../shared/tailscale/darwin.nix`（profile）、`../shared/sshd.nix`（profile）、`../shared/mihomo/darwin.nix`（platform） |
+| `default.nix` | 广播入口：无条件导入 `nix.nix`、`nix-index.nix`、`sops.nix` 与 `../shared/` 的 Darwin 叶子，由各叶子自行门控。 | `../shared/tailscale/darwin.nix`（profile）、`../shared/sshd.nix`（profile）、`../shared/mihomo/darwin.nix`（platform） |
 | `nix.nix` | nix 守护进程设置：每周 GC，删除 30 天前的旧 generation。 | `nix.gc`（launchd `StartCalendarInterval`，默认周日 03:15）；与 `modules/nixos/common/nix.nix` 的 `dates = "weekly"` 对齐 |
+| `nix-index.nix` | Darwin 侧的预构建 nix-index 数据库与 `comma`，接线同 NixOS。 | `inputs.nix-index-database.darwinModules.default`；`programs.nix-index-database.comma.enable` |
 | `sops.nix` | Darwin host 的 sops-nix 基础配置（age identity rootfs 副本）。 | `/var/lib/sops-nix/key.txt` |
 
 ---
