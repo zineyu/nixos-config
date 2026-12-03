@@ -13,9 +13,18 @@
         enable = true;
         package = null;
       };
+      # nixd 支持的 options 补全靠 settings 传入：nixd 从 2.x 起不再读 .nixd.json，
+      # 配置只能走 LSP 的 workspace/configuration。
+      # `builtins.toString ./.` 取的是 nixd 的工作目录，因此只在本仓库内生效。
       nixd = {
         enable = true;
         package = pkgs.nixd;
+        settings.nixd = {
+          nixpkgs.expr = "import (builtins.getFlake (builtins.toString ./.)).inputs.nixpkgs { }";
+          # 本仓库的 Home Manager 走 sharedModules 集成，因此 HM 选项也在
+          # nixosConfigurations.<host>.options 这棵树里，无需单独命名空间。
+          options.nixos.expr = "(builtins.getFlake (builtins.toString ./.)).nixosConfigurations.tianxuan.options";
+        };
       };
       lua_ls = {
         enable = true;
