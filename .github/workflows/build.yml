@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   # 配置本身的改动也要触发：此前只有 schedule，inventory.nix 从 hosts/ 移到仓库根后
   # CI 连续 5 天在 inventory job 上失败而无人察觉（那次改动没有任何提交触发它）。
-  # push 只跑 inventory 求值 + lint，整机闭包仍只在 schedule / dispatch 上构建。
+  # push 跑 inventory 求值 + lint + eval；整机闭包仍只在 schedule / dispatch 上构建。
   push:
     branches: [main]
     paths:
@@ -103,9 +103,32 @@ jobs:
             nix eval --raw ".#checks.x86_64-linux.$check.drvPath"
           done
 
+  # push 只做求值：完整解析每台机的模块树（拼错的 option、类型错误、缺失的
+  # assertion 前置）而不构建闭包。lint job 里的 host-metadata 只逼 mkHost 求值，
+  # 碰不到模块体；没有这一步，配置错误要等到次日 04:00 的 schedule 才暴露。
+  eval:
+    name: eval ${{ matrix.host }}
+    needs: inventory
+    if: github.event_name == 'push'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.inventory.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/nix-setup
+
+      - name: Evaluate ${{ matrix.host }}
+        run: |
+          set -euo pipefail
+          # packages.<host> 就是整机 toplevel（NixOS）或 system（Darwin）。
+          nix eval --raw ".#${{ matrix.host }}.drvPath"
+
   build:
     needs: inventory
-    # push 触发只跑 inventory + lint；整机闭包只在 schedule / dispatch 上构建。
+    # push 触发只跑 inventory + lint + eval；整机闭包只在 schedule / dispatch 上构建。
     if: github.event_name != 'push'
     strategy:
       fail-fast: false
