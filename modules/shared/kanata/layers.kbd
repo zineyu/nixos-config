@@ -1,0 +1,11 @@
+;; 只在平台之间共享的图层定义。defcfg 由各平台的模块生成：
+;; NixOS 侧由 services.kanata 生成 linux-dev，Darwin 侧由 modules/darwin/kanata.nix 写入。
+;; 语法见 https://github.com/jtroo/kanata/blob/main/docs/config.adoc
+(defsrc
+  caps
+)
+
+(deflayer base
+  ;; Caps Lock：轻点 Escape，按住 Ctrl，判定阈值 200ms。
+  (tap-hold 200 200 esc lctl)
+)

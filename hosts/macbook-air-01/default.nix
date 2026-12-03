@@ -30,9 +30,7 @@ in {
   # configuration. This includes the Home Manager per-user profile in PATH.
   programs.fish.enable = true;
 
-  # nix-homebrew bootstraps Homebrew itself. nix-darwin then installs
-  # Karabiner through its official cask so the signed installer can register
-  # the background services required by Karabiner 15.7 and later.
+  # nix-homebrew bootstraps Homebrew itself.
   nix-homebrew = {
     enable = true;
     user = "zine";
@@ -46,7 +44,6 @@ in {
       "mas"
     ];
     casks = [
-      "karabiner-elements"
       "orbstack"
       "jordanbaird-ice"
     ];

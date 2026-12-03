@@ -24,6 +24,7 @@
     ./desktop.nix
     ./graphics.nix
     ./input-method.nix
+    ./kanata.nix
     ./networking.nix
     ./nixpak.nix
     ./packages.nix
