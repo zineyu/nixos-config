@@ -2,8 +2,8 @@
 
 Operating notes for coding agents working in this repository. Read
 `GLOSSARY.md` (project context, example dialogue and the canonical terms — Host,
-Tag, Gate, Program Module, Host Inventory, User Environment) and
-`docs/module-reference.md` before changing structure.
+Tag, Gate, Program Module, Host Inventory, User Environment) before changing
+structure.
 
 ## Build and check
 
@@ -108,7 +108,6 @@ metadata field means.
   precondition in its body. `modules/nixos/common/` holds only what every NixOS
   host needs.
 - Keep native config files next to the module that installs them.
-- Update `docs/module-reference.md` when you add or move a module.
 
 ## Style
 

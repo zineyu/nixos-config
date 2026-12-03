@@ -67,7 +67,6 @@ devenv shell
 | `overlays/` | overlay 函数：`nixpaks.nix`（`pkgs.nixpaks.*`）与它的 manifest 目录 `nixpaks/`（`common.nix`、`qq.nix`、`wechat.nix`） |
 | `lib/` | 可复用 Nix 函数（`mkSystem.nix`、`host-axes.nix`、`nix-settings.nix`、`scanPaths.nix`、`mkUpdateScript.nix`） |
 | `vars/default.nix` | 共享身份：`git` 身份与 `ssh.zinePublicKey`。机器事实属于 `inventory.nix` 的 `facts` |
-| `docs/module-reference.md` | 模块与辅助函数速查表 |
 | `docs/secrets.md` | sops-nix 与 secret 管理说明 |
 | `docs/research/` | 外部参考仓库的调研记录（`README.md` 是索引） |
 | `secrets/` | `sops-nix` 加密的 secrets |
@@ -86,7 +85,6 @@ devenv shell
 |------|------|
 | `AGENTS.md` | 构建命令、代码风格、模块结构、改动规则与安全注意事项 |
 | `GLOSSARY.md` | 项目上下文、术语表与示例对话（模块边界） |
-| `docs/module-reference.md` | 模块与辅助函数速查表，以及结构规则 R1–R4 |
 | `docs/secrets.md` | sops-nix secret 管理流程 |
 | `docs/research/README.md` | 外部参考仓库的调研记录索引 |
 

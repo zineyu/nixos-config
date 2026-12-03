@@ -332,7 +332,7 @@ def main() -> int:
         print("结构 lint 失败：\n")
         for violation in violations:
             print(f"  {violation}")
-        print(f"\n共 {len(violations)} 处。规则说明见 docs/module-reference.md 的 Composition & Host Metadata 一节")
+        print(f"\n共 {len(violations)} 处。规则说明见本脚本顶部的文档字符串")
         return 1
 
     if not args.quiet:
