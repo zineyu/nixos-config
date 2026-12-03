@@ -4,7 +4,6 @@
   ...
 }: let
   extensionsDir = ./extensions;
-  # promptsDir = ./prompts;
 
   linkDir = targetPrefix: dir:
     builtins.listToAttrs (
@@ -30,7 +29,6 @@
   piPackage = inputs.pi.packages.${pkgs.stdenv.hostPlatform.system}.pi;
 in {
   config = {
-    # home.file = linkDir ".pi/agent/extensions" extensionsDir // linkDir ".pi/agent/prompts" promptsDir;
     home.file = linkDir ".pi/agent/extensions" extensionsDir // builtExtensionLinks;
     home.packages = [piPackage];
   };

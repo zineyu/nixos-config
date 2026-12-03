@@ -43,10 +43,11 @@
       '';
     };
 
-    # ~/.ssh/config 已由 home-manager（programs.ssh）生成，
-    # 这里通过 Include 引入 sops-nix 渲染后的真实主机配置，
-    # 避免直接对只读 store symlink 写入。
+    # ~/.ssh/config 由 home-manager（programs.ssh）生成，这里通过 Include 引入
+    # sops-nix 渲染后的真实主机配置，避免直接对只读 store symlink 写入。
+    # 必须显式声明默认 host config，否则 HM 的断言拒绝只写 extraConfig。
     programs.ssh.settings."*" = {};
+
     # tailnet 成员别名：走 MagicDNS 名称直连（+.ts.zineyu.cn 的解析
     # 由 tailscale 的 MagicDNS resolver 提供）。StrictHostKeyChecking=accept-new
     # 使脚本化场景（备份 rsync 等）首次连接不交互。

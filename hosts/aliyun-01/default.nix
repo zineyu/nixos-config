@@ -48,6 +48,11 @@
   # Workaround: dbus-broker (system and user) reloads/restarts during deploy-rs
   # activation break the D-Bus bus and cause the deployment to fail. Ignore all
   # unit changes at switch time; the bus will be updated on the next reboot.
+  #
+  # FIXME: 失效条件 —— deploy-rs 激活不再重启/reload dbus-broker，或该问题在
+  # 上游修复时，删掉下面两段 mkForce。验证方法：删掉后用一次不重启的 deploy
+  # 确认 deployment 不失败。保留一天就多一天的代价：dbus-broker 自身的配置变更
+  # 要等下次重启才生效。
   systemd.services.dbus-broker = {
     reloadIfChanged = lib.mkForce false;
     restartIfChanged = lib.mkForce false;
