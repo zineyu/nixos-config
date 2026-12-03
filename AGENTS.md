@@ -75,7 +75,7 @@ metadata field means.
   becomes a `zine.<program>.<name>` option **with a default** in that module;
   never a Machine File writing upstream option paths.
 - **Pure package list**: a module may install several packages at once when they
-  share one purpose and one gate, e.g. `programs/misc/cli-tools/default.nix`.
+  share one purpose and one gate, e.g. `programs/misc/text-tools/default.nix`.
   The unit is the reason the packages are installed together, not the package.
   A single package that needs its own config, knob or gate keeps its own
   directory; a bare `home.packages = [pkgs.x];` that stands alone may stay a
