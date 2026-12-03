@@ -12,6 +12,8 @@
 }: let
   desktop = host.hasTag "gui" && host.platform.linux;
 in {
+  # lint-allow-imports-gate: niri / DankMaterialShell 在非 Wayland 平台求值不了，
+  # 整棵桌面层只能按 gate 导入。第三方模块的门控理由见 modules/nixos/desktop/default.nix。
   imports = lib.optionals desktop [
     ./niri.nix
     ./dank-material-shell.nix

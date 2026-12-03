@@ -36,9 +36,9 @@ fmt:
 lint-skills:
     python3 scripts/lint-skills.py
 
-# Lint how host differences are expressed (R1-R4)
+# Lint how host differences are expressed (R1-R4), then run the rule self-tests
 lint-structure:
-    python3 scripts/lint-structure.py
+    python3 scripts/test-lint-structure.py && python3 scripts/lint-structure.py
 
 # List the Home Manager program modules each host enables.
 [script]

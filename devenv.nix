@@ -13,6 +13,10 @@
     export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
   '';
 
+  # scripts/lint-structure.py 用 tree-sitter 读 Nix 语法树；语法库由 nixpkgs 的
+  # grammar 与 CLI 一起构建，ABI 与 python 绑定对齐。
+  env.NIX_TREE_SITTER_NIX = "${pkgs.tree-sitter.withPlugins (ps: [ps.tree-sitter-nix])}/nix.so";
+
   git-hooks.hooks = {
     alejandra.enable = true;
     deadnix.enable = true;
@@ -37,6 +41,16 @@
       files = "^skills/";
       pass_filenames = false;
     };
+
+    # 规则自测：每条规则一正一反，防止规则悄悄退化。
+    lint-structure-tests = {
+      enable = true;
+      name = "lint-structure-tests";
+      entry = "python3 scripts/test-lint-structure.py";
+      language = "system";
+      files = "\\.(nix|py)$";
+      pass_filenames = false;
+    };
   };
 
   packages = with pkgs; [
@@ -48,7 +62,7 @@
     sops
     ssh-to-age
     just
-    python3
+    (python3.withPackages (ps: [ps.tree-sitter]))
     inputs.deploy-rs.packages.${stdenv.hostPlatform.system}.deploy-rs
   ];
 }

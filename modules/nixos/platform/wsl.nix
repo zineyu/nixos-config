@@ -15,6 +15,8 @@
 }: let
   wsl = host.platform.wsl;
 in {
+  # lint-allow-imports-gate: `wsl.*` 选项由 nixos-wsl 模块声明，设置必须与模块
+  # 一起条件导入，否则非 WSL host 会因 option 不存在而求值失败。
   imports = lib.optionals wsl [
     inputs.nixos-wsl.nixosModules.default
     ./wsl-config.nix

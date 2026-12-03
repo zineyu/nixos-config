@@ -225,8 +225,9 @@
                     pkgs.alejandra
                     pkgs.deadnix
                     pkgs.statix
-                    pkgs.python3
+                    (pkgs.python3.withPackages (ps: [ps.tree-sitter]))
                   ];
+                  NIX_TREE_SITTER_NIX = "${pkgs.tree-sitter.withPlugins (ps: [ps.tree-sitter-nix])}/nix.so";
                 }
                 ''
                   cd ${inputs.self}
@@ -238,6 +239,8 @@
                   statix check .
                   echo "Linting skills..."
                   python3 scripts/lint-skills.py
+                  echo "Testing the structure lint..."
+                  python3 scripts/test-lint-structure.py
                   echo "Linting difference axes..."
                   python3 scripts/lint-structure.py
                   touch $out

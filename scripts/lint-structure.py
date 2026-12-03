@@ -8,191 +8,325 @@
       host.platform / host.form / host.profile / host.facts。
   R2  imports 不得引用 host metadata：门控写在模块体内，imports 保持无条件，
       这样每台主机都会求值每个模块，轴谓词的拼写错误在四台机上同时暴露。
+      通过 let 变量间接引用也算——解析 let 绑定后再判断，不再只搜字面量。
   R3  Machine File（hosts/*/home.nix）只允许 zine.* 赋值。上游 option 路径与
       home.packages 是漂移的发源地：机器差异必须落在有类型、有默认值的 knob 上。
   R4  每个非 readOnly 的 mkOption 必须声明 default —— knob 必须有默认值，
       否则设备文件就成了唯一取值处，差异表达退化。
 
-Host Inventory 的校验（每个 host 必须有 platform / form / profile 与 facts.gpu）
-不在这里：lib/mkSystem.nix 的 mkHost 对它们直接 throw，checks.host-metadata 负责
-在 CI 里逼那次求值发生。只有一处规则，不需要再扫一遍文本。
+实现用 tree-sitter 的 Nix 语法树，不按行做字符串匹配：`imports` 绑定、`let`
+绑定、`mkOption` 调用、`binary_expression` 运算符都是语法节点，注释与字符串里的同形
+文本不会被误判。
 
-用法：python3 scripts/lint-structure.py [--quiet]
+R2 的豁免写在 `imports` 那一行或它正上方：
+`# lint-allow-imports-gate: <理由>`。只有这一处绑定被豁免，文件其余部分照常检查。
+
+语法树由环境变量 NIX_TREE_SITTER_NIX 指向的 grammar 提供（devenv 与
+checks.x86_64-linux.lint 都会注入）。规则的自测在 scripts/test-lint-structure.py。
+
+用法：python3 scripts/lint-structure.py [--quiet] [--root PATH]
 """
 
 from __future__ import annotations
 
-import re
+import argparse
+import ctypes
+import os
 import sys
+import warnings
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+warnings.filterwarnings("ignore", category=DeprecationWarning)
 
+GRAMMAR_ENV = "NIX_TREE_SITTER_NIX"
+MARKER = "lint-allow-imports-gate"
+
+ROOT: Path
+PARSER = None
 violations: list[str] = []
 
 
 def fail(path: Path, line: int, rule: str, message: str) -> None:
-    rel = path.relative_to(ROOT)
+    try:
+        rel = path.relative_to(ROOT)
+    except ValueError:
+        rel = path
     violations.append(f"{rel}:{line}: [{rule}] {message}")
 
 
-def strip_comment(line: str) -> str:
-    """去掉 Nix 行注释，保留字符串内的 #。"""
-    out: list[str] = []
-    in_string = False
-    escaped = False
-    for char in line:
-        if escaped:
-            escaped = False
-            out.append(char)
-            continue
-        if char == "\\" and in_string:
-            escaped = True
-            out.append(char)
-            continue
-        if char == '"':
-            in_string = not in_string
-        elif char == "#" and not in_string:
-            break
-        out.append(char)
-    return "".join(out)
+def load_parser():
+    grammar = os.environ.get(GRAMMAR_ENV)
+    if not grammar:
+        sys.exit(
+            f"{GRAMMAR_ENV} 未设置，无法读 Nix 语法树。\n"
+            "在仓库根目录执行 `devenv shell` 后再运行；"
+            "CI 由 checks.x86_64-linux.lint 注入该变量。"
+        )
+
+    from tree_sitter import Language, Parser
+
+    lib = ctypes.CDLL(grammar)
+    lib.tree_sitter_nix.restype = ctypes.c_void_p
+    return Parser(Language(lib.tree_sitter_nix()))
 
 
-def nix_files(*trees: str) -> list[Path]:
+class NixFile:
+    def __init__(self, path: Path, root, source: bytes) -> None:
+        self.path = path
+        self.root = root
+        self.source = source
+        self._lines = source.decode("utf-8", "replace").splitlines()
+
+    def text(self, node) -> str:
+        return self.source[node.start_byte : node.end_byte].decode("utf-8", "replace")
+
+    def line(self, node) -> int:
+        return node.start_point.row + 1
+
+    def nodes(self, *types: str):
+        stack = [self.root]
+        while stack:
+            node = stack.pop()
+            if node.type in types:
+                yield node
+            stack.extend(reversed(node.named_children))
+
+    def module_body(self):
+        expr = self.root
+        if expr.type == "source_code":
+            expr = expr.child_by_field_name("expression")
+        while expr is not None:
+            if expr.type == "parenthesized_expression":
+                expr = expr.named_children[0] if expr.named_children else None
+            elif expr.type in ("function_expression", "let_expression"):
+                expr = expr.child_by_field_name("body")
+            elif expr.type == "attrset_expression":
+                return expr
+            else:
+                return None
+        return None
+
+    def bindings(self, attrset) -> dict[str, object]:
+        """attrset 的直接绑定：attrpath 文本 → binding 节点。"""
+        binding_set = next(
+            (child for child in attrset.named_children if child.type == "binding_set"),
+            None,
+        )
+        if binding_set is None:
+            return {}
+        return {
+            self.text(child.child_by_field_name("attrpath")): child
+            for child in binding_set.named_children
+            if child.type == "binding"
+        }
+
+    def let_scope(self) -> dict[str, object]:
+        """模块体外层 let 链的绑定：变量名 → 值节点。"""
+        scope: dict[str, object] = {}
+        expr = self.root
+        if expr.type == "source_code":
+            expr = expr.child_by_field_name("expression")
+        while expr is not None:
+            if expr.type == "parenthesized_expression":
+                expr = expr.named_children[0] if expr.named_children else None
+            elif expr.type == "function_expression":
+                expr = expr.child_by_field_name("body")
+            elif expr.type == "let_expression":
+                binding_set = next(
+                    (child for child in expr.named_children if child.type == "binding_set"),
+                    None,
+                )
+                if binding_set is not None:
+                    for binding in binding_set.named_children:
+                        if binding.type != "binding":
+                            continue
+                        name = self.text(binding.child_by_field_name("attrpath"))
+                        scope[name] = binding.child_by_field_name("expression")
+                expr = expr.child_by_field_name("body")
+            else:
+                return scope
+        return scope
+
+    def host_refs(self, node, scope: dict[str, object], seen: frozenset[str] = frozenset()):
+        """node 里对 host metadata 的引用；let 绑定递归展开。"""
+        refs = []
+        stack = [node]
+        while stack:
+            current = stack.pop()
+            if current.type == "variable_expression":
+                name = self.text(current.child_by_field_name("name"))
+                if name == "host":
+                    refs.append(current)
+                    continue
+                if name in scope and name not in seen:
+                    refs.extend(self.host_refs(scope[name], scope, seen | {name}))
+                    continue
+            stack.extend(reversed(current.named_children))
+        return refs
+
+    def gate_allowed(self, binding) -> bool:
+        """imports 绑定自身或它正上方的连续注释块里出现豁免标记。"""
+        row = binding.start_point.row
+        if 0 <= row < len(self._lines) and MARKER in self._lines[row]:
+            return True
+        candidate = row - 1
+        while candidate >= 0:
+            line = self._lines[candidate].strip()
+            if not line.startswith("#"):
+                return False
+            if MARKER in line:
+                return True
+            candidate -= 1
+        return False
+
+
+def parse_file(path: Path) -> NixFile:
+    source = path.read_bytes()
+    tree = PARSER.parse(source)
+    return NixFile(path, tree.root_node, source)
+
+
+def nix_files(root: Path, *trees: str) -> list[Path]:
     files: list[Path] = []
     for tree in trees:
-        files.extend(sorted((ROOT / tree).rglob("*.nix")))
+        files.extend(sorted((root / tree).rglob("*.nix")))
     return [path for path in files if ".devenv" not in path.parts]
 
 
-def code_lines(path: Path) -> list[tuple[int, str]]:
-    return [
-        (number, strip_comment(text))
-        for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
-    ]
-
-
-def check_hostname_branches() -> None:
+def check_hostname_branches(root: Path) -> None:
     """R1：模块里不得出现按主机名分支。"""
-    for path in nix_files("modules", "programs"):
-        for number, text in code_lines(path):
-            if re.search(r"\bhost\.name\b", text) or re.search(r"\bhostname\s*[!=]=", text):
+    for path in nix_files(root, "modules", "programs"):
+        file = parse_file(path)
+        for select in file.nodes("select_expression"):
+            base = select.child_by_field_name("expression")
+            if base.type != "variable_expression":
+                continue
+            if file.text(base.child_by_field_name("name")) != "host":
+                continue
+            attrpath = file.text(select.child_by_field_name("attrpath"))
+            if attrpath.split(".")[0] == "name":
                 fail(
                     path,
-                    number,
+                    file.line(select),
                     "R1",
-                    "模块按主机名分支；差异应写成 host.hasTag \"<tag>\"（缺席）、host.{platform,form,profile}（轴）或 zine.* knob（程度）",
+                    "模块按主机名分支；差异应写成 host.hasTag \"<tag>\"（描述）、host.{platform,form,profile}（轴）或 zine.* knob（程度）",
                 )
+        for binary in file.nodes("binary_expression"):
+            operator = file.text(binary.child_by_field_name("operator"))
+            if operator not in ("==", "!="):
+                continue
+            for side in ("left", "right"):
+                operand = binary.child_by_field_name(side)
+                if operand is None or operand.type != "variable_expression":
+                    continue
+                if file.text(operand.child_by_field_name("name")) == "hostname":
+                    fail(
+                        path,
+                        file.line(binary),
+                        "R1",
+                        "模块按主机名分支；差异应写成 host.hasTag \"<tag>\"、host.{platform,form,profile} 或 zine.* knob",
+                    )
 
 
-def check_imports_are_unconditional() -> None:
-    """R2：imports 列表不得引用 host metadata。"""
-    for path in nix_files("modules", "programs"):
-        raw = path.read_text(encoding="utf-8")
-        if "lint-allow-imports-gate" in raw:
-            # 树入口整棵门控的显式豁免：文件内必须写明理由。
-            continue
-        text = "\n".join(strip_comment(line) for line in raw.splitlines())
-        for match in re.finditer(r"\bimports\s*=", text):
-            start = match.end()
-            depth = 0
-            end = start
-            while end < len(text):
-                char = text[end]
-                if char in "[({":
-                    depth += 1
-                elif char in "])}":
-                    depth -= 1
-                elif char == ";" and depth == 0:
-                    break
-                end += 1
-            body = text[start:end]
-            if re.search(r"\bhost\.(hasTag|platform|form|profile|facts|name)\b", body):
-                line = text.count("\n", 0, match.start()) + 1
+def check_imports_are_unconditional(root: Path) -> None:
+    """R2：imports 列表不得引用 host metadata（含经 let 变量的间接引用）。"""
+    for path in nix_files(root, "modules", "programs"):
+        file = parse_file(path)
+        scope = file.let_scope()
+        for binding in file.nodes("binding"):
+            attrpath = binding.child_by_field_name("attrpath")
+            if file.text(attrpath) != "imports":
+                continue
+            value = binding.child_by_field_name("expression")
+            refs = file.host_refs(value, scope)
+            if refs and not file.gate_allowed(binding):
+                direct = bool(file.host_refs(value, {}))
+                via = "" if direct else "（经 let 变量间接引用）"
                 fail(
                     path,
-                    line,
+                    file.line(binding),
                     "R2",
-                    "imports 引用了 host metadata；把门控移进模块体（config = lib.mkIf …）",
+                    f"imports 引用了 host metadata{via}；把门控移进模块体（config = lib.mkIf …），"
+                    f"整棵树的第三方模块门控需在 imports 上方写 `# {MARKER}: <理由>`",
                 )
 
 
-def check_machine_files() -> None:
+def check_machine_files(root: Path) -> None:
     """R3：hosts/*/home.nix 只允许 zine.* 赋值。"""
-    for path in sorted((ROOT / "hosts").glob("*/home.nix")):
-        depth = 0
-        in_string = False
-        escaped = False
-        pending: list[str] = []
-        for number, text in code_lines(path):
-            pending = []
-            for char in text:
-                if escaped:
-                    escaped = False
-                elif char == "\\" and in_string:
-                    escaped = True
-                elif char == '"':
-                    in_string = not in_string
-                elif not in_string and char == "{":
-                    depth += 1
-                elif not in_string and char == "}":
-                    depth -= 1
-                elif not in_string and char == "=" and depth == 1:
-                    key = "".join(pending).strip()
-                    pending = []
-                    if key and not key.startswith("zine."):
-                        fail(
-                            path,
-                            number,
-                            "R3",
-                            f"Machine File 写了 `{key}`；只允许 zine.* knob（软件归属看 host 的标签，参数走 knob）",
-                        )
-                    continue
-                if not in_string and char in ";" and depth == 1:
-                    pending = []
-                    continue
-                if depth == 1 and (char.isalnum() or char in "._-\"'"):
-                    pending.append(char)
-                elif depth == 1 and char in " \t\n:":
-                    continue
+    for path in sorted((root / "hosts").glob("*/home.nix")):
+        file = parse_file(path)
+        body = file.module_body()
+        if body is None:
+            fail(path, 1, "R3", "无法定位 Machine File 的模块体；文件应是一个返回 attrset 的模块")
+            continue
+        for name, binding in file.bindings(body).items():
+            if name != "zine" and not name.startswith("zine."):
+                fail(
+                    path,
+                    file.line(binding),
+                    "R3",
+                    f"Machine File 写了 `{name}`；只允许 zine.* knob（软件归属看 host 的标签，参数走 knob）",
+                )
 
 
-def check_option_defaults() -> None:
+def is_mkoption(file: NixFile, call) -> bool:
+    function = call.child_by_field_name("function")
+    if function is None:
+        return False
+    if function.type == "select_expression":
+        last = file.text(function.child_by_field_name("attrpath")).split(".")[-1]
+    elif function.type == "variable_expression":
+        last = file.text(function.child_by_field_name("name"))
+    else:
+        return False
+    return last == "mkOption"
+
+
+def check_option_defaults(root: Path) -> None:
     """R4：非 readOnly 的 mkOption 必须有 default。"""
-    for path in nix_files("modules", "programs"):
-        text = "\n".join(strip_comment(line) for line in path.read_text(encoding="utf-8").splitlines())
-        blocks = []
-        for match in re.finditer(r"\bmkOption\s*\{", text):
-            start = text.index("{", match.start())
-            depth = 0
-            end = start
-            while end < len(text):
-                if text[end] == "{":
-                    depth += 1
-                elif text[end] == "}":
-                    depth -= 1
-                    if depth == 0:
-                        break
-                end += 1
-            body = text[start : end + 1]
-            blocks.append((match.start(), start, end, bool(re.search(r"\breadOnly\s*=\s*true\b", body)), body))
-        read_only_spans = [(start, end) for _, start, end, read_only, _ in blocks if read_only]
-        for offset, start, end, read_only, body in blocks:
+    for path in nix_files(root, "modules", "programs"):
+        file = parse_file(path)
+        options = []
+        for call in file.nodes("apply_expression"):
+            if not is_mkoption(file, call):
+                continue
+            argument = call.child_by_field_name("argument")
+            if argument is None or argument.type != "attrset_expression":
+                continue
+            bindings = file.bindings(argument)
+            read_only_value = (
+                bindings["readOnly"].child_by_field_name("expression") if "readOnly" in bindings else None
+            )
+            read_only = read_only_value is not None and file.text(read_only_value) == "true"
+            options.append((call, bindings, read_only))
+
+        read_only_spans = [
+            (call.start_byte, call.end_byte) for call, _, read_only in options if read_only
+        ]
+        for call, bindings, read_only in options:
             if read_only:
                 continue
             # 只读投影里的子选项由 config 赋值，不需要 default。
-            if any(start > ro_start and end < ro_end for ro_start, ro_end in read_only_spans):
+            if any(start < call.start_byte and call.end_byte <= end for start, end in read_only_spans):
                 continue
-            if not re.search(r"\bdefault(Text)?\s*=", body):
-                line = text.count("\n", 0, offset) + 1
-                fail(path, line, "R4", "mkOption 没有 default；knob 必须有默认值")
+            if "default" not in bindings and "defaultText" not in bindings:
+                fail(path, file.line(call), "R4", "mkOption 没有 default；knob 必须有默认值")
 
 
 def main() -> int:
-    check_hostname_branches()
-    check_imports_are_unconditional()
-    check_machine_files()
-    check_option_defaults()
+    parser = argparse.ArgumentParser(description="Nix 结构 lint（R1–R4，AST 版）")
+    parser.add_argument("--root", default=None, help="仓库根目录（默认脚本的上一级）")
+    parser.add_argument("--quiet", action="store_true")
+    args = parser.parse_args()
+
+    global ROOT, PARSER
+    ROOT = Path(args.root).resolve() if args.root else Path(__file__).resolve().parent.parent
+    PARSER = load_parser()
+
+    check_hostname_branches(ROOT)
+    check_imports_are_unconditional(ROOT)
+    check_machine_files(ROOT)
+    check_option_defaults(ROOT)
 
     if violations:
         print("结构 lint 失败：\n")
@@ -201,7 +335,7 @@ def main() -> int:
         print(f"\n共 {len(violations)} 处。规则说明见 docs/module-reference.md 的 Composition & Host Metadata 一节")
         return 1
 
-    if "--quiet" not in sys.argv:
+    if not args.quiet:
         print("结构 lint 通过：R1–R4 全部满足。")
     return 0
 

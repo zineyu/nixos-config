@@ -4,17 +4,16 @@
 # 广播-门控：被 modules/nixos/default.nix 无条件导入，只有带 "gui" 标签的 host
 # 才真正拉入第三方模块与下面的文件。第三方模块（dank-greeter、niri、aagl）
 # 的断言与 option 无法在模块内部关闭，因此必须整棵按 gate 导入，而不是逐文件门控
-# （树入口门控的理由见下一行的 lint 豁免）。
+# （树入口门控的豁免理由写在 imports 绑定上方）。
 # 用户级部分见 modules/home-manager/desktop/。
-#
-# lint-allow-imports-gate: 第三方模块（dank-greeter / niri / aagl）的断言与 option
-# 无法在模块体内关闭，只能在入口整棵按 gate 导入。
 {
   host,
   inputs,
   lib,
   ...
 }: {
+  # lint-allow-imports-gate: 第三方模块（dank-greeter / niri / aagl）的断言与
+  # option 无法在模块体内关闭，只能在入口整棵按 gate 导入。
   imports = lib.optionals (host.hasTag "gui") [
     inputs.dank-greeter.nixosModules.default
     inputs.niri.nixosModules.niri
