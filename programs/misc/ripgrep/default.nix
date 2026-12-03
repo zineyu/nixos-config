@@ -1,10 +1,5 @@
-{
-  pkgs,
-  ...
-}:
-
-{
+{pkgs, ...}: {
   config = {
-    home.packages = [ pkgs.ripgrep ];
+    home.packages = [pkgs.ripgrep];
   };
 }

@@ -1,6 +1,5 @@
-{ modulesPath, ... }:
-{
-  imports = [ (modulesPath + "/profiles/qemu-guest.nix") ];
+{modulesPath, ...}: {
+  imports = [(modulesPath + "/profiles/qemu-guest.nix")];
   boot.loader = {
     efi.efiSysMountPoint = "/boot/efi";
     grub = {
@@ -19,10 +18,9 @@
     "xen_blkfront"
     "vmw_pvscsi"
   ];
-  boot.initrd.kernelModules = [ "nvme" ];
+  boot.initrd.kernelModules = ["nvme"];
   fileSystems."/" = {
     device = "/dev/vda3";
     fsType = "ext4";
   };
-
 }

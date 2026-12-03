@@ -3,8 +3,7 @@
   lib,
   pkgs,
   ...
-}:
-let
+}: let
   cfg = config.services.luogo_checkin;
 
   luogo_checkin = pkgs.buildGoModule {
@@ -25,8 +24,7 @@ let
       mainProgram = "luogu_checkin";
     };
   };
-in
-{
+in {
   options.services.luogo_checkin = {
     enable = lib.mkEnableOption "luogo_checkin";
 
@@ -58,7 +56,6 @@ in
       default = "*-*-* 08:00:00 Asia/Shanghai";
       description = "systemd OnCalendar expression for the check-in timer.";
     };
-
   };
 
   config = lib.mkIf cfg.enable {
@@ -70,7 +67,7 @@ in
       description = "Luogu check-in service user";
     };
 
-    users.groups.${cfg.group} = { };
+    users.groups.${cfg.group} = {};
 
     systemd.services.luogo_checkin = {
       description = "Luogu daily check-in";
@@ -84,7 +81,7 @@ in
     };
 
     systemd.timers.luogo_checkin = {
-      wantedBy = [ "timers.target" ];
+      wantedBy = ["timers.target"];
       timerConfig = {
         OnCalendar = cfg.calendar;
         Persistent = true;

@@ -1,10 +1,5 @@
-{
-  pkgs,
-  ...
-}:
-
-{
+{pkgs, ...}: {
   config = {
-    home.packages = [ pkgs.trash-cli ];
+    home.packages = [pkgs.trash-cli];
   };
 }

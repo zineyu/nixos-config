@@ -14,7 +14,7 @@
             auto_show = true;
             auto_show_delay_ms = 200;
           };
-          menu.draw.treesitter = [ "lsp" ];
+          menu.draw.treesitter = ["lsp"];
           ghost_text.enabled = false;
         };
 

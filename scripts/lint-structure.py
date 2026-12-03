@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """结构 lint：把 ADR-0018 的差异表达约定变成 CI 门禁。
 
-与 nixfmt / deadnix / statix 的分工：那三个管语法与死代码，这个管**结构**——
+与 alejandra / deadnix / statix 的分工：那三个管语法与死代码，这个管**结构**——
 每条规则对应的都是"差异被写到了错误的轴上"的具体失误。
 
   R1  模块不得按主机名分支（host.name / hostname ==），一律走 host.hasTag /

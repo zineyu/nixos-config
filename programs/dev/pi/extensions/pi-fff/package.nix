@@ -7,7 +7,6 @@
   nodejs_22,
   autoPatchelfHook,
 }:
-
 buildNpmPackage {
   pname = "pi-fff";
   version = "0.9.0";
@@ -28,9 +27,9 @@ buildNpmPackage {
 
   nodejs = nodejs_22;
 
-  nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [ autoPatchelfHook ];
+  nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [autoPatchelfHook];
 
-  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [ stdenv.cc.cc.lib ];
+  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [stdenv.cc.cc.lib];
 
   # 扩展目录本身：package.json 的 pi.extensions 指向 ./extensions/index.ts，
   # node_modules 与它同级，扩展内的 import 按目录向上解析得到。
@@ -50,7 +49,7 @@ buildNpmPackage {
     description = "FFF-powered fuzzy file and content search extension for pi";
     homepage = "https://github.com/bacnh85/pi-extensions/tree/main/pi-fff";
     license = lib.licenses.mit;
-    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
+    sourceProvenance = with lib.sourceTypes; [binaryNativeCode];
     platforms = [
       "x86_64-linux"
       "aarch64-linux"

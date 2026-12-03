@@ -4,9 +4,7 @@
   lib,
   pkgs,
   ...
-}:
-
-let
+}: let
   zenPolicies = {
     DisableAppUpdate = true;
     DisableFeedbackCommands = true;
@@ -46,11 +44,10 @@ let
     };
   };
 
-  stableZenUnwrapped =
-    let
-      sources = builtins.fromJSON (builtins.readFile "${inputs.zen-browser}/sources.json");
-      system = pkgs.stdenv.hostPlatform.system;
-    in
+  stableZenUnwrapped = let
+    sources = builtins.fromJSON (builtins.readFile "${inputs.zen-browser}/sources.json");
+    system = pkgs.stdenv.hostPlatform.system;
+  in
     pkgs.callPackage "${inputs.zen-browser}/package.nix" {
       name = "stable";
       variant = sources.variants.beta.${system};
@@ -77,9 +74,8 @@ let
     "x-scheme-handler/mailto"
     "x-scheme-handler/unknown"
   ];
-in
-{
-  imports = [ inputs.zen-browser.homeModules.default ];
+in {
+  imports = [inputs.zen-browser.homeModules.default];
 
   config = lib.mkMerge [
     (lib.mkIf (host.hasTag "gui") {
@@ -187,7 +183,7 @@ in
       };
 
       home.activation.registerZenBrowser = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
-        lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        lib.hm.dag.entryAfter ["linkGeneration"] ''
           zen_app="$HOME/Applications/Home Manager Apps/Zen Browser.app"
           if [[ -d "$zen_app" ]]; then
             run /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \

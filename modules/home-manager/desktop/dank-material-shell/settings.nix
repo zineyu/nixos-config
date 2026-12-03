@@ -2,7 +2,7 @@
   currentThemeName = "dynamic";
   currentThemeCategory = "dynamic";
   customThemeFile = "";
-  registryThemeVariants = { };
+  registryThemeVariants = {};
   matugenScheme = "scheme-tonal-spot";
   matugenContrast = 0;
   runUserMatugenTemplates = false;
@@ -79,7 +79,7 @@
   showCpuTemp = true;
   showGpuTemp = true;
   selectedGpuIndex = 0;
-  enabledGpuPciIds = [ ];
+  enabledGpuPciIds = [];
   showSystemTray = true;
   systemTrayIconTintMode = "none";
   systemTrayIconTintSaturation = 50;
@@ -195,7 +195,7 @@
   workspaceUnfocusedMonitorBorderColor = "primary";
   workspaceUnfocusedMonitorBorderCustomColor = "#6750A4";
   workspaceUnfocusedMonitorBorderThickness = 2;
-  workspaceNameIcons = { };
+  workspaceNameIcons = {};
   waveProgressEnabled = true;
   scrollTitleEnabled = true;
   mediaAdaptiveWidthEnabled = true;
@@ -203,7 +203,7 @@
   audioScrollMode = "volume";
   audioWheelScrollAmount = 5;
   audioDeviceScrollVolumeEnabled = false;
-  mediaExcludePlayers = [ ];
+  mediaExcludePlayers = [];
   clockCompactMode = false;
   focusedWindowCompactMode = false;
   focusedWindowSize = 1;
@@ -269,20 +269,20 @@
   greeterFontFamily = "";
   greeterWallpaperFillMode = "";
   greeterSyncPending = false;
-  greeterSyncBaseline = { };
+  greeterSyncBaseline = {};
   mediaSize = 1;
   appLauncherViewMode = "list";
   spotlightModalViewMode = "grid";
   browserPickerViewMode = "grid";
-  browserUsageHistory = { };
+  browserUsageHistory = {};
   appPickerViewMode = "grid";
-  filePickerUsageHistory = { };
+  filePickerUsageHistory = {};
   sortAppsAlphabetically = false;
   appLauncherGridColumns = 4;
   spotlightCloseNiriOverview = true;
   rememberLastQuery = false;
   rememberLastMode = true;
-  spotlightSectionViewModes = { };
+  spotlightSectionViewModes = {};
   appDrawerSectionViewModes = {
     apps = "grid";
   };
@@ -407,11 +407,11 @@
   fadeToDpmsEnabled = true;
   fadeToDpmsGracePeriod = 5;
   launchPrefix = "";
-  brightnessDevicePins = { };
-  wifiNetworkPins = { };
-  bluetoothDevicePins = { };
-  audioInputDevicePins = { };
-  audioOutputDevicePins = { };
+  brightnessDevicePins = {};
+  wifiNetworkPins = {};
+  bluetoothDevicePins = {};
+  audioInputDevicePins = {};
+  audioOutputDevicePins = {};
   gtkThemingEnabled = false;
   qtThemingEnabled = false;
   syncModeWithPortal = true;
@@ -527,7 +527,7 @@
   notificationHistorySaveLow = true;
   notificationHistorySaveNormal = true;
   notificationHistorySaveCritical = true;
-  notificationRules = [ ];
+  notificationRules = [];
   notificationFocusedMonitor = false;
   osdAlwaysShowValue = false;
   osdPosition = 5;
@@ -567,8 +567,8 @@
   updaterIncludeFlatpak = true;
   updaterAllowAUR = true;
   displayNameMode = "system";
-  screenPreferences = { };
-  showOnLastDisplay = { };
+  screenPreferences = {};
+  showOnLastDisplay = {};
   niriOutputSettings = {
     HDMI-A-1 = {
       focusAtStartup = true;
@@ -577,13 +577,13 @@
       focusAtStartup = true;
     };
   };
-  hyprlandOutputSettings = { };
-  displayProfiles = { };
-  activeDisplayProfile = { };
+  hyprlandOutputSettings = {};
+  displayProfiles = {};
+  activeDisplayProfile = {};
   displayProfileAutoSelect = false;
   displayShowDisconnected = false;
   displaySnapToEdge = true;
-  connectedFrameBarStyleBackups = { };
+  connectedFrameBarStyleBackups = {};
   barConfigs = [
     {
       id = "default";
@@ -751,11 +751,11 @@
   systemMonitorDisplayPreferences = [
     "all"
   ];
-  systemMonitorVariants = [ ];
-  desktopWidgetPositions = { };
-  desktopWidgetGridSettings = { };
-  desktopWidgetInstances = [ ];
-  desktopWidgetGroups = [ ];
+  systemMonitorVariants = [];
+  desktopWidgetPositions = {};
+  desktopWidgetGridSettings = {};
+  desktopWidgetInstances = [];
+  desktopWidgetGroups = [];
   builtInPluginSettings = {
     dms_settings_search = {
       trigger = "?";
@@ -773,8 +773,8 @@
     "edit"
     "delete"
   ];
-  launcherPluginVisibility = { };
-  launcherPluginOrder = [ ];
+  launcherPluginVisibility = {};
+  launcherPluginOrder = [];
   frameEnabled = false;
   frameThickness = 16;
   frameRounding = 23;

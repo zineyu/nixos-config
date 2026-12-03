@@ -1,10 +1,5 @@
-{
-  pkgs,
-  ...
-}:
-
-{
+{pkgs, ...}: {
   config = {
-    home.packages = [ pkgs.ncdu ];
+    home.packages = [pkgs.ncdu];
   };
 }

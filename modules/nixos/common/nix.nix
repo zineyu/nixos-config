@@ -1,11 +1,12 @@
 let
   shared = import ../../../lib/nix-settings.nix;
-in
-{
-  nix.settings = shared // {
-    trusted-users = [ "zine" ];
-    auto-optimise-store = true;
-  };
+in {
+  nix.settings =
+    shared
+    // {
+      trusted-users = ["zine"];
+      auto-optimise-store = true;
+    };
 
   # 每周自动 GC，删除 30 天前的旧 generation
   nix.gc = {

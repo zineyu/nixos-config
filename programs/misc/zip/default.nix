@@ -1,10 +1,5 @@
-{
-  pkgs,
-  ...
-}:
-
-{
+{pkgs, ...}: {
   config = {
-    home.packages = [ pkgs.zip ];
+    home.packages = [pkgs.zip];
   };
 }

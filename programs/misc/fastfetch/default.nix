@@ -1,10 +1,5 @@
-{
-  pkgs,
-  ...
-}:
-
-{
+{pkgs, ...}: {
   config = {
-    home.packages = [ pkgs.fastfetch ];
+    home.packages = [pkgs.fastfetch];
   };
 }

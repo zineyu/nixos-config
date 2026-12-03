@@ -1,9 +1,4 @@
-{
-  pkgs,
-  ...
-}:
-
-let
+{pkgs, ...}: let
   # Catppuccin Macchiato syntax theme for yazi previews, referenced by
   # syntect_theme in theme.nix. Source: catppuccin/bat.
   catppuccin-macchiato-tmTheme = pkgs.fetchurl {
@@ -11,8 +6,7 @@ let
     name = "Catppuccin-macchiato.tmTheme";
     hash = "sha256-EQCQ9lW5cOVp2C+zeAwWF2m1m6I0wpDQA5wejEm7WgY=";
   };
-in
-{
+in {
   config = {
     programs.yazi = {
       enable = true;

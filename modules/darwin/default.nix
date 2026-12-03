@@ -6,8 +6,7 @@
 #   ../shared/sshd.nix             host.profile.personal（跨平台叶子，自行门控）
 #   ../shared/tailscale/darwin.nix host.profile.personal（跨平台叶子，自行门控）
 #   ../shared/mihomo/darwin.nix    host.platform.darwin（跨平台叶子，自行门控）
-{ ... }:
-{
+{...}: {
   imports = [
     ./nix.nix
     ./sops.nix

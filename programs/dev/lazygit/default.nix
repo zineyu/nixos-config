@@ -1,10 +1,5 @@
-{
-  pkgs,
-  ...
-}:
-
-{
+{pkgs, ...}: {
   config = {
-    home.packages = [ pkgs.lazygit ];
+    home.packages = [pkgs.lazygit];
   };
 }

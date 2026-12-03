@@ -1,6 +1,4 @@
-{ pkgs, ... }:
-
-{
+{pkgs, ...}: {
   programs.nixvim.plugins.conform-nvim = {
     enable = true;
     settings = {
@@ -10,13 +8,13 @@
         lsp_format = "fallback";
       };
       formatters_by_ft = {
-        nix = [ "nixfmt" ];
-        lua = [ "stylua" ];
-        "_" = [ "trim_whitespace" ];
+        nix = ["alejandra"];
+        lua = ["stylua"];
+        "_" = ["trim_whitespace"];
       };
       # formatter 二进制固定到 nix store，不依赖 devenv 提供
       formatters = {
-        nixfmt.command = "${pkgs.nixfmt}/bin/nixfmt";
+        alejandra.command = "${pkgs.alejandra}/bin/alejandra";
         stylua.command = "${pkgs.stylua}/bin/stylua";
       };
     };

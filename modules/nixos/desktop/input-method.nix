@@ -1,8 +1,6 @@
-{ pkgs, ... }:
-let
-  rime-flypy = pkgs.callPackage ../../../pkgs/rime-flypy/package.nix { };
-in
-{
+{pkgs, ...}: let
+  rime-flypy = pkgs.callPackage ../../../pkgs/rime-flypy/package.nix {};
+in {
   i18n.inputMethod = {
     enable = true;
     type = "fcitx5";

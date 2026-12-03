@@ -1,8 +1,4 @@
-{
-  ...
-}:
-
-{
+{...}: {
   config = {
     # nixos-rebuild / darwin-rebuild 的前端：闭包 diff + 自己提权（不要写 sudo nh）。
     # `nh home` 在这里用不上：本 flake 不暴露 homeConfigurations。

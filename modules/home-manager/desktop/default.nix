@@ -9,11 +9,9 @@
   lib,
   pkgs,
   ...
-}:
-let
+}: let
   desktop = host.hasTag "gui" && host.platform.linux;
-in
-{
+in {
   imports = lib.optionals desktop [
     ./niri.nix
     ./dank-material-shell.nix
@@ -24,8 +22,7 @@ in
   ];
 
   home.packages = lib.optionals desktop (
-    with pkgs;
-    [
+    with pkgs; [
       # niri 下的 X11 与剪贴板工具
       xwayland-satellite
       wl-clipboard

@@ -2,12 +2,9 @@
   inputs,
   pkgs,
   ...
-}:
-
-let
-  jsonFormat = pkgs.formats.json { };
-in
-{
+}: let
+  jsonFormat = pkgs.formats.json {};
+in {
   imports = [
     inputs.dms.homeModules.dank-material-shell
     inputs.dms.homeModules.niri

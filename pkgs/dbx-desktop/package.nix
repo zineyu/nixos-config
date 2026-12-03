@@ -49,8 +49,8 @@
   libxext,
   libxfixes,
 }:
-
-if stdenv.hostPlatform.isDarwin then
+if stdenv.hostPlatform.isDarwin
+then
   stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "dbx-desktop";
     version = "0.6.77-beta.20261201.1";
@@ -81,8 +81,8 @@ if stdenv.hostPlatform.isDarwin then
       description = "Open-source database management tool";
       homepage = "https://github.com/t8y2/dbx";
       license = lib.licenses.asl20;
-      sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
-      platforms = [ "aarch64-darwin" ];
+      sourceProvenance = with lib.sourceTypes; [binaryNativeCode];
+      platforms = ["aarch64-darwin"];
       mainProgram = "dbx";
     };
   })
@@ -307,11 +307,11 @@ else
     preFixup = ''
       gappsWrapperArgs+=(
         --prefix LD_LIBRARY_PATH : "${
-          lib.makeLibraryPath [
-            libappindicator-gtk3
-            libayatana-appindicator
-          ]
-        }"
+        lib.makeLibraryPath [
+          libappindicator-gtk3
+          libayatana-appindicator
+        ]
+      }"
       )
     '';
 

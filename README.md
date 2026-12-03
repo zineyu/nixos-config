@@ -44,7 +44,7 @@ nix flake check
 direnv allow
 ```
 
-开发环境包含 `nixfmt`、`deadnix`、`statix`、`sops`、`ssh-to-age`、`just`、`git`、`deploy-rs` 等工具。
+开发环境包含 `alejandra`、`deadnix`、`statix`、`sops`、`ssh-to-age`、`just`、`git`、`deploy-rs` 等工具。
 
 ## 目录结构
 

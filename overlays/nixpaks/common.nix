@@ -3,8 +3,7 @@
   sloth,
   config,
   ...
-}:
-{
+}: {
   locale.enable = true;
 
   gpu = {
@@ -14,34 +13,32 @@
 
   etc.sslCertificates.enable = true;
 
-  dbus =
-    let
-      inherit (config.flatpak) appId;
-    in
-    {
-      enable = true;
-      policies = {
-        "${appId}" = "own";
-        "${appId}.*" = "own";
-        "org.freedesktop.DBus" = "talk";
-        "org.freedesktop.Notifications" = "talk";
-        "org.freedesktop.portal.*" = "talk";
-        "org.freedesktop.portal.Fcitx" = "talk";
-        "org.freedesktop.portal.Fcitx.*" = "talk";
-        "org.kde.StatusNotifierWatcher" = "talk";
-        "org.gtk.vfs" = "talk";
-        "org.gtk.vfs.*" = "talk";
-        "ca.desrt.dconf" = "talk";
-      };
-      rules = {
-        call = {
-          "org.freedesktop.Notifications.*" = [ "*" ];
-          "org.freedesktop.portal.Desktop" = [ "*" ];
-          "org.freedesktop.portal.Fcitx" = [ "*" ];
-          "org.freedesktop.portal.Fcitx.*" = [ "*" ];
-        };
+  dbus = let
+    inherit (config.flatpak) appId;
+  in {
+    enable = true;
+    policies = {
+      "${appId}" = "own";
+      "${appId}.*" = "own";
+      "org.freedesktop.DBus" = "talk";
+      "org.freedesktop.Notifications" = "talk";
+      "org.freedesktop.portal.*" = "talk";
+      "org.freedesktop.portal.Fcitx" = "talk";
+      "org.freedesktop.portal.Fcitx.*" = "talk";
+      "org.kde.StatusNotifierWatcher" = "talk";
+      "org.gtk.vfs" = "talk";
+      "org.gtk.vfs.*" = "talk";
+      "ca.desrt.dconf" = "talk";
+    };
+    rules = {
+      call = {
+        "org.freedesktop.Notifications.*" = ["*"];
+        "org.freedesktop.portal.Desktop" = ["*"];
+        "org.freedesktop.portal.Fcitx" = ["*"];
+        "org.freedesktop.portal.Fcitx.*" = ["*"];
       };
     };
+  };
 
   bubblewrap = {
     network = lib.mkDefault true;
@@ -78,7 +75,7 @@
       "/etc/fonts"
       "/etc/localtime"
     ];
-    bind.dev = [ "/dev/shm" ];
-    tmpfs = [ "/tmp" ];
+    bind.dev = ["/dev/shm"];
+    tmpfs = ["/tmp"];
   };
 }

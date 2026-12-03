@@ -11,8 +11,7 @@
 #   ../shared/sshd.nix            host.profile.personal（跨平台叶子，自行门控）
 #   ../shared/tailscale/nixos.nix host.profile.personal（跨平台叶子，自行门控）
 #   ../shared/mihomo/nixos.nix    host.platform.nixos && host.form.pc（跨平台叶子，自行门控）
-{ ... }:
-{
+{...}: {
   imports = [
     ./common
     ./server

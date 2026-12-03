@@ -3,16 +3,13 @@
   lib,
   pkgs,
   ...
-}:
-
-let
+}: let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
-  squirrel = pkgs.callPackage ../../../pkgs/squirrel/package.nix { };
+  squirrel = pkgs.callPackage ../../../pkgs/squirrel/package.nix {};
   squirrelApp = "${squirrel}/Library/Input Methods/Squirrel.app";
-in
-{
+in {
   config = lib.mkIf host.form.pc {
-    home.packages = [ pkgs.rime-ice ] ++ lib.optionals isDarwin [ squirrel ];
+    home.packages = [pkgs.rime-ice] ++ lib.optionals isDarwin [squirrel];
 
     home.file = lib.mkIf isDarwin {
       "Library/Input Methods/Squirrel.app".source = squirrelApp;
@@ -31,7 +28,7 @@ in
     };
 
     home.activation.registerSquirrel = lib.mkIf isDarwin (
-      lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      lib.hm.dag.entryAfter ["linkGeneration"] ''
         squirrel="$HOME/Library/Input Methods/Squirrel.app/Contents/MacOS/Squirrel"
         if [[ -x "$squirrel" ]]; then
           run "$squirrel" --register-input-source

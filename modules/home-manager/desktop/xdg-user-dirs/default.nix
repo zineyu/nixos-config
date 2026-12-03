@@ -1,6 +1,4 @@
-{ ... }:
-
-{
+{...}: {
   xdg.userDirs = {
     enable = true;
     createDirectories = true;
@@ -13,6 +11,5 @@
     publicShare = "$HOME/Public";
     templates = "$HOME/Templates";
     videos = "$HOME/Videos";
-
   };
 }

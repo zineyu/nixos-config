@@ -1,5 +1,4 @@
-{ hostname, ... }:
-{
+{hostname, ...}: {
   # Darwin host 的 sops-nix 基础配置。programs/misc/ssh 等的 secret 依赖这里的
   # age identity（管理员 key 的 rootfs 副本，与 tianxuan 相同机制）。
   #
@@ -11,7 +10,7 @@
     defaultSopsFile = ../../secrets + "/${hostname}.yaml";
     age = {
       keyFile = "/var/lib/sops-nix/key.txt";
-      sshKeyPaths = [ ];
+      sshKeyPaths = [];
     };
   };
 }

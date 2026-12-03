@@ -1,6 +1,8 @@
-{ pkgs, inputs, ... }:
-
 {
+  pkgs,
+  inputs,
+  ...
+}: {
   languages.nix.enable = true;
 
   # On Darwin the nixpkgs apple-sdk setup hook points DEVELOPER_DIR at the
@@ -12,7 +14,7 @@
   '';
 
   git-hooks.hooks = {
-    nixfmt.enable = true;
+    alejandra.enable = true;
     deadnix.enable = true;
     statix.enable = true;
 
@@ -40,7 +42,7 @@
   packages = with pkgs; [
     cachix
     git
-    nixfmt
+    alejandra
     deadnix
     statix
     sops

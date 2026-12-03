@@ -6,8 +6,7 @@
   lib,
   pkgs,
   ...
-}:
-let
+}: let
   proxiesFile = config.sops.secrets.mihomo_proxies.path;
 
   # nixpkgs 的 services.mihomo 以 DynamicUser 运行，配置经 LoadCredential 放进
@@ -17,12 +16,11 @@ let
   credentialsDir = "/run/credentials/mihomo.service";
 
   configFile = pkgs.writeText "mihomo-config.yaml" (
-    lib.replaceStrings [ "@proxies_file@" ] [ "${credentialsDir}/providers.yaml" ] (
+    lib.replaceStrings ["@proxies_file@"] ["${credentialsDir}/providers.yaml"] (
       builtins.readFile ./config.yaml
     )
   );
-in
-{
+in {
   config = lib.mkIf (host.platform.nixos && host.form.pc) {
     sops.secrets.mihomo_proxies = {
       sopsFile = ../../../secrets/mihomo.yaml;

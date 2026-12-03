@@ -18,7 +18,7 @@ just deploy <host>                       # deploy-rs to a remote host
 ```
 
 The dev environment is `devenv.nix` (enter with `direnv allow`). Do not add a
-`devShells` output to `flake.nix`. The same checks also run as git hooks (nixfmt,
+`devShells` output to `flake.nix`. The same checks also run as git hooks (alejandra,
 deadnix, statix, `scripts/lint-structure.py`, `scripts/lint-skills.py`), so structural
 violations fail at commit time instead of only in CI.
 
@@ -107,7 +107,7 @@ metadata field means.
 
 ## Style
 
-- `nixfmt` formatting, `deadnix` and `statix` clean. CI runs all three.
+- `alejandra` formatting, `deadnix` and `statix` clean. CI runs all three.
 - Match the existing comment style; Chinese comments are fine and common.
 - Prefer editing the smallest surface; do not restructure unrelated trees.
 

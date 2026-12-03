@@ -1,10 +1,5 @@
-{
-  pkgs,
-  ...
-}:
-
-{
+{pkgs, ...}: {
   config = {
-    home.packages = [ pkgs.pandoc ];
+    home.packages = [pkgs.pandoc];
   };
 }

@@ -4,18 +4,18 @@
   lib,
   pkgs,
   ...
-}:
-
-let
+}: let
   signingKey = "23D4E0D603C3F90E";
   authKeygrip = "84C651B9903AAD75F84998E29EF4E65DD4264F6F";
   primaryFingerprint = "B6F9CB026D8DE746C15944E8DDA2A8ACF741A8CD";
-  systemctl = if pkgs.stdenv.hostPlatform.isLinux then config.systemd.user.systemctlPath else null;
+  systemctl =
+    if pkgs.stdenv.hostPlatform.isLinux
+    then config.systemd.user.systemctlPath
+    else null;
   sopsNixExecStart =
-    if pkgs.stdenv.hostPlatform.isLinux then
-      lib.escapeShellArgs config.systemd.user.services.sops-nix.Service.ExecStart
-    else
-      lib.escapeShellArg config.launchd.agents.sops-nix.config.Program;
+    if pkgs.stdenv.hostPlatform.isLinux
+    then lib.escapeShellArgs config.systemd.user.services.sops-nix.Service.ExecStart
+    else lib.escapeShellArg config.launchd.agents.sops-nix.config.Program;
 
   importGnuPGPrivateKey = pkgs.writeShellScript "import-gnupg-private-key" ''
       set -eu
@@ -38,8 +38,7 @@ let
     EOF
       ${pkgs.gnupg}/bin/gpg --batch --yes --import-ownertrust "$ownertrustFile"
   '';
-in
-{
+in {
   config = {
     sops = {
       age.keyFile = "${config.home.homeDirectory}/.config/sops/age/keys.txt";
@@ -57,26 +56,25 @@ in
     # always runs later in the activation DAG, so the plist cannot be bootstrapped
     # here yet.
     home.activation.sops-nix = lib.mkForce (
-      lib.hm.dag.entryAfter [ "writeBoundary" ] (
-        if pkgs.stdenv.hostPlatform.isLinux then
-          ''
-            export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-            systemdStatus=$(${systemctl} --user is-system-running 2>&1 || true)
+      lib.hm.dag.entryAfter ["writeBoundary"] (
+        if pkgs.stdenv.hostPlatform.isLinux
+        then ''
+          export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+          systemdStatus=$(${systemctl} --user is-system-running 2>&1 || true)
 
-            if [[ $systemdStatus == 'running' || $systemdStatus == 'degraded' ]] \
-              && ${systemctl} --user cat sops-nix.service >/dev/null 2>&1; then
-              ${systemctl} restart --user sops-nix
-            else
-              run ${sopsNixExecStart}
-            fi
-
-            unset systemdStatus
-          ''
-        else
-          ''
-            export PATH="''${PATH:+$PATH:}/usr/bin:/bin:/usr/sbin:/sbin"
+          if [[ $systemdStatus == 'running' || $systemdStatus == 'degraded' ]] \
+            && ${systemctl} --user cat sops-nix.service >/dev/null 2>&1; then
+            ${systemctl} restart --user sops-nix
+          else
             run ${sopsNixExecStart}
-          ''
+          fi
+
+          unset systemdStatus
+        ''
+        else ''
+          export PATH="''${PATH:+$PATH:}/usr/bin:/bin:/usr/sbin:/sbin"
+          run ${sopsNixExecStart}
+        ''
       )
     );
 
@@ -108,12 +106,14 @@ in
       # 私钥长期驻留在内存里。需要更久就调大，想每次都要口令就调回 7200。
       maxCacheTtl = 2592000;
       maxCacheTtlSsh = 2592000;
-      sshKeys = [ authKeygrip ];
+      sshKeys = [authKeygrip];
       # 仓库里没有 gnome-keyring/Gcr，gnome3 版只会退化成 curses 并打一行
       # “No Gcr System Prompter available” 告警；直接选 curses，配合下面登记的
       # startup tty 就能在终端里输入口令。
       pinentry.package =
-        if pkgs.stdenv.hostPlatform.isDarwin then pkgs.pinentry_mac else pkgs.pinentry-curses;
+        if pkgs.stdenv.hostPlatform.isDarwin
+        then pkgs.pinentry_mac
+        else pkgs.pinentry-curses;
     };
 
     # gpg-agent 的 ssh 通道拿不到调用方的终端，签名前把 curses pinentry 当成
@@ -144,8 +144,8 @@ in
     systemd.user.services.import-gnupg-private-key = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
       Unit = {
         Description = "Import GnuPG private key from sops-nix";
-        After = [ "sops-nix.service" ];
-        Requires = [ "sops-nix.service" ];
+        After = ["sops-nix.service"];
+        Requires = ["sops-nix.service"];
       };
 
       Service = {
@@ -153,17 +153,17 @@ in
         ExecStart = toString importGnuPGPrivateKey;
       };
 
-      Install.WantedBy = [ "default.target" ];
+      Install.WantedBy = ["default.target"];
     };
 
     home.activation.importGnuPGPrivateKey =
       lib.hm.dag.entryAfter
-        [
-          "sops-nix"
-          "createGpgHomedir"
-        ]
-        ''
-          run ${importGnuPGPrivateKey}
-        '';
+      [
+        "sops-nix"
+        "createGpgHomedir"
+      ]
+      ''
+        run ${importGnuPGPrivateKey}
+      '';
   };
 }

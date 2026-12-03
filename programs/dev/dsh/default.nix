@@ -2,13 +2,10 @@
   pkgs,
   inputs,
   ...
-}:
-
-let
+}: let
   llmAgents = inputs.llm-agents-nix.packages.${pkgs.stdenv.hostPlatform.system};
-in
-{
+in {
   config = {
-    home.packages = [ llmAgents.dsh ];
+    home.packages = [llmAgents.dsh];
   };
 }

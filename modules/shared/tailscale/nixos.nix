@@ -7,8 +7,7 @@
   host,
   lib,
   ...
-}:
-{
+}: {
   config = lib.mkIf host.profile.personal {
     # 接入采用双重授权模型（见 docs/secrets.md「Tailnet（Headscale）」）：
     # repo 管理的 host 使用共享 sops 文件中的可复用 preauth key 自动注册
@@ -31,7 +30,7 @@
       key = "preauth_key";
       mode = "0400";
       # key 更新（轮换）后重新触发自动注册。
-      restartUnits = [ "tailscaled-autoconnect.service" ];
+      restartUnits = ["tailscaled-autoconnect.service"];
     };
 
     services.tailscale = {
@@ -39,11 +38,11 @@
       # 放行 UDP 41641，有利于 NAT 后的 P2P 直连。
       openFirewall = true;
       authKeyFile = config.sops.secrets.tailscale_auth_key.path;
-      extraUpFlags = [ "--login-server=https://hs.zineyu.cn" ];
+      extraUpFlags = ["--login-server=https://hs.zineyu.cn"];
     };
 
     # tailnet 成员互信（沿用原 wg0 的安全 posture）：dev server 的任意端口
     # 对其他节点可达，支撑远程开发调试场景。
-    networking.firewall.trustedInterfaces = [ "tailscale0" ];
+    networking.firewall.trustedInterfaces = ["tailscale0"];
   };
 }

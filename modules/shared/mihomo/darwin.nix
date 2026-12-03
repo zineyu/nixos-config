@@ -6,8 +6,7 @@
   lib,
   pkgs,
   ...
-}:
-let
+}: let
   # 运行时状态目录（cache.db、geodata、ruleset 缓存），root 所有：
   # 配置文件已由仓库管理，用户不会再就地编辑它。
   stateDir = "/var/lib/mihomo";
@@ -17,7 +16,7 @@ let
   proxiesFile = config.sops.secrets.mihomo_proxies.path;
 
   configFile = pkgs.writeText "mihomo-config.yaml" (
-    lib.replaceStrings [ "@proxies_file@" ] [ proxiesFile ] (builtins.readFile ./config.yaml)
+    lib.replaceStrings ["@proxies_file@"] [proxiesFile] (builtins.readFile ./config.yaml)
   );
 
   launcher = pkgs.writeShellScript "mihomo-launcher" ''
@@ -36,8 +35,7 @@ let
       -d ${stateDir} \
       -f ${configFile}
   '';
-in
-{
+in {
   config = lib.mkIf host.platform.darwin {
     sops.secrets.mihomo_proxies = {
       sopsFile = ../../../secrets/mihomo.yaml;

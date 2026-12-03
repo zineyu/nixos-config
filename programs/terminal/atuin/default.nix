@@ -1,9 +1,4 @@
-{
-  config,
-  ...
-}:
-
-{
+{config, ...}: {
   config = {
     # atuin 加密密钥由 sops-nix 解密（secrets/atuin.yaml，zine_desktop 身份），
     # 软链到 atuin 的数据目录（Linux/macOS 均为 ~/.local/share/atuin/key）。

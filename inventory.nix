@@ -74,7 +74,7 @@
     profile = "personal";
 
     facts = {
-      gpu.vendors = [ ];
+      gpu.vendors = [];
     };
 
     tags = [
@@ -96,7 +96,7 @@
     userEnvironment = true;
 
     facts = {
-      gpu.vendors = [ "apple" ];
+      gpu.vendors = ["apple"];
     };
 
     tags = [
@@ -113,9 +113,9 @@
     userEnvironment = true;
 
     facts = {
-      gpu.vendors = [ ];
+      gpu.vendors = [];
     };
 
-    tags = [ ];
+    tags = [];
   };
 }

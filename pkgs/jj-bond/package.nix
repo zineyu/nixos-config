@@ -6,7 +6,6 @@
   nix-update,
   git,
 }:
-
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "jj-bond";
   version = "0.1.9";
@@ -22,13 +21,13 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   passthru.updateScript =
     import ../../lib/mkUpdateScript.nix
-      {
-        inherit writeShellApplication nix-update git;
-      }
-      {
-        name = "update-jj-bond";
-        attr = "jj-bond";
-      };
+    {
+      inherit writeShellApplication nix-update git;
+    }
+    {
+      name = "update-jj-bond";
+      attr = "jj-bond";
+    };
 
   meta = {
     description = "Jujutsu TUI";

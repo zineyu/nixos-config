@@ -10,8 +10,7 @@
   pkgs,
   vars,
   ...
-}:
-{
+}: {
   imports = [
     ./hardware-configuration.nix
   ];
@@ -20,7 +19,7 @@
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
   sops = {
-    age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
+    age.sshKeyPaths = ["/etc/ssh/ssh_host_ed25519_key"];
     secrets.luogo_checkin = {
       sopsFile = ../../secrets/aliyun-01.yaml;
       format = "yaml";

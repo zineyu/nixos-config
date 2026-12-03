@@ -1,16 +1,9 @@
-{
-  pkgs,
-  ...
-}:
-
-let
+{pkgs, ...}: let
   niriConfig = import ./niri/build.nix {
     inherit pkgs;
     niriDir = ./niri;
   };
-
-in
-{
+in {
   xdg.configFile."niri/config.kdl" = {
     source = "${niriConfig}/config.kdl";
     force = true;
@@ -25,8 +18,8 @@ in
   systemd.user.services.xwayland-satellite = {
     Unit = {
       Description = "Xwayland outside your Wayland compositor";
-      PartOf = [ "graphical-session.target" ];
-      After = [ "graphical-session.target" ];
+      PartOf = ["graphical-session.target"];
+      After = ["graphical-session.target"];
     };
     Service = {
       Type = "notify";
@@ -35,7 +28,7 @@ in
       PassEnvironment = "WAYLAND_DISPLAY";
     };
     Install = {
-      WantedBy = [ "graphical-session.target" ];
+      WantedBy = ["graphical-session.target"];
     };
   };
 }

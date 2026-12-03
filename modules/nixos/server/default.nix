@@ -8,7 +8,6 @@
   host,
   lib,
   ...
-}:
-{
+}: {
   imports = lib.optionals host.form.server (extraLibs.scanPaths ./.);
 }

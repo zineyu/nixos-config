@@ -1,12 +1,14 @@
-{ config, pkgs, ... }:
-let
+{
+  config,
+  pkgs,
+  ...
+}: let
   domain = "hs.zineyu.cn";
   # MagicDNS base_domain 不能等于 server_url 的域；该域不需要公网解析，
   # 由节点上的 quad100 (100.100.100.100) 应答。
   baseDomain = "ts.zineyu.cn";
   port = 8085;
-in
-{
+in {
   # Headscale 自托管控制面（见 docs/adr/0008-headscale-tailnet.md）。
   #
   # 节点接入采用双重授权模型：
@@ -47,7 +49,7 @@ in
           region_name = "Aliyun";
           stun_listen_addr = "0.0.0.0:3478";
         };
-        urls = [ ];
+        urls = [];
       };
       log.level = "warn";
     };
@@ -71,9 +73,9 @@ in
   # tailnet 的唯一用户，幂等创建（用户已存在时跳过）。
   systemd.services.headscale-user-zine = {
     description = "Ensure headscale user 'zine' exists";
-    after = [ "headscale.service" ];
-    requires = [ "headscale.service" ];
-    wantedBy = [ "multi-user.target" ];
+    after = ["headscale.service"];
+    requires = ["headscale.service"];
+    wantedBy = ["multi-user.target"];
     serviceConfig.Type = "oneshot";
     script = ''
       # headscale CLI 即使非 TTY 也输出 ANSI 颜色码，不能直接 grep 表格；
@@ -87,7 +89,7 @@ in
   # 状态快照：sqlite 在线备份 + noise 私钥（拉取侧的用户 timer 已移除）。
   systemd.services.headscale-backup = {
     description = "Snapshot headscale state (sqlite online backup + noise key)";
-    after = [ "headscale.service" ];
+    after = ["headscale.service"];
     serviceConfig.Type = "oneshot";
     script = ''
       set -eu
@@ -99,7 +101,7 @@ in
   };
   systemd.timers.headscale-backup = {
     description = "Daily headscale state snapshot";
-    wantedBy = [ "timers.target" ];
+    wantedBy = ["timers.target"];
     timerConfig = {
       OnCalendar = "daily";
       Persistent = true;

@@ -1,6 +1,4 @@
 # shell 与提示符：fish、bash、starship。
-{ extraLibs, ... }:
-
-{
+{extraLibs, ...}: {
   imports = extraLibs.scanPaths ./.;
 }

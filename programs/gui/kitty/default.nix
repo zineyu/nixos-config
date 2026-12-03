@@ -4,12 +4,10 @@
   lib,
   pkgs,
   ...
-}:
-let
+}: let
   cfg = config.zine.programs.kitty;
   kittyConfig = relPath: ./config/${relPath};
-in
-{
+in {
   options.zine.programs.kitty.fontSize = lib.mkOption {
     type = lib.types.float;
     default = 14.0;
@@ -30,26 +28,25 @@ in
 
       themeFile = "Catppuccin-Macchiato";
 
-      settings = {
-        cursor_shape = "beam";
-        cursor_trail = 1;
-        window_margin_width = 5;
-        confirm_os_window_close = 0;
-        shell = "${config.programs.fish.package}/bin/fish";
-        term = "xterm-256color";
-      }
-      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-        # Send both Option keys as Alt so Zellij's Alt-based bindings work on macOS.
-        macos_option_as_alt = "both";
-      };
+      settings =
+        {
+          cursor_shape = "beam";
+          cursor_trail = 1;
+          window_margin_width = 5;
+          confirm_os_window_close = 0;
+          shell = "${config.programs.fish.package}/bin/fish";
+          term = "xterm-256color";
+        }
+        // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+          # Send both Option keys as Alt so Zellij's Alt-based bindings work on macOS.
+          macos_option_as_alt = "both";
+        };
 
       keybindings = {
         "ctrl+c" = "copy_or_interrupt";
 
-        "ctrl+f" =
-          "launch --location=hsplit --allow-remote-control kitty +kitten search.py @active-kitty-window-id";
-        "kitty_mod+f" =
-          "launch --location=hsplit --allow-remote-control kitty +kitten search.py @active-kitty-window-id";
+        "ctrl+f" = "launch --location=hsplit --allow-remote-control kitty +kitten search.py @active-kitty-window-id";
+        "kitty_mod+f" = "launch --location=hsplit --allow-remote-control kitty +kitten search.py @active-kitty-window-id";
 
         page_up = "scroll_page_up";
         page_down = "scroll_page_down";

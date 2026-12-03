@@ -8,7 +8,6 @@
   nix-update,
   git,
 }:
-
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "breezex-cursor";
   version = "2.0.1";
@@ -80,13 +79,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   passthru.updateScript =
     import ../../lib/mkUpdateScript.nix
-      {
-        inherit writeShellApplication nix-update git;
-      }
-      {
-        name = "update-breezex-cursor";
-        attr = "breezex-cursor";
-      };
+    {
+      inherit writeShellApplication nix-update git;
+    }
+    {
+      name = "update-breezex-cursor";
+      attr = "breezex-cursor";
+    };
 
   meta = {
     description = "Extended KDE cursor theme";

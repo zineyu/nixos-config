@@ -9,9 +9,8 @@
   lib,
   pkgs,
   ...
-}:
-{
+}: {
   config = lib.mkIf (!host.platform.wsl || !host.form.server) {
-    home.packages = [ pkgs.mihomo ];
+    home.packages = [pkgs.mihomo];
   };
 }

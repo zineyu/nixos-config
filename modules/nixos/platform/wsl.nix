@@ -12,11 +12,9 @@
   inputs,
   lib,
   ...
-}:
-let
+}: let
   wsl = host.platform.wsl;
-in
-{
+in {
   imports = lib.optionals wsl [
     inputs.nixos-wsl.nixosModules.default
     ./wsl-config.nix

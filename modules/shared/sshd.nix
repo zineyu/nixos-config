@@ -1,5 +1,8 @@
-{ host, lib, ... }:
 {
+  host,
+  lib,
+  ...
+}: {
   config = lib.mkIf host.profile.personal {
     services.openssh = {
       enable = true;

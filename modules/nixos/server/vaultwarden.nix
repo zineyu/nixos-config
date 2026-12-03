@@ -1,15 +1,13 @@
-{ config, ... }:
-let
+{config, ...}: let
   domain = "vault.zineyu.cn";
-in
-{
+in {
   sops.secrets.vaultwarden = {
     sopsFile = ../../../secrets/aliyun-01.yaml;
     format = "yaml";
     owner = "vaultwarden";
     group = "vaultwarden";
     mode = "0400";
-    restartUnits = [ "vaultwarden.service" ];
+    restartUnits = ["vaultwarden.service"];
   };
 
   services.vaultwarden = {
@@ -29,7 +27,7 @@ in
   };
 
   systemd.services.vaultwarden = {
-    after = [ "postgresql.target" ];
-    requires = [ "postgresql.target" ];
+    after = ["postgresql.target"];
+    requires = ["postgresql.target"];
   };
 }

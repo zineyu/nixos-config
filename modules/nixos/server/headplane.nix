@@ -1,5 +1,4 @@
-{ config, ... }:
-{
+{config, ...}: {
   # Headplane：headscale 的 Web 管理界面（节点/用户/API key/DNS 管理）。
   #
   # 暴露面：仅 tailnet 内可达。防火墙未放行 3000 端口，公网不可访问；
@@ -15,7 +14,7 @@
     owner = config.services.headscale.user;
     group = config.services.headscale.group;
     mode = "0400";
-    restartUnits = [ "headplane.service" ];
+    restartUnits = ["headplane.service"];
   };
 
   services.headplane = {

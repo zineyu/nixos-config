@@ -4,8 +4,7 @@
   lib,
   pkgs,
   ...
-}:
-let
+}: let
   # 等价于 NixOS 模块的 tailscaled-autoconnect：nix-darwin 的 tailscale
   # 模块没有 authKeyFile，用 LaunchDaemon 在 NeedsLogin 时自动登录。
   # sops 渲染的 preauth key 就绪且网络可用后才执行；已登录则直接退出。
@@ -40,8 +39,7 @@ let
     echo "tailscaled did not reach a stable state in time" >&2
     exit 1
   '';
-in
-{
+in {
   config = lib.mkIf host.profile.personal {
     # Darwin host 的 tailnet 接入（见 docs/adr/0008-headscale-tailnet.md）。
     # 与 NixOS 相同，使用共享 sops 文件中的可复用 preauth key 自动注册

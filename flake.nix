@@ -83,13 +83,12 @@
     };
   };
 
-  outputs =
-    inputs:
-    inputs.flake-parts.lib.mkFlake { inherit inputs; } (
+  outputs = inputs:
+    inputs.flake-parts.lib.mkFlake {inherit inputs;} (
       let
         vars = import ./vars;
         hosts = import ./inventory.nix;
-        inherit (import ./lib/mkSystem.nix { inherit inputs vars; }) mkSystem mkDarwinSystem mkHost;
+        inherit (import ./lib/mkSystem.nix {inherit inputs vars;}) mkSystem mkDarwinSystem mkHost;
 
         # wsl 走 NixOS 构建路径，但 platform 仍是独立值。
         isNixosHost = host: host.platform == "nixos" || host.platform == "wsl";
@@ -100,142 +99,141 @@
 
         nixosConfigurations = inputs.nixpkgs.lib.mapAttrs mkSystem nixosHosts;
         darwinConfigurations = inputs.nixpkgs.lib.mapAttrs mkDarwinSystem darwinHosts;
-        hostSystems = inputs.nixpkgs.lib.mapAttrs (
-          hostname: host:
-          if isNixosHost host then
-            nixosConfigurations.${hostname}.config.system.build.toplevel
-          else if host.platform == "darwin" then
-            darwinConfigurations.${hostname}.system
-          else
-            throw "Unsupported host platform '${host.platform}' for '${hostname}'"
-        ) hosts;
-      in
-      {
+        hostSystems =
+          inputs.nixpkgs.lib.mapAttrs (
+            hostname: host:
+              if isNixosHost host
+              then nixosConfigurations.${hostname}.config.system.build.toplevel
+              else if host.platform == "darwin"
+              then darwinConfigurations.${hostname}.system
+              else throw "Unsupported host platform '${host.platform}' for '${hostname}'"
+          )
+          hosts;
+      in {
         systems = [
           "x86_64-linux"
           "aarch64-darwin"
         ];
-        perSystem =
-          { pkgs, system, ... }:
-          let
-            # 自定义包配方在 `pkgs/<name>/package.nix`，attr 名 = 目录名，
-            # 例如 pkgs/codegraph/package.nix → `codegraph`。
-            # 暴露为 flake packages，供 nix-update（update-pkgs.yml）、包目录内的
-            # update.sh（nix-update 依 meta.position 定位文件）与 `nix build .#<name>` 使用。
-            # 唯一的例外是 pi 扩展 `pi-fff`：它的配方与 npm 源码树是同一个目录
-            # （`src = ./.`），搬走会把源码和配方拆开，因此随源码留在扩展目录下。
-            packageRoots = [
-              ./pkgs
-              ./programs/dev/pi/extensions
-            ];
-            customPkgs = builtins.listToAttrs (
-              map
-                (file: {
-                  name = builtins.baseNameOf (builtins.dirOf file);
-                  value = pkgs.callPackage file { };
-                })
-                (
-                  builtins.filter (path: builtins.baseNameOf path == "package.nix") (
-                    pkgs.lib.concatMap pkgs.lib.filesystem.listFilesRecursive packageRoots
-                  )
-                )
-            );
-          in
-          {
-            # `nix run .#deploy -- .#<hostname>` 调用 deploy-rs CLI，
-            # 读取顶层 `deploy` 输出中的节点定义进行远程部署
-            apps.deploy = {
-              type = "app";
-              program = pkgs.lib.getExe inputs.deploy-rs.packages.${system}.deploy-rs;
-              meta.description = "Deploy remote hosts via deploy-rs";
-            };
-
-            formatter = pkgs.writeShellApplication {
-              name = "nixfmt-tree";
-              runtimeInputs = [
-                pkgs.findutils
-                pkgs.nixfmt
-              ];
-              text = ''
-                if [ "$#" -eq 0 ]; then
-                  mapfile -d "" files < <(
-                    find . \
-                      \( -path ./.git -o -path ./.jj -o -path ./result \) -prune \
-                      -o -type f -name '*.nix' -print0
-                  )
-                  if [ "''${#files[@]}" -gt 0 ]; then
-                    nixfmt "''${files[@]}"
-                  fi
-                else
-                  nixfmt "$@"
-                fi
-              '';
-            };
-
-            # deploy-rs 的 deploy output 不是标准 flake output，nix flake check 无法
-            # 识别；将其 deployChecks 合并进 checks，让 deploy profile 在 CI 中得到验证。
-            # activation path 固定为 x86_64-linux，因此仅在该系统上生成 checks。
-            checks =
-              pkgs.lib.optionalAttrs (system == "x86_64-linux") (
-                inputs.deploy-rs.lib.${system}.deployChecks inputs.self.deploy
+        perSystem = {
+          pkgs,
+          system,
+          ...
+        }: let
+          # 自定义包配方在 `pkgs/<name>/package.nix`，attr 名 = 目录名，
+          # 例如 pkgs/codegraph/package.nix → `codegraph`。
+          # 暴露为 flake packages，供 nix-update（update-pkgs.yml）、包目录内的
+          # update.sh（nix-update 依 meta.position 定位文件）与 `nix build .#<name>` 使用。
+          # 唯一的例外是 pi 扩展 `pi-fff`：它的配方与 npm 源码树是同一个目录
+          # （`src = ./.`），搬走会把源码和配方拆开，因此随源码留在扩展目录下。
+          packageRoots = [
+            ./pkgs
+            ./programs/dev/pi/extensions
+          ];
+          customPkgs = builtins.listToAttrs (
+            map
+            (file: {
+              name = builtins.baseNameOf (builtins.dirOf file);
+              value = pkgs.callPackage file {};
+            })
+            (
+              builtins.filter (path: builtins.baseNameOf path == "package.nix") (
+                pkgs.lib.concatMap pkgs.lib.filesystem.listFilesRecursive packageRoots
               )
-              // {
-                # Host Inventory 的校验只有一处：lib/mkSystem.nix 的 mkHost（缺
-                # platform / form / profile / facts.gpu 直接 throw）。这个 check 不做别
-                # 的事，只逼那次求值发生，让缺字段在秒级的 lint job 里失败，而不是等
-                # 某台机构建到一半。
-                host-metadata = pkgs.runCommand "host-metadata" {
-                  metadata = builtins.deepSeq (pkgs.lib.mapAttrs mkHost hosts) "ok";
-                } "touch $out";
-
-                lint =
-                  pkgs.runCommand "lint"
-                    {
-                      nativeBuildInputs = [
-                        pkgs.deadnix
-                        pkgs.nixfmt
-                        pkgs.statix
-                        pkgs.python3
-                      ];
-                    }
-                    ''
-                      cd ${inputs.self}
-                      echo "Checking Nix formatting..."
-                      find . -type f -name '*.nix' -print0 | xargs -0 nixfmt --check
-                      echo "Checking for dead Nix code..."
-                      deadnix --fail .
-                      echo "Running statix..."
-                      statix check .
-                      echo "Linting skills..."
-                      python3 scripts/lint-skills.py
-                      echo "Linting difference axes (ADR-0018)..."
-                      python3 scripts/lint-structure.py
-                      touch $out
-                    '';
-
-              };
-
-            packages =
-              pkgs.lib.filterAttrs (hostname: _: hosts.${hostname}.system == system) hostSystems
-              // {
-                nix-conf =
-                  let
-                    shared = import ./lib/nix-settings.nix;
-                  in
-                  (pkgs.formats.nixConf {
-                    package = pkgs.nix;
-                    version = pkgs.nix.version;
-                    checkConfig = false;
-                  }).generate
-                    "nix.custom.conf"
-                    {
-                      extra-substituters = shared.substituters;
-                      extra-trusted-public-keys = shared.trusted-public-keys;
-                      extra-experimental-features = shared.experimental-features;
-                    };
-              }
-              // customPkgs;
+            )
+          );
+        in {
+          # `nix run .#deploy -- .#<hostname>` 调用 deploy-rs CLI，
+          # 读取顶层 `deploy` 输出中的节点定义进行远程部署
+          apps.deploy = {
+            type = "app";
+            program = pkgs.lib.getExe inputs.deploy-rs.packages.${system}.deploy-rs;
+            meta.description = "Deploy remote hosts via deploy-rs";
           };
+
+          formatter = pkgs.writeShellApplication {
+            name = "alejandra-tree";
+            runtimeInputs = [
+              pkgs.findutils
+              pkgs.alejandra
+            ];
+            text = ''
+              if [ "$#" -eq 0 ]; then
+                mapfile -d "" files < <(
+                  find . \
+                    \( -path ./.git -o -path ./.jj -o -path ./result \) -prune \
+                    -o -type f -name '*.nix' -print0
+                )
+                if [ "''${#files[@]}" -gt 0 ]; then
+                  alejandra "''${files[@]}"
+                fi
+              else
+                alejandra "$@"
+              fi
+            '';
+          };
+
+          # deploy-rs 的 deploy output 不是标准 flake output，nix flake check 无法
+          # 识别；将其 deployChecks 合并进 checks，让 deploy profile 在 CI 中得到验证。
+          # activation path 固定为 x86_64-linux，因此仅在该系统上生成 checks。
+          checks =
+            pkgs.lib.optionalAttrs (system == "x86_64-linux") (
+              inputs.deploy-rs.lib.${system}.deployChecks inputs.self.deploy
+            )
+            // {
+              # Host Inventory 的校验只有一处：lib/mkSystem.nix 的 mkHost（缺
+              # platform / form / profile / facts.gpu 直接 throw）。这个 check 不做别
+              # 的事，只逼那次求值发生，让缺字段在秒级的 lint job 里失败，而不是等
+              # 某台机构建到一半。
+              host-metadata = pkgs.runCommand "host-metadata" {
+                metadata = builtins.deepSeq (pkgs.lib.mapAttrs mkHost hosts) "ok";
+              } "touch $out";
+
+              lint =
+                pkgs.runCommand "lint"
+                {
+                  nativeBuildInputs = [
+                    pkgs.alejandra
+                    pkgs.deadnix
+                    pkgs.statix
+                    pkgs.python3
+                  ];
+                }
+                ''
+                  cd ${inputs.self}
+                  echo "Checking Nix formatting..."
+                  find . -type f -name '*.nix' -print0 | xargs -0 alejandra --check
+                  echo "Checking for dead Nix code..."
+                  deadnix --fail .
+                  echo "Running statix..."
+                  statix check .
+                  echo "Linting skills..."
+                  python3 scripts/lint-skills.py
+                  echo "Linting difference axes (ADR-0018)..."
+                  python3 scripts/lint-structure.py
+                  touch $out
+                '';
+            };
+
+          packages =
+            pkgs.lib.filterAttrs (hostname: _: hosts.${hostname}.system == system) hostSystems
+            // {
+              nix-conf = let
+                shared = import ./lib/nix-settings.nix;
+              in
+                (pkgs.formats.nixConf {
+                  package = pkgs.nix;
+                  version = pkgs.nix.version;
+                  checkConfig = false;
+                }).generate
+                "nix.custom.conf"
+                {
+                  extra-substituters = shared.substituters;
+                  extra-trusted-public-keys = shared.trusted-public-keys;
+                  extra-experimental-features = shared.experimental-features;
+                };
+            }
+            // customPkgs;
+        };
 
         # NOTE: 开发环境的唯一来源是 devenv.nix（见根 AGENTS.md）；此处不提供 devShells。
 
@@ -244,16 +242,18 @@
 
           # 由 host inventory 中 deploy.enable = true 的条目生成 deploy-rs nodes，
           # 新增远程主机只需在 inventory.nix 中补充 deploy 元数据。
-          deploy.nodes = inputs.nixpkgs.lib.mapAttrs (hostname: host: {
-            inherit (host.deploy) hostname sshUser;
-            profiles.system = {
-              user = "root";
-              fastConnection = true;
-              path =
-                inputs.deploy-rs.lib.${host.system}.activate.nixos
+          deploy.nodes =
+            inputs.nixpkgs.lib.mapAttrs (hostname: host: {
+              inherit (host.deploy) hostname sshUser;
+              profiles.system = {
+                user = "root";
+                fastConnection = true;
+                path =
+                  inputs.deploy-rs.lib.${host.system}.activate.nixos
                   inputs.self.nixosConfigurations.${hostname};
-            };
-          }) deployHosts;
+              };
+            })
+            deployHosts;
         };
       }
     );

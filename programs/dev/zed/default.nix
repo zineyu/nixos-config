@@ -2,9 +2,7 @@
   host,
   lib,
   ...
-}:
-
-{
+}: {
   config = lib.mkIf (host.hasTag "gui") {
     programs.zed-editor = {
       enable = true;
@@ -26,13 +24,13 @@
             model = "GLM-4.7";
             enable_thinking = false;
           };
-          favorite_models = [ ];
+          favorite_models = [];
           inline_assistant_model = {
             provider = "GLM";
             model = "GLM-4.7";
             enable_thinking = false;
           };
-          model_parameters = [ ];
+          model_parameters = [];
         };
 
         language_models.openai_compatible.GLM = {
@@ -62,7 +60,7 @@
         ui_font_family = ".ZedSans";
         restore_on_startup = "none";
         buffer_font_family = "Maple Mono NF CN";
-        buffer_font_fallbacks = [ "Hack Nerd Font Mono" ];
+        buffer_font_fallbacks = ["Hack Nerd Font Mono"];
         relative_line_numbers = "enabled";
         buffer_font_features = {
           calt = true;
@@ -110,11 +108,11 @@
       userKeymaps = [
         {
           context = "Workspace";
-          bindings = { };
+          bindings = {};
         }
         {
           context = "Editor && vim_mode == insert";
-          bindings = { };
+          bindings = {};
         }
         {
           context = "Dock";
@@ -134,7 +132,7 @@
         }
       ];
 
-      userTasks = [ ];
+      userTasks = [];
     };
   };
 }

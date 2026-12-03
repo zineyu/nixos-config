@@ -1,6 +1,4 @@
-{ pkgs, ... }:
-
-{
+{pkgs, ...}: {
   programs.nixvim = {
     # Neovim 0.12 移除了 is?/is-not? 谓词（locals 功能下线），
     # 但 nixpkgs 部分语法包（nix、javascript 等）的查询仍在使用，会报

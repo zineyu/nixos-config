@@ -14,8 +14,7 @@
   inputs,
   lib,
   ...
-}:
-{
+}: {
   imports = lib.optionals (host.hasTag "gui") [
     inputs.dank-greeter.nixosModules.default
     inputs.niri.nixosModules.niri

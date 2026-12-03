@@ -1,10 +1,5 @@
-{
-  pkgs,
-  ...
-}:
-
-{
+{pkgs, ...}: {
   config = {
-    home.packages = [ pkgs.imagemagick ];
+    home.packages = [pkgs.imagemagick];
   };
 }

@@ -8,6 +8,6 @@
       443
     ];
     # Headscale 内嵌 STUN（NAT 打洞用，见 headscale.nix）
-    allowedUDPPorts = [ 3478 ];
+    allowedUDPPorts = [3478];
   };
 }

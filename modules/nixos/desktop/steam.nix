@@ -1,6 +1,4 @@
-{ ... }:
-
-{
+{...}: {
   programs.steam = {
     gamescopeSession.enable = true;
     # 桌面防火墙已在 desktop/networking.nix 中整体禁用，

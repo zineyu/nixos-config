@@ -34,10 +34,9 @@ let
     ];
   };
 
-  project =
-    axis: values: value:
-    if !(builtins.elem value values) then
-      throw "host.${axis} = \"${value}\" 不在词表 ${builtins.toJSON values} 内"
+  project = axis: values: value:
+    if !(builtins.elem value values)
+    then throw "host.${axis} = \"${value}\" 不在词表 ${builtins.toJSON values} 内"
     else
       {
         name = value;
@@ -46,14 +45,13 @@ let
         builtins.map (candidate: {
           name = candidate;
           value = candidate == value;
-        }) values
+        })
+        values
       );
-in
-{
+in {
   inherit axes;
 
-  platform =
-    value:
+  platform = value:
     (project "platform" axes.platform value)
     // {
       # NixOS 用户空间（含 WSL）。需要“这是不是 NixOS”时读它。

@@ -18,8 +18,7 @@
   writeShellApplication,
   nix-update,
   git,
-}:
-{
+}: {
   # updateScript 的名字，只影响 `nix run` 的报错信息。
   name,
   # flake 属性名（= 配方所在目录名），传给 `nix-update --flake`。

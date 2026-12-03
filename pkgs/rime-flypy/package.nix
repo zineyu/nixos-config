@@ -6,7 +6,6 @@
   nix-update,
   git,
 }:
-
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "rime-flypy";
   version = "20251211";
@@ -32,13 +31,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   passthru.updateScript =
     import ../../lib/mkUpdateScript.nix
-      {
-        inherit writeShellApplication nix-update git;
-      }
-      {
-        name = "update-rime-flypy";
-        attr = "rime-flypy";
-      };
+    {
+      inherit writeShellApplication nix-update git;
+    }
+    {
+      name = "update-rime-flypy";
+      attr = "rime-flypy";
+    };
 
   meta = {
     description = "小鹤音形 Rime 挂接 (flypy schema for Rime)";

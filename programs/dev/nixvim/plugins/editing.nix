@@ -9,14 +9,14 @@
     mini = {
       enable = true;
       modules = {
-        surround = { };
-        icons = { };
+        surround = {};
+        icons = {};
         # 关闭 buffer 但保留窗口布局（原生 :bd 会连窗口一起关）
-        bufremove = { };
+        bufremove = {};
         # 增强文本对象：van/cin,、va)/da） 等，支持 next/last（如 cin)）
-        ai = { };
+        ai = {};
         # Alt+h/j/k/l 移动当前行或选区
-        move = { };
+        move = {};
         files = {
           # 预览窗口
           windows = {

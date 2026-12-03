@@ -10,15 +10,15 @@
     };
   };
   confirm = {
-    body = { };
+    body = {};
     border = {
       fg = "#8aadf4";
     };
-    btn_no = { };
+    btn_no = {};
     btn_yes = {
       reversed = true;
     };
-    list = { };
+    list = {};
     title = {
       fg = "#8aadf4";
     };
@@ -3266,8 +3266,8 @@
     selected = {
       reversed = true;
     };
-    title = { };
-    value = { };
+    title = {};
+    value = {};
   };
   mgr = {
     border_style = {
@@ -3363,7 +3363,7 @@
     border = {
       fg = "#8aadf4";
     };
-    inactive = { };
+    inactive = {};
   };
   spot = {
     border = {
@@ -3436,7 +3436,7 @@
       bold = true;
       fg = "#f5bde6";
     };
-    title = { };
+    title = {};
   };
   which = {
     cand = {

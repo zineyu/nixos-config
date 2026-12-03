@@ -1,9 +1,4 @@
-{
-  vars,
-  ...
-}:
-
-{
+{vars, ...}: {
   config = {
     programs.git = {
       enable = true;

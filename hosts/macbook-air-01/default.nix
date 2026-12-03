@@ -1,19 +1,13 @@
-{
-  pkgs,
-  ...
-}:
-
-let
+{pkgs, ...}: let
   sharedNixSettings = import ../../lib/nix-settings.nix;
-in
-{
+in {
   # nix-darwin host entry for macbook-air-01.
 
   # Darwin 模块树由 modules/darwin/default.nix 广播，sops 恒启用，
   # tailscale / sshd 走 host.profile.personal，mihomo 按 platform 自门控。
   system.primaryUser = "zine";
 
-  users.knownUsers = [ "zine" ];
+  users.knownUsers = ["zine"];
 
   users.users.zine = {
     name = "zine";
@@ -22,13 +16,15 @@ in
     shell = pkgs.fish;
   };
 
-  nix.settings = sharedNixSettings // {
-    trusted-users = [ "zine" ];
-  };
+  nix.settings =
+    sharedNixSettings
+    // {
+      trusted-users = ["zine"];
+    };
 
   nixpkgs.config.allowUnfree = true;
 
-  fonts.packages = [ pkgs.maple-mono.NF-CN ];
+  fonts.packages = [pkgs.maple-mono.NF-CN];
 
   # Let nix-darwin initialise its full environment before fish loads user
   # configuration. This includes the Home Manager per-user profile in PATH.

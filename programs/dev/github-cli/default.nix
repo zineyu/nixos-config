@@ -1,10 +1,5 @@
-{
-  pkgs,
-  ...
-}:
-
-{
+{pkgs, ...}: {
   config = {
-    home.packages = [ pkgs.github-cli ];
+    home.packages = [pkgs.github-cli];
   };
 }

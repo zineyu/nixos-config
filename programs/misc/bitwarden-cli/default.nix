@@ -1,10 +1,5 @@
-{
-  pkgs,
-  ...
-}:
-
-{
+{pkgs, ...}: {
   config = {
-    home.packages = [ pkgs.bitwarden-cli ];
+    home.packages = [pkgs.bitwarden-cli];
   };
 }

@@ -9,7 +9,6 @@
   nix-update,
   git,
 }:
-
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "squirrel";
   version = "1.1.2";
@@ -62,19 +61,19 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   passthru.updateScript =
     import ../../lib/mkUpdateScript.nix
-      {
-        inherit writeShellApplication nix-update git;
-      }
-      {
-        name = "update-squirrel";
-        attr = "squirrel";
-      };
+    {
+      inherit writeShellApplication nix-update git;
+    }
+    {
+      name = "update-squirrel";
+      attr = "squirrel";
+    };
 
   meta = {
     description = "Rime input method for macOS";
     homepage = "https://github.com/rime/squirrel";
     license = lib.licenses.gpl3Only;
-    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
+    sourceProvenance = with lib.sourceTypes; [binaryNativeCode];
     # 不声明 platforms：installPhase 依赖 /usr/bin/codesign，实际只能 darwin 构建；
     # 但需保证 Linux 上可求值，nix-update（CI runner 为 ubuntu）才能更新 src hash
   };

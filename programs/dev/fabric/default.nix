@@ -1,8 +1,4 @@
-{
-  pkgs,
-  ...
-}:
-
+{pkgs, ...}:
 # 自定义 fabric patterns：从 diff / 变更描述生成 Conventional Commit 信息、
 # PR 描述与分支名。
 #
@@ -14,10 +10,9 @@
 #   git diff main...HEAD | fabric -p my_pr_description
 #   echo "给登录页加上验证码" | fabric -p my_branch_name
 #   jj diff --git | fabric -p my_pr_bundle   # 一次输出分支名 + commit + PR 描述
-
 {
   config = {
-    home.packages = [ pkgs.fabric-ai ];
+    home.packages = [pkgs.fabric-ai];
 
     xdg.configFile = {
       "fabric/patterns/my_conventional_commit/system.md".source =

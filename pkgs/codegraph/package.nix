@@ -9,9 +9,7 @@
   jq,
   git,
   nix,
-}:
-
-let
+}: let
   version = "1.6.7";
 
   # Upstream publishes self-contained per-platform bundles (bundled Node.js
@@ -23,7 +21,9 @@ let
       aarch64-linux = "linux-arm64";
       x86_64-linux = "linux-x64";
     }
-    .${stdenvNoCC.hostPlatform.system}
+    .${
+      stdenvNoCC.hostPlatform.system
+    }
       or (throw "codegraph: unsupported system ${stdenvNoCC.hostPlatform.system}");
 
   hashes = {
@@ -33,61 +33,62 @@ let
     linux-x64 = "sha256-VZEL74BTmXxf/QIk6H1lQ6SY8K16wyBFj7M99mIhehY=";
   };
 in
-stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "codegraph";
-  inherit version;
+  stdenvNoCC.mkDerivation (finalAttrs: {
+    pname = "codegraph";
+    inherit version;
 
-  src = fetchurl {
-    url = "https://github.com/colbymchenry/codegraph/releases/download/v${finalAttrs.version}/codegraph-${platform}.tar.gz";
-    hash = hashes.${platform};
-  };
+    src = fetchurl {
+      url = "https://github.com/colbymchenry/codegraph/releases/download/v${finalAttrs.version}/codegraph-${platform}.tar.gz";
+      hash = hashes.${platform};
+    };
 
-  # The bundled Node.js binary and kernel addon are prebuilt ELF on Linux.
-  nativeBuildInputs = lib.optionals stdenvNoCC.hostPlatform.isLinux [ autoPatchelfHook ];
+    # The bundled Node.js binary and kernel addon are prebuilt ELF on Linux.
+    nativeBuildInputs = lib.optionals stdenvNoCC.hostPlatform.isLinux [autoPatchelfHook];
 
-  buildInputs = [
-    pkgs.stdenv.cc.cc.lib
-  ]
-  ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gccForLibs.libgcc;
+    buildInputs =
+      [
+        pkgs.stdenv.cc.cc.lib
+      ]
+      ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.gccForLibs.libgcc;
 
-  # Stripping would invalidate the code signature of the bundled runtime.
-  dontStrip = true;
+    # Stripping would invalidate the code signature of the bundled runtime.
+    dontStrip = true;
 
-  sourceRoot = ".";
+    sourceRoot = ".";
 
-  installPhase = ''
-    runHook preInstall
+    installPhase = ''
+      runHook preInstall
 
-    mkdir -p "$out/libexec" "$out/bin"
-    cp -R "codegraph-${platform}" "$out/libexec/codegraph"
-    ln -s "$out/libexec/codegraph/bin/codegraph" "$out/bin/codegraph"
+      mkdir -p "$out/libexec" "$out/bin"
+      cp -R "codegraph-${platform}" "$out/libexec/codegraph"
+      ln -s "$out/libexec/codegraph/bin/codegraph" "$out/bin/codegraph"
 
-    runHook postInstall
-  '';
+      runHook postInstall
+    '';
 
-  passthru.updateScript = writeShellApplication {
-    name = "update-codegraph";
-    runtimeInputs = [
-      curl
-      jq
-      git
-      nix
-    ];
-    # 多平台 hash 表无法由 nix-update 处理，脚本与包定义共置于本目录
-    text = builtins.readFile ./update.sh;
-  };
+    passthru.updateScript = writeShellApplication {
+      name = "update-codegraph";
+      runtimeInputs = [
+        curl
+        jq
+        git
+        nix
+      ];
+      # 多平台 hash 表无法由 nix-update 处理，脚本与包定义共置于本目录
+      text = builtins.readFile ./update.sh;
+    };
 
-  meta = {
-    description = "Pre-indexed code knowledge graph with surgical context for coding agents, 100% local";
-    homepage = "https://github.com/colbymchenry/codegraph";
-    license = lib.licenses.mit;
-    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
-    platforms = [
-      "aarch64-darwin"
-      "x86_64-darwin"
-      "aarch64-linux"
-      "x86_64-linux"
-    ];
-    mainProgram = "codegraph";
-  };
-})
+    meta = {
+      description = "Pre-indexed code knowledge graph with surgical context for coding agents, 100% local";
+      homepage = "https://github.com/colbymchenry/codegraph";
+      license = lib.licenses.mit;
+      sourceProvenance = with lib.sourceTypes; [binaryNativeCode];
+      platforms = [
+        "aarch64-darwin"
+        "x86_64-darwin"
+        "aarch64-linux"
+        "x86_64-linux"
+      ];
+      mainProgram = "codegraph";
+    };
+  })
