@@ -80,7 +80,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   passthru.updateScript =
     import ../../lib/mkUpdateScript.nix
     {
-      inherit writeShellApplication nix-update git;
+      inherit writeShellApplication nix-update git lib;
     }
     {
       name = "update-breezex-cursor";

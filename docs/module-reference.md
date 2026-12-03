@@ -320,7 +320,7 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 
 `win32yank` 是唯一交叉编译的配方：产物是 `x86_64-pc-windows-gnu` 的 PE（`pkgs/win32yank/Cargo.lock` 随配方维护，上游没有 lock），由 WSL interop 执行，供 WSL 内的 Neovim 读写宿主剪贴板。
 
-`nix-update --flake <attr>` 依 `meta.position` 定位配方文件，移动目录无需改脚本。`breezex-cursor`、`jj-bond`、`rime-flypy`、`squirrel`、`win32yank` 的 `updateScript` 都由 `lib/mkUpdateScript.nix` 生成：它在调用 nix-update 前先 `nix flake prefetch` 把工作树复制进 store，因为 Nix 2.35 起 `nix flake metadata` 只报告路径不再复制，nix-update ≤ 1.16 会因此报 `opening file /nix/store/…-source: No such file or directory`（Mic92/nix-update#687）。`codegraph` 与 `dbx-desktop` 的更新逻辑无法由 nix-update 表达，各自带 `update.sh`；`updateScript` 会被复制进 `/nix/store`，因此脚本用 git 索引按目录名定位配方，而不是靠自身路径。
+`nix-update --flake <attr>` 依 `meta.position` 定位配方文件，移动目录无需改脚本。`breezex-cursor`、`jj-bond`、`rime-flypy`、`squirrel`、`win32yank` 的 `updateScript` 都由 `lib/mkUpdateScript.nix` 生成，两个可选开关对应 rust 配方的两种缺口：`verifyCargoVendor` 在更新后按配方声明的 `cargoHash` 重建 `cargoDeps.vendorStaging`（nix-update 偶发不回写该 hash，只 `jj-bond` 打开）；`generateLockfile` 给 nix-update 加 `--generate-lockfile`，版本变化时用新源码重生配方自带的 `Cargo.lock`（只 `win32yank` 打开）。`codegraph` 与 `dbx-desktop` 的更新逻辑无法由 nix-update 表达，各自带 `update.sh`；`updateScript` 会被复制进 `/nix/store`，因此脚本用 git 索引按目录名定位配方，而不是靠自身路径。`update-pkgs.yml` 的变更检测、提交与回退同时覆盖 `package.nix` 与 `Cargo.lock`。
 
 ---
 

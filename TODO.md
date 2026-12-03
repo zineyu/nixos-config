@@ -22,29 +22,6 @@
   失效，只在失败时才走 `fix_fod_hash`；`nix build .#dbx-desktop` 的首个失败点也可以用来
   只修那一条。
 
-## nix-update 偶尔不刷新 `cargoHash`
-
-- **为什么**：2026-11-29 的 update-pkgs 里 `jj-bond` 0.1.9 → 0.1.10 只更新了 `version`
-  与 `src.hash`，`cargoHash` 仍是 0.1.9 的值，构建报
-  `hash mismatch in fixed-output derivation '…-jj-bond-0.1.10-vendor-staging.drv'`。
-  本地重放 5 次复现 1 次，属偶发：nix-update 用
-  `cargoDeps.vendorStaging` 的 prefetch 求新 hash，这一步有时没有写回配方。
-- **暂时对策**：`update` job 的构建验证会拦下这种配方并回退，包停在旧版本，
-  `blocked` job 置红。
-- **怎么改**：在 `lib/mkUpdateScript.nix` 的 `nix-update --flake` 之后加一条断言
-  （例如 `nix build .#<attr>.cargoDeps.vendorStaging --no-link`），失败即让
-  updateScript 退出非零，把问题暴露成本次运行失败而不是写出不可构建的配方。
-
-## `win32yank` 的 Cargo.lock 需要手动再生
-
-- **为什么**：上游 `equalsraf/win32yank` 不提交 `Cargo.lock`，而沙箱内 `cargo build`
-  不能联网解析依赖，所以 `pkgs/win32yank/Cargo.lock` 由配方自带、靠 `postPatch`
-  注入源码树。`nix-update` 只改 `version` 与 `src.hash`，不重新解析依赖；上游 bump 后若
-  依赖集合变了，构建会停在 `Validating consistency between Cargo.lock and cargo-vendor-dir`。
-- **暂时对策**：`update-pkgs.yml` 的构建验证会拦下这种配方并回退，包停在旧版本。
-- **怎么改**：在 `passthru.updateScript` 里 `nix-update --flake` 之后加一步，用
-  `cargo generate-lockfile` 对 prefetch 下来的源码重新生成 lock 并写回包目录。
-
 ## zellij 0.46.0 会忽略不带命令的 `new-pane --cwd`
 
 - **为什么**：0.46.0 里 `zellij action new-pane --cwd <dir>`（不带命令）把 pane 开在

@@ -43,14 +43,17 @@ in
     # Windows 目标无法在 Linux 上运行，`cargo test` 没有意义。
     doCheck = false;
 
+    # lock 由配方自带，故开启 --generate-lockfile：版本变化时 nix-update 用新源码
+    # 重生 ./Cargo.lock（依赖集合变了会让 vendor 目录与 lock 对不上）。
     passthru.updateScript =
       import ../../lib/mkUpdateScript.nix
       {
-        inherit writeShellApplication nix-update git;
+        inherit writeShellApplication nix-update git lib;
       }
       {
         name = "update-win32yank";
         attr = "win32yank";
+        generateLockfile = true;
       };
 
     meta = {

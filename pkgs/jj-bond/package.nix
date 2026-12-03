@@ -22,11 +22,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
   passthru.updateScript =
     import ../../lib/mkUpdateScript.nix
     {
-      inherit writeShellApplication nix-update git;
+      inherit writeShellApplication nix-update git lib;
     }
     {
       name = "update-jj-bond";
       attr = "jj-bond";
+      verifyCargoVendor = true;
     };
 
   meta = {
