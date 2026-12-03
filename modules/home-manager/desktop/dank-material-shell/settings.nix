@@ -384,9 +384,9 @@
   acSuspendBehavior = 0;
   acProfileName = "2";
   acPostLockMonitorTimeout = 0;
-  batteryMonitorTimeout = 0;
-  batteryLockTimeout = 0;
-  batterySuspendTimeout = 0;
+  batteryMonitorTimeout = 300;
+  batteryLockTimeout = 300;
+  batterySuspendTimeout = 1800;
   batterySuspendBehavior = 0;
   batteryProfileName = "0";
   batteryPostLockMonitorTimeout = 0;
