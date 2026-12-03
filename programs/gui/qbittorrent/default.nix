@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: {
-  # 缺席轴：Qt/KDE 下载器，macOS 上不存在 .desktop 关联（ADR-0018）。
+  # 缺席轴：Qt/KDE 下载器，macOS 上不存在 .desktop 关联。
   config = lib.mkIf (host.form.pc && host.profile.personal && host.platform.linux) {
     home.packages = [pkgs.qbittorrent];
 

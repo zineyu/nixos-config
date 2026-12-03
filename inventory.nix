@@ -1,4 +1,4 @@
-# Host Inventory（结构化主机注册表，见 ADR-0002 / ADR-0006 / ADR-0014 / ADR-0019）。
+# Host Inventory（结构化主机注册表）。
 #
 # attr key 即 hostname；每台主机声明四条信息，各占一个轴：
 #   - system    构建平台（用哪条构建路径的 target，如 x86_64-linux）

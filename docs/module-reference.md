@@ -7,7 +7,7 @@
 | 目录 | 职责 |
 |------|------|
 | `programs/` | 纯软件：每个程序一个自包含 Home Manager 模块目录，模块自己测试所需前提（`gui` 标签 / `form.pc` / `platform.linux`），无需前提者为基线 |
-| `pkgs/` | 自定义包配方：每包一个 `pkgs/<name>/`，含 `package.nix` 与可选的自维护 `update.sh`；flake 暴露为 `.#<name>`（ADR-0022） |
+| `pkgs/` | 自定义包配方：每包一个 `pkgs/<name>/`，含 `package.nix` 与可选的自维护 `update.sh`；flake 暴露为 `.#<name>` |
 | `modules/` | 系统侧与 user 侧配置：`nixos/`、`darwin/`（按平台），`home-manager/`（平台无关 HM 层，含 `common/` 与 `desktop/`），`shared/`（跨平台叶子） |
 | `overlays/` | overlay 函数：`nixpaks.nix`（`pkgs.nixpaks.*`）与其 manifest 目录 `nixpaks/` |
 | `lib/` | 通用辅助函数（`mkSystem`、`host-axes`、`scanPaths`、`nix-settings`、`mkUpdateScript`） |
@@ -20,7 +20,7 @@
 
 ### Host Metadata（`lib/mkSystem.nix` 注入的 `host`）
 
-广播-门控（ADR-0014 / ADR-0019）的唯一门控输入。`lib/mkSystem.nix` 把 Host Inventory
+广播-门控的唯一门控输入。`lib/mkSystem.nix` 把 Host Inventory
 的条目经 `specialArgs.host` 注入每个模块，把三条轴投影成布尔，并把 `tags` 投影成
 `host.hasTag`。
 
@@ -33,7 +33,7 @@
 | `host.facts` | 值：`gpu{vendors,prime}` / `displays` | 喂 knob 的默认值；inventory 必填 |
 
 门控表达式必须读 `specialArgs.host`，不能读 `config`：`imports` 在模块收集
-阶段求值，引用 `config` 会无限递归。反过来，`imports` 保持无条件（ADR-0018）——门控写
+阶段求值，引用 `config` 会无限递归。反过来，`imports` 保持无条件——门控写
 进模块体，这样每台主机都会求值每个模块。
 
 ### 差异表达与门禁
@@ -96,7 +96,7 @@ Host Inventory 的完整性不在这份脚本里：`lib/mkSystem.nix` 的 `mkHos
 | `atuin.nix` | 自托管 atuin shell 历史同步服务器（pgsql 后端 + Nginx + ACME）。 | `services.atuin`（127.0.0.1:8888，反代 `atuin.zineyu.cn`）；`openRegistration` 注册后需关闭 |
 | `fail2ban.nix` | 启用 fail2ban 入侵防护。 | `services.fail2ban` |
 | `gotify.nix` | Gotify 推送服务，供 CI 通知使用。 | `services.gotify` |
-| `headscale.nix` | 自托管 Headscale 控制面 + 内嵌 DERP/STUN + 每日状态快照（ADR-0008）。 | `services.headscale`（127.0.0.1:8085，反代 `hs.zineyu.cn`）、MagicDNS `ts.zineyu.cn`、STUN UDP 3478、`/var/lib/headscale-backup` 快照 |
+| `headscale.nix` | 自托管 Headscale 控制面 + 内嵌 DERP/STUN + 每日状态快照。 | `services.headscale`（127.0.0.1:8085，反代 `hs.zineyu.cn`）、MagicDNS `ts.zineyu.cn`、STUN UDP 3478、`/var/lib/headscale-backup` 快照 |
 | `headplane.nix` | headscale 的 Web 管理界面（Headplane），仅 tailnet 内可达。 | `services.headplane`（0.0.0.0:3000，防火墙不放行公网）；API key 登录；`sops.secrets.headplane_cookie_secret` |
 | `luogo_checkin.nix` | 自定义 NixOS 模块与 systemd timer，用于 Luogu 每日签到。 | 从 GitHub 构建 Go 包；`systemd.services.luogo_checkin` |
 | `networking.nix` | 服务器防火墙，允许 SSH 与 HTTP/HTTPS 端口及 Headscale STUN。 | `allowedTCPPorts = [ 22 80 443 ]`、`allowedUDPPorts = [ 3478 ]` |
@@ -174,14 +174,14 @@ mihomo（fake-IP TUN 代理）。**一份配置、两个平台的系统级模块
 | `darwin.nix` | macOS：root LaunchDaemon 跑 mihomo，代理凭据取自 sops 文件并由 `SAFE_PATHS` 授权。 | 运行时状态 `/var/lib/mihomo`；`secrets/mihomo.yaml`（sops binary）；可执行文件必须经 `launchd.daemons.<name>.command` 交付 |
 | `nixos.nix` | Linux：`services.mihomo`（systemd，`DynamicUser` + TUN 能力）。 | 配置与代理凭据都通过 `LoadCredential` 挂到 `/run/credentials/mihomo.service`，凭据不落全局可读路径；`SAFE_PATHS` 指向同一目录 |
 
-两机共用同一份 `config.yaml`：`hs.zineyu.cn` 必须在 `fake-ip-filter` 内（tailscaled 控制面直连，见 ADR-0008），tailnet 流量（`100.64.0.0/10`）通过 `route-exclude-address` 绕开 TUN。
+两机共用同一份 `config.yaml`：`hs.zineyu.cn` 必须在 `fake-ip-filter` 内（tailscaled 控制面直连），tailnet 流量（`100.64.0.0/10`）通过 `route-exclude-address` 绕开 TUN。
 
 **nix-darwin 的 LaunchDaemon 可执行文件必须经 `command`（或 `script`）交付。** nix-darwin 只对这两个选项注入 `/bin/wait4path /nix/store` 包装。直接写 `serviceConfig.ProgramArguments` 会生成指向 `/nix/store` 的裸路径；开机时 launchd 启动 job 的时刻早于 `/nix` 卷挂载完成的时刻，于是报 `Missing executable detected`，把 job 置为 `service inactive`，`KeepAlive` 不再重试，服务直到手工启动之前都保持停止。`modules/shared/mihomo/darwin.nix` 与 `modules/shared/tailscale/darwin.nix` 都遵循这条约束。
 
 
 ### `modules/shared/tailscale/`
 
-Headscale tailnet 接入（`hs.zineyu.cn`，见 ADR-0008）。**一份前提、两个平台的系统级模块**：
+Headscale tailnet 接入（`hs.zineyu.cn`）。**一份前提、两个平台的系统级模块**：
 `modules/shared/` 下的两个叶子都按 `host.profile.personal` 自门控，工作机不进个人 tailnet。
 
 | File | Purpose | Notable |
@@ -229,7 +229,7 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 
 ### `programs/` — 纯软件
 
-仓库根的软件树。每个目录 = 一个程序：模块自己测试所需的前提（`lib.mkIf (host.hasTag "gui")`、`lib.mkIf host.form.pc`、`lib.mkIf host.platform.linux` 等）；不需要任何前提的程序属于 User Environment 基线，直接写 `config = { … };`，不做门控（ADR-0016）。原生配置文件与应用共置；自定义包配方不在这里，而在 `pkgs/<name>/`（ADR-0022）。分类只按软件种类，不按平台。
+仓库根的软件树。每个目录 = 一个程序：模块自己测试所需的前提（`lib.mkIf (host.hasTag "gui")`、`lib.mkIf host.form.pc`、`lib.mkIf host.platform.linux` 等）；不需要任何前提的程序属于 User Environment 基线，直接写 `config = { … };`，不做门控。原生配置文件与应用共置；自定义包配方不在这里，而在 `pkgs/<name>/`。分类只按软件种类，不按平台。
 
 各层聚合器：`programs/default.nix` 扫描分类目录，`programs/<category>/default.nix` 扫描程序目录（`extraLibs.scanPaths`）。整棵树由 `lib/mkSystem.nix` 通过 `home-manager.sharedModules` 一次性接入；没有 per-host 软件清单，一个程序属于哪台机由模块自己读 host 的标签与轴决定。
 
@@ -318,7 +318,7 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 | `pkgs/squirrel/package.nix` | `#squirrel` | `programs/misc/rime-ice/default.nix` |
 | `programs/dev/pi/extensions/pi-fff/package.nix` | `#pi-fff` | `programs/dev/pi/default.nix` |
 
-`pi-fff` 是唯一留在源码旁的配方：它构建的就是自己所在的扩展源码树（`src = ./.`，带 `package-lock.json`），搬走会把源码与配方拆开（ADR-0022）。
+`pi-fff` 是唯一留在源码旁的配方：它构建的就是自己所在的扩展源码树（`src = ./.`，带 `package-lock.json`），搬走会把源码与配方拆开。
 
 `win32yank` 是唯一交叉编译的配方：产物是 `x86_64-pc-windows-gnu` 的 PE（`pkgs/win32yank/Cargo.lock` 随配方维护，上游没有 lock），由 WSL interop 执行，供 WSL 内的 Neovim 读写宿主剪贴板。
 

@@ -11,7 +11,7 @@ Surface architectural friction and propose **deepening opportunities**: refactor
 This skill is _informed_ by the project's domain model and built on a shared design vocabulary:
 
 - Read the `codebase-design` skill for the architecture vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**) and its principles (the deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real"). Use these terms exactly in every suggestion, and don't drift into "component," "service," "API," or "boundary."
-- The project's domain language gives names to good seams; its ADRs record decisions this skill should not re-litigate.
+- The project's domain language gives names to good seams.
 
 This skill stops at candidates. It does not design interfaces and does not interview.
 
@@ -24,7 +24,7 @@ This skill stops at candidates. It does not design interfaces and does not inter
 - If the user named a direction (a module, a subsystem, a pain point), take it, and skip the inference below.
 - Otherwise, walk back a good stretch of the commit history (`git log --oneline`) to find the codebase's hot spots, the files and areas that keep coming up, and let those paths pull your attention first. If the changes are scattered with no clear hot spot, widen the net.
 
-Read the project's domain glossary (`GLOSSARY.md`) and any ADRs in the area you're touching first.
+Read the project's domain glossary (`GLOSSARY.md`) first.
 
 Then spawn a sub-agent to walk the codebase. Don't follow rigid heuristics; explore organically and note where you experience friction:
 
@@ -54,8 +54,6 @@ End the page with a **Top recommendation**: the candidate you would tackle first
 
 **Use the project's domain vocabulary for the subject, and the `codebase-design` vocabulary for the architecture.** If the glossary defines "Order," write "the Order intake module," not "the FooBarHandler," and not "the Order service."
 
-**ADR conflicts**: if a candidate contradicts an existing ADR, surface it only when the friction is real enough to warrant revisiting the ADR. Mark it on that candidate's card, as a caveat: _"contradicts ADR-0007, but worth reopening because…"_. Do not list every theoretical refactor an ADR forbids.
-
 ### 3. Hand off the pick
 
 The report is the deliverable. Turning a candidate into a decision belongs to the step that will do
@@ -71,7 +69,7 @@ When the user picks a candidate, state it in four lines and stop:
 Then hand off. Most candidates continue at the spec step, which settles the decisions and writes
 them down. One small enough to state in a single line continues at the build step instead.
 
-Do not design the interface, do not run an interview, and do not edit the glossary or the ADRs.
+Do not design the interface, do not run an interview, and do not edit the glossary.
 Those belong to the step that owns the decision.
 
 ## Related skills

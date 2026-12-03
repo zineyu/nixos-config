@@ -36,7 +36,7 @@ fmt:
 lint-skills:
     python3 scripts/lint-skills.py
 
-# Lint how host differences are expressed (ADR-0018: R1-R4)
+# Lint how host differences are expressed (R1-R4)
 lint-structure:
     python3 scripts/lint-structure.py
 

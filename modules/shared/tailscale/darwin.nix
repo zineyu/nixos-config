@@ -41,7 +41,7 @@
   '';
 in {
   config = lib.mkIf host.profile.personal {
-    # Darwin host 的 tailnet 接入（见 docs/adr/0008-headscale-tailnet.md）。
+    # Darwin host 的 tailnet 接入。
     # 与 NixOS 相同，使用共享 sops 文件中的可复用 preauth key 自动注册
     # （provisioning 见 modules/shared/tailscale/nixos.nix 与 docs/secrets.md）。
     sops.secrets.tailscale_auth_key = {

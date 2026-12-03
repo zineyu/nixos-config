@@ -1,4 +1,4 @@
-# 主机三条正交轴的词表（ADR-0019）。
+# 主机三条正交轴的词表。
 #
 #   platform —— 构建路径：nixos / wsl / darwin。决定用 nixosSystem 还是
 #               darwinSystem；wsl 走 NixOS 构建路径，但仍是独立平台值。

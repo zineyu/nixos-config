@@ -1,4 +1,4 @@
-# 所有 nix-darwin host 无条件导入的模块树入口——Darwin 侧的广播（ADR-0018）。
+# 所有 nix-darwin host 无条件导入的模块树入口——Darwin 侧的广播。
 #
 #   子树                           生效条件
 #   ./nix.nix                      无条件（Darwin 侧的 nix 守护进程设置，含每周 GC）

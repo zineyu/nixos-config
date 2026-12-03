@@ -9,7 +9,7 @@
   baseDomain = "ts.zineyu.cn";
   port = 8085;
 in {
-  # Headscale 自托管控制面（见 docs/adr/0008-headscale-tailnet.md）。
+  # Headscale 自托管控制面。
   #
   # 节点接入采用双重授权模型：
   #   - repo 管理的 host：sops 中的可复用 preauth key 自动注册

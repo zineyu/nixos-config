@@ -6,7 +6,7 @@
   extraLibs = import ../lib {inherit lib;};
   hostAxes = import ../lib/host-axes.nix;
 
-  # Host Inventory 的条目 → 注入每个模块的 host metadata（ADR-0019）。
+  # Host Inventory 的条目 → 注入每个模块的 host metadata。
   #
   # Host Metadata 有四个视图，职责正交：
   #   platform —— 值的字符串 + 布尔：nixos / wsl / darwin（linux 为 nixos ∪ wsl）。
@@ -51,8 +51,7 @@
   #
   # 一台机器的一切都在 hosts/<hostname>/ 之下：default.nix 是系统事实，
   # home.nix 是可选的 user 级 knob 覆盖（不存在即无覆盖）。是否存在
-  # User Environment 由 inventory 的 userEnvironment 声明，不由文件是否在场推断
-  # （ADR-0015 / ADR-0018）。
+  # User Environment 由 inventory 的 userEnvironment 声明，不由文件是否在场推断。
   mkHomeManagerModule = hostname: host: let
     fullHost = mkHost hostname host;
     homeFile = ../hosts/${hostname}/home.nix;
@@ -73,7 +72,7 @@
 
     home-manager.users = lib.mkIf fullHost.userEnvironment {
       # Machine File 是可选的：绝大多数主机没有 user 级差异，不该被迫留一个
-      # 空模块（ADR-0018）。文件不在场等价于没有覆盖。
+      # 空模块。文件不在场等价于没有覆盖。
       zine =
         if builtins.pathExists homeFile
         then import homeFile

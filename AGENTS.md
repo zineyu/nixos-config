@@ -43,16 +43,16 @@ changing a gate instead of evaluating hosts one option at a time.
 | `lib/` | Generic helpers (`mkSystem`, `scanPaths`, `nix-settings`, `host-axes`, `mkUpdateScript`). |
 | `vars/` | Shared identity only (`git`, `ssh`). Machine facts belong to the Host Inventory's `facts`. |
 | `secrets/` | sops-nix encrypted secrets (see `docs/secrets.md`). |
-| `scripts/` | Linters that enforce structure: `lint-skills.py`, `lint-structure.py` (difference axes, ADR-0018). |
+| `scripts/` | Linters that enforce structure: `lint-skills.py`, `lint-structure.py` (difference axes). |
 
-Composition is **broadcast-and-gate** (ADR-0014): `lib/mkSystem.nix` imports
+Composition is **broadcast-and-gate**: `lib/mkSystem.nix` imports
 every module tree for its platform; each module gates itself on
 `host.hasTag "<tag>"`, `host.platform.<platform>`, `host.form.<form>` or
 `host.profile.<profile>` (or is ungated baseline). Hosts never carry import
-lists or switch tables, and `imports` lists stay unconditional (ADR-0018) so
+lists or switch tables, and `imports` lists stay unconditional so
 every host evaluates every module.
 
-Differences use orthogonal axes (ADR-0018 / ADR-0019): **platform** (nixos/wsl/
+Differences use orthogonal axes: **platform** (nixos/wsl/
 darwin), **form** (vm/pc/server), **profile** (work/personal) → inventory;
 **facts** (hardware: GPU, displays) → inventory's `facts`; **labels** (what the
 machine *is*) → `tags`, read with `host.hasTag "<tag>"`; **degree** (a
@@ -74,7 +74,7 @@ metadata field means.
   the baseline. Do not register it in the inventory. A per-device parameter
   becomes a `zine.<program>.<name>` option **with a default** in that module;
   never a Machine File writing upstream option paths.
-- **New device difference**: decide the axis first (ADR-0018 / ADR-0019).
+- **New device difference**: decide the axis first.
   Platform/form/profile → their dedicated fields; a label → `tags`, tested with
   `host.hasTag "<tag>"`; hardware → `facts`; a value with a default → a
   knob overridden from `hosts/<hostname>/home.nix`. Never branch on `host.name`.
@@ -88,7 +88,7 @@ metadata field means.
   that in `meta.platforms`, and the workflow skips its build check. Only a
   recipe that builds its own source tree
   (`src = ./.`, e.g. `programs/dev/pi/extensions/pi-fff`) stays where that source
-  lives and is exempt (ADR-0022).
+  lives and is exempt.
 - **New host**: add an entry to `inventory.nix` with `platform`, `form`,
   `profile` and `facts` (`gpu` is required), then create
   `hosts/<hostname>/default.nix` with machine wiring only. Set

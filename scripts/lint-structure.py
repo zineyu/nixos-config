@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""结构 lint：把 ADR-0018 的差异表达约定变成 CI 门禁。
+"""结构 lint：把差异表达的约定变成 CI 门禁。
 
 与 alejandra / deadnix / statix 的分工：那三个管语法与死代码，这个管**结构**——
 每条规则对应的都是"差异被写到了错误的轴上"的具体失误。
@@ -90,7 +90,7 @@ def check_imports_are_unconditional() -> None:
     for path in nix_files("modules", "programs"):
         raw = path.read_text(encoding="utf-8")
         if "lint-allow-imports-gate" in raw:
-            # 树入口整棵门控的显式豁免：文件内必须写明理由（ADR-0018）。
+            # 树入口整棵门控的显式豁免：文件内必须写明理由。
             continue
         text = "\n".join(strip_comment(line) for line in raw.splitlines())
         for match in re.finditer(r"\bimports\s*=", text):
@@ -198,7 +198,7 @@ def main() -> int:
         print("结构 lint 失败：\n")
         for violation in violations:
             print(f"  {violation}")
-        print(f"\n共 {len(violations)} 处。规则说明见 docs/adr/0018-differences-have-axes.md")
+        print(f"\n共 {len(violations)} 处。规则说明见 docs/module-reference.md 的 Composition & Host Metadata 一节")
         return 1
 
     if "--quiet" not in sys.argv:

@@ -13,7 +13,7 @@ in {
     default = 14.0;
     description = ''
       字号。默认 14；设备差异只在 hosts/<hostname>/home.nix 里写成
-      `zine.programs.kitty.fontSize = 12.0;`（ADR-0018 的程度轴）。
+      `zine.programs.kitty.fontSize = 12.0;`（程度轴）。
     '';
   };
 

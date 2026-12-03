@@ -12,7 +12,7 @@
   stateDir = "/var/lib/mihomo";
 
   # 代理凭据由 sops 解密（secrets/mihomo.yaml，binary 格式）；其余配置
-  # （DNS、fake-ip-filter、规则）与 NixOS 共用 ./config.yaml（ADR-0008）。
+  # （DNS、fake-ip-filter、规则）与 NixOS 共用 ./config.yaml。
   proxiesFile = config.sops.secrets.mihomo_proxies.path;
 
   configFile = pkgs.writeText "mihomo-config.yaml" (

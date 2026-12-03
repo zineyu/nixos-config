@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: {
-  # 缺席轴：KDE 文件管理器，macOS 用 Finder（ADR-0018）。
+  # 缺席轴：KDE 文件管理器，macOS 用 Finder。
   config = lib.mkIf (host.hasTag "gui" && host.platform.nixos) {
     home.packages = [pkgs.kdePackages.dolphin];
 

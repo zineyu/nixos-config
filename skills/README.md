@@ -34,7 +34,7 @@
 
 | 技能 | 作用 |
 |---|---|
-| [`domain-modeling`](./spec/domain-modeling/SKILL.md) | 维护项目的领域语言：术语表与 ADR 的写法与演进。 |
+| [`domain-modeling`](./spec/domain-modeling/SKILL.md) | 维护项目的领域语言：术语表的写法与演进。 |
 | [`interview-me`](./spec/interview-me/SKILL.md) | 一次一问直到能预测用户的反应；产出确认过的意图，供 /spec、/triage、/wayfinder 使用。 |
 | [`to-spec`](./spec/to-spec/SKILL.md) | 把当前对话整理成 spec 并发布到 issue 跟踪器。（手动 /skill: 调用） |
 

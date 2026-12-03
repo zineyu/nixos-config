@@ -66,7 +66,6 @@ direnv allow
 | `overlays/` | overlay 函数：`nixpaks.nix`（`pkgs.nixpaks.*`）与它的 manifest 目录 `nixpaks/`（`common.nix`、`qq.nix`、`wechat.nix`） |
 | `lib/` | 可复用 Nix 函数（`mkSystem.nix`、`host-axes.nix`、`nix-settings.nix`、`scanPaths.nix`、`mkUpdateScript.nix`） |
 | `vars/default.nix` | 共享身份：`git` 身份与 `ssh.zinePublicKey`。机器事实属于 `inventory.nix` 的 `facts` |
-| `docs/adr/` | 架构决策记录（ADRs） |
 | `docs/module-reference.md` | 模块与辅助函数速查表 |
 | `docs/secrets.md` | sops-nix 与 secret 管理说明 |
 | `secrets/` | `sops-nix` 加密的 secrets |
@@ -75,8 +74,8 @@ direnv allow
 ## 新增内容
 
 - **新增 program**：创建 `programs/<category>/<name>/default.nix`，在模块内测试它需要的前提：`lib.mkIf (host.hasTag "gui")`、`lib.mkIf host.platform.linux`、`lib.mkIf host.form.pc` 等；**不需要任何前提的就直接写 `config = { … };`**（属于 User Environment 基线）。各层 `default.nix` 通过 `scanPaths` 自动导入，**不在 inventory 里登记**。
-- **新增设备差异**：先问它属于哪条轴（ADR-0018 / ADR-0019）——标签（这台机带哪些标签）写 `tags`，平台 / 形态 / 场景写 `platform` / `form` / `profile`，硬件（GPU、显示器）写 `facts`，程度（字号、布局）加一个 `zine.*` knob 交给 Machine File 覆盖。`python3 scripts/lint-structure.py`（`just lint-structure`）会拒绝写错轴的改动。
-- **新增自定义包**：在 `pkgs/<name>/package.nix` 写配方，由消费它的模块按路径 `callPackage`，flake 自动暴露为 `.#<目录名>` 并交给 `nix-update` 依 `meta.position` 就地更新；自维护的 `update.sh` 与配方同目录。例外：构建的源码树就是自己所在目录的配方（`src = ./.`，如 `programs/dev/pi/extensions/pi-fff`）留在源码旁（ADR-0022）。
+- **新增设备差异**：先问它属于哪条轴——标签（这台机带哪些标签）写 `tags`，平台 / 形态 / 场景写 `platform` / `form` / `profile`，硬件（GPU、显示器）写 `facts`，程度（字号、布局）加一个 `zine.*` knob 交给 Machine File 覆盖。`python3 scripts/lint-structure.py`（`just lint-structure`）会拒绝写错轴的改动。
+- **新增自定义包**：在 `pkgs/<name>/package.nix` 写配方，由消费它的模块按路径 `callPackage`，flake 自动暴露为 `.#<目录名>` 并交给 `nix-update` 依 `meta.position` 就地更新；自维护的 `update.sh` 与配方同目录。例外：构建的源码树就是自己所在目录的配方（`src = ./.`，如 `programs/dev/pi/extensions/pi-fff`）留在源码旁。
 - **新增 agent skill**：放入它所属命令的目录，即 `skills/<command>/<name>/SKILL.md`；跨命令的判据进 `principles/`，工具进 `tools/`。`modules/home-manager/common/agent-skills` 会自动安装，无需注册。改完运行 `just lint-skills`，检查 frontmatter、命名与互引链。
 - **新增命令**：在 `programs/dev/pi/prompts/` 写一个 `<name>.md`，正文第一句声明它调用的技能，再加一张 `## Routing` 表说明什么情况换用哪个技能；同名技能目录随之建立。执行 `darwin-rebuild switch` 后成为 `/<name>`。
 - **新增 host**：在 `inventory.nix` 注册条目（`system` / `platform` / `form` / `profile` / `tags` / 可选 `userEnvironment`），创建 `hosts/<hostname>/default.nix`（只写机器事实，导入 `hardware-configuration.nix`）。**不要写 import 列表，也不要点名软件**：模块自己测试 host 的标签与轴；要哪个标签就在 `tags` 里写上它。需要用户环境时再创建 `hosts/<hostname>/home.nix` 并置 `userEnvironment = true`。
@@ -96,7 +95,6 @@ direnv allow
 
 - `AGENTS.md` — 构建命令、代码风格、模块结构、安全注意事项。
 - `GLOSSARY.md` — 项目上下文、示例对话与术语表（模块边界）。
-- `docs/adr/` — 关键架构决策记录。
 - `docs/module-reference.md` — 模块与辅助函数速查表。
 - `docs/secrets.md` — sops-nix secret 管理流程。
 

@@ -8,14 +8,14 @@ decides for itself whether to activate by reading Host Metadata. Pure software
 lives in `programs/`; system-side configuration lives in `modules/`.
 
 The canonical language of this repository is the term list below. Every term
-used in `AGENTS.md`, `README.md`, the ADRs, the commands, and the skills follows
+used in `AGENTS.md`, `README.md`, the commands, and the skills follows
 this list. Use the term as written here, and avoid the words listed under
 `_Avoid_`.
 
 ## Language
 
 **Broadcast-and-Gate**:
-The composition model of this repository (ADR-0014). Every module tree is imported by every
+The composition model of this repository. Every module tree is imported by every
 host of its platform; each module then decides for itself whether to activate, by reading
 **Host Metadata**. A Host never lists what it imports, and never writes a switch for
 something its own metadata already implies.
@@ -23,7 +23,7 @@ _Avoid_: opt-in modules, feature flags, plugin architecture.
 
 **Host Metadata**:
 The typed projection of a Host Inventory entry, delivered to every module as the `host`
-specialArg. It has these views (ADR-0019): `host.platform`, `host.form` and `host.profile` —
+specialArg. It has these views: `host.platform`, `host.form` and `host.profile` —
 each an Axis with a `name` and one boolean per vocabulary value; `host.facts`, the machine's
 hardware Fact sheet; and `host.hasTag` — the predicate over the entry's `tags`. Tags are
 input syntax: free-form strings with no vocabulary of their own.
@@ -111,7 +111,7 @@ and configuration, and it decides for itself whether it belongs by testing the p
 it needs: `lib.mkIf (host.hasTag "gui")`, `lib.mkIf host.platform.linux`, `lib.mkIf host.form.pc`,
 and so on. A program with no prerequisite is part of the User Environment baseline and
 is not gated at all (`config = { … };`). Native configuration files live in the same
-directory; a custom package recipe does not — it lives in `pkgs/<name>/` (ADR-0022).
+directory; a custom package recipe does not — it lives in `pkgs/<name>/`.
 Nothing lists programs per host.
 _Avoid_: package config, app config, install side, entry.
 

@@ -5,7 +5,6 @@
 - Commit history (messages, dates, authors, diffs)
 - PR descriptions, review comments, and discussion threads (via `gh`)
 - Inline code comments, TODOs, FIXMEs, deprecation notes
-- ADRs (architectural decision records) if the repo keeps them
 - Tests, whose names and assertions often encode the edge cases that motivated a change
 - Related files modified in the same commits (co-change signal)
 - CHANGELOG entries and release notes in the repo
@@ -40,9 +39,6 @@ git log <old>..<new> -p -- <file>
 Look for out-of-band docs:
 
 ```bash
-# ADRs often live in docs/adr/ or similar
-rg -l -i 'architecture.decision' --glob '*.md'
-
 # TODOs and FIXMEs near the target
 rg -n -C2 '(TODO|FIXME|HACK|XXX|NOTE)' <target_file>
 

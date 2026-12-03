@@ -76,7 +76,7 @@ sops secrets/ssh-hosts.yaml
 
 ## Tailnet（Headscale）
 
-Overlay 网络已由 WireGuard 切换为自托管 Headscale tailnet（见 `docs/adr/0008-headscale-tailnet.md`）。tailnet 的节点密钥由 Tailscale 客户端自行生成并保存在各节点的本地 state（Linux 为 `/var/lib/tailscale`），**不经过 sops，仓库不保存任何节点私钥**。
+Overlay 网络已由 WireGuard 切换为自托管 Headscale tailnet。tailnet 的节点密钥由 Tailscale 客户端自行生成并保存在各节点的本地 state（Linux 为 `/var/lib/tailscale`），**不经过 sops，仓库不保存任何节点私钥**。
 
 节点接入采用**双重授权模型**：
 
@@ -159,5 +159,4 @@ Headscale 控制面使用 `hs.zineyu.cn`（TCP 443，复用 nginx）。仓库构
 
 - [sops-nix 文档](https://github.com/Mic92/sops-nix)
 - [Headscale 文档](https://headscale.net/stable/)
-- `docs/adr/0008-headscale-tailnet.md`
 - `docs/mic92-dotfiles-analysis.md`

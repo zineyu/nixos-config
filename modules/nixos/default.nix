@@ -1,6 +1,6 @@
 # 所有 NixOS host 无条件导入的模块树入口——广播-门控（broadcast-and-gate）的
 # 广播侧。这里**不判断 host**：每棵子树的 default.nix 读 specialArgs.host，
-# 自行决定是否生效（ADR-0014 / ADR-0018）。
+# 自行决定是否生效。
 #
 #   子树                          生效条件
 #   ./common                      无条件（真基线）
