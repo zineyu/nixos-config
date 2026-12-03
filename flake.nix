@@ -95,12 +95,18 @@
         vars = import ./vars;
         hosts = import ./inventory.nix;
         inherit (import ./lib/mkSystem.nix {inherit inputs vars;}) mkSystem mkDarwinSystem mkHost;
+        hostAxes = import ./lib/host-axes.nix;
 
-        # wsl 走 NixOS 构建路径，但 platform 仍是独立值。
-        isNixosHost = host: host.platform == "nixos" || host.platform == "wsl";
+        # 平台词表只在 lib/host-axes.nix 一处：这里读它的构建路径映射，
+        # 不再自己比较 "nixos" / "wsl" / "darwin"。
+        buildPath = host:
+          hostAxes.buildSystem.${host.platform}
+          or (throw "inventory 的 platform `${host.platform}` 没有构建路径（见 lib/host-axes.nix 的 buildSystem）");
+        isNixosHost = host: buildPath host == "nixos";
+        isDarwinHost = host: buildPath host == "darwin";
 
         nixosHosts = inputs.nixpkgs.lib.filterAttrs (_: isNixosHost) hosts;
-        darwinHosts = inputs.nixpkgs.lib.filterAttrs (_: host: host.platform == "darwin") hosts;
+        darwinHosts = inputs.nixpkgs.lib.filterAttrs (_: isDarwinHost) hosts;
         deployHosts = inputs.nixpkgs.lib.filterAttrs (_: host: host.deploy.enable or false) hosts;
 
         nixosConfigurations = inputs.nixpkgs.lib.mapAttrs mkSystem nixosHosts;
@@ -110,7 +116,7 @@
             hostname: host:
               if isNixosHost host
               then nixosConfigurations.${hostname}.config.system.build.toplevel
-              else if host.platform == "darwin"
+              else if isDarwinHost host
               then darwinConfigurations.${hostname}.system
               else throw "Unsupported host platform '${host.platform}' for '${hostname}'"
           )

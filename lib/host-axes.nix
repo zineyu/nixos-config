@@ -16,6 +16,9 @@
 #
 # platform.linux 是便利谓词（nixos 或 wsl），用于“NixOS 用户空间”的模块；
 # platform.nixos 仍表示精确值 "nixos"。
+#
+# buildSystem 把 platform 映射到构建路径（nixosSystem 或 darwinSystem）：flake.nix
+# 决定用哪套构造器时读它，不再自己比较平台字符串。
 let
   axes = {
     platform = [
@@ -34,6 +37,13 @@ let
     ];
   };
 
+  # 新增 platform 时必须在这里表态：漏掉会在 flake 求值期报 attribute missing。
+  buildSystem = {
+    nixos = "nixos";
+    wsl = "nixos";
+    darwin = "darwin";
+  };
+
   project = axis: values: value:
     if !(builtins.elem value values)
     then throw "host.${axis} = \"${value}\" 不在词表 ${builtins.toJSON values} 内"
@@ -49,13 +59,13 @@ let
         values
       );
 in {
-  inherit axes;
+  inherit axes buildSystem;
 
   platform = value:
     (project "platform" axes.platform value)
     // {
       # NixOS 用户空间（含 WSL）。需要“这是不是 NixOS”时读它。
-      linux = value != "darwin";
+      linux = builtins.elem value ["nixos" "wsl"];
     };
 
   form = value: project "form" axes.form value;
