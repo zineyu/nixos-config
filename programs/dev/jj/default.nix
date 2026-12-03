@@ -70,6 +70,15 @@
             "5"
           ];
           conflict-marker-style = "snapshot";
+          # 用 difftastic 展示 diff：按语法树对齐，而不是按行。
+          # 代价是每次 diff 都要起一个 difft 进程，大 commit 上会比内置的
+          # :color-words 慢；想临时看回内置视图加 `--tool :color-words`。
+          diff-formatter = [
+            "difft"
+            "--color=always"
+            "$left"
+            "$right"
+          ];
         };
       };
     };
