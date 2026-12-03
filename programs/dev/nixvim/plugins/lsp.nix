@@ -36,6 +36,31 @@
         installRustc = false;
         installCargo = false;
       };
+      # 下面几个的二进制同样由 devenv 的 languages.<lang> 提供。
+      basedpyright = {
+        enable = true;
+        package = null;
+      };
+      ruff = {
+        enable = true;
+        package = null;
+      };
+      clangd = {
+        enable = true;
+        package = null;
+      };
+      gopls = {
+        enable = true;
+        package = null;
+      };
+      ts_ls = {
+        enable = true;
+        package = null;
+      };
+      zls = {
+        enable = true;
+        package = null;
+      };
     };
   };
 
