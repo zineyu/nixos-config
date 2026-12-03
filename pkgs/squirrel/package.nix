@@ -74,7 +74,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     homepage = "https://github.com/rime/squirrel";
     license = lib.licenses.gpl3Only;
     sourceProvenance = with lib.sourceTypes; [binaryNativeCode];
-    # 不声明 platforms：installPhase 依赖 /usr/bin/codesign，实际只能 darwin 构建；
-    # 但需保证 Linux 上可求值，nix-update（CI runner 为 ubuntu）才能更新 src hash
+    # installPhase 依赖 /usr/bin/codesign，只有 darwin 能构建；
+    # 声明 platforms 不影响求值，nix-update 仍能在 ubuntu 上更新它。
+    platforms = lib.platforms.darwin;
   };
 })

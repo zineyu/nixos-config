@@ -25,6 +25,8 @@ jobs:
     outputs:
       # 停在旧版本、需要人工处理的包；由下面的 `blocked` job 置红。
       blocked: ${{ steps.blocked.outputs.blocked }}
+    env:
+      GOTIFY_TOKEN: ${{ secrets.GOTIFY_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -37,20 +39,24 @@ jobs:
         with:
           cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      # 各包的更新逻辑内嵌在 passthru.updateScript 中：
-      # - 简单包（breezex-cursor / jj-bond / rime-flypy / squirrel）：薄封装 nix-update
-      #   （靠 meta.position 定位 pkgs/<name>/package.nix，见 lib/mkUpdateScript.nix）
-      # - win32yank：薄封装 nix-update，另开 --generate-lockfile——上游不提交
-      #   Cargo.lock，lock 由配方自带，版本一变就得重新解析依赖
-      # - codegraph：多平台 hash 表，自定义脚本（pkgs/codegraph/update.sh）
-      # - dbx-desktop：多源 + FOD hash 重建，自定义脚本（pkgs/dbx-desktop/update.sh，
-      #   模式参考上游 .github/workflows/update-nix-pnpm-hash.yml）
+      - name: Derive the package list (checks.update-scripts)
+        id: packages
+        run: |
+          set -euo pipefail
+          out=$(nix build .#checks.x86_64-linux.update-scripts --no-link --print-out-paths)
+          list=$(cat "$out")
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+          echo "$list"
+
       - name: Run passthru.updateScript for each custom package
         id: update_scripts
+        env:
+          PACKAGES: ${{ steps.packages.outputs.list }}
         run: |
           set -uo pipefail
           failed=""
-          for pkg in breezex-cursor codegraph dbx-desktop jj-bond rime-flypy squirrel win32yank; do
+          mapfile -t packages < <(jq -r '.[]' <<<"$PACKAGES")
+          for pkg in "${packages[@]}"; do
             echo "=== $pkg ==="
             if ! nix run ".#$pkg.updateScript"; then
               echo "::error::$pkg 更新失败，已跳过（package.nix 的半成品改动会被回退）"
@@ -59,11 +65,6 @@ jobs:
           done
           echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
 
-      # 构建验证有变更的包；失败的包回退其更新（由 Gotify 通知人工处理）。
-      # squirrel 为 darwin-only（构建需 /usr/bin/codesign），无法在 Linux runner 验证，
-      # 其 src hash 已由 nix-update 通过 FOD 重建校验，可靠性足够。
-      # win32yank 是 mingw 交叉构建，Linux runner 能编译，故一并验证：它的
-      # lock 由 updateScript 重生，构建失败正是 lock 与 vendor 目录对不上。
       - name: Build updated packages (x86_64-linux)
         id: verify
         env:
@@ -71,6 +72,11 @@ jobs:
         run: |
           set -euo pipefail
           failed=""
+          declares_no_linux_support() {
+            local platforms
+            platforms=$(nix eval --json ".#$1.meta.platforms" 2>/dev/null) || return 1
+            ! grep -q '"x86_64-linux"' <<<"$platforms"
+          }
           # updateScript 中途失败会留下半更新的配方（部分 hash 已改、部分没改），
           # 不可信：直接回退，避免提交不完整的更新（也可能碰巧仍可构建）。
           for pkg in ${FAILED_SCRIPTS}; do
@@ -79,19 +85,22 @@ jobs:
             git checkout -- "*${pkg}/package.nix" 2>/dev/null || true
             git checkout -- "*${pkg}/Cargo.lock" 2>/dev/null || true
           done
-          changed=$(git diff --name-only || true)
-          for pkg in breezex-cursor codegraph dbx-desktop jj-bond rime-flypy win32yank; do
-            if grep -q "/${pkg}/package.nix$" <<<"$changed"; then
-              echo "=== build $pkg ==="
-              if ! nix build ".#$pkg" -L --no-link; then
-                echo "::warning::$pkg 更新后构建失败，回退该包的更新"
-                # 单一路径规格（git 的 * 可跨目录），避免同名目录出现第二个 package.nix 时失败
-                git checkout -- "*${pkg}/package.nix"
-                git checkout -- "*${pkg}/Cargo.lock" 2>/dev/null || true
-                failed="$failed $pkg"
-              fi
+          while IFS= read -r file; do
+            pkg=${file%/package.nix}
+            pkg=${pkg##*/}
+            echo "=== build $pkg ==="
+            if declares_no_linux_support "$pkg"; then
+              echo "::notice::$pkg 不支持 x86_64-linux，跳过构建验证"
+              continue
             fi
-          done
+            if ! nix build ".#$pkg" -L --no-link; then
+              echo "::warning::$pkg 更新后构建失败，回退该包的更新"
+              # 单一路径规格（git 的 * 可跨目录），避免同名目录出现第二个 package.nix 时失败
+              git checkout -- "*${pkg}/package.nix"
+              git checkout -- "*${pkg}/Cargo.lock" 2>/dev/null || true
+              failed="$failed $pkg"
+            fi
+          done < <(git diff --name-only -- '*/package.nix' | sort -u)
           echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
 
       - name: Detect changes
@@ -104,7 +113,7 @@ jobs:
             git diff --stat -- '*package.nix' '*Cargo.lock'
           fi
 
-      - name: Commit and push
+      - name: Commit
         if: steps.changes.outputs.updated == 'true'
         run: |
           set -euo pipefail
@@ -113,49 +122,37 @@ jobs:
           git add -- '*package.nix' '*Cargo.lock'
           git commit -m "chore: auto-update custom package recipes" \
             -m "$(git diff --cached --stat | tail -1)"
-          # 与 update.yml / build.yml 抢同一条分支：单次 push 撞车会让一小时的
-          # 构建白跑，重试时先 rebase 到最新远端。
-          for attempt in 1 2 3; do
-            if git push origin "HEAD:${{ github.ref_name }}"; then
-              exit 0
-            fi
-            echo "push failed (attempt $attempt), rebasing onto origin/${{ github.ref_name }}"
-            git pull --rebase --autostash origin "${{ github.ref_name }}"
-          done
-          exit 1
+
+      - name: Push
+        if: steps.changes.outputs.updated == 'true'
+        uses: ./.github/actions/push-with-rebase
+        with:
+          ref: ${{ github.ref_name }}
 
       - name: Notify via Gotify
         if: steps.changes.outputs.updated == 'true'
-        env:
-          GOTIFY_TOKEN: ${{ secrets.GOTIFY_TOKEN }}
-        run: |
-          curl -sf -X POST "https://gotify.zineyu.cn/message?token=$GOTIFY_TOKEN" \
-            -F "title=自定义包已更新" \
-            -F "message=自定义包（package.nix / Cargo.lock）已更新并通过构建验证，详见 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -F "priority=5"
+        uses: ./.github/actions/notify
+        with:
+          title: 自定义包已更新
+          message: 自定义包（package.nix / Cargo.lock）已更新并通过构建验证
 
       - name: Notify failure via Gotify
         if: failure()
-        env:
-          GOTIFY_TOKEN: ${{ secrets.GOTIFY_TOKEN }}
-        run: |
-          curl -sf -X POST "https://gotify.zineyu.cn/message?token=$GOTIFY_TOKEN" \
-            -F "title=自定义包更新失败" \
-            -F "message=updateScript 或构建验证未通过，详见 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -F "priority=8"
+        uses: ./.github/actions/notify
+        with:
+          title: 自定义包更新失败
+          message: updateScript 或构建验证未通过
+          priority: "8"
 
       # 注意：updateScript 失败不会让本 job 失败，也不一定产生 package.nix 变更，
       # 因此上面的"已更新"通知不会触发——这正是 dbx-desktop 静默停更 18 天的原因。
       - name: Notify skipped updateScripts via Gotify
         if: steps.update_scripts.outputs.failed != ''
-        env:
-          GOTIFY_TOKEN: ${{ secrets.GOTIFY_TOKEN }}
-          FAILED_SCRIPTS: ${{ steps.update_scripts.outputs.failed }}
-        run: |
-          curl -sf -X POST "https://gotify.zineyu.cn/message?token=$GOTIFY_TOKEN" \
-            -F "title=自定义包自动更新被跳过" \
-            -F "message=以下包的 updateScript 执行失败，本次未更新，需人工处理: $FAILED_SCRIPTS；详见 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -F "priority=8"
+        uses: ./.github/actions/notify
+        with:
+          title: 自定义包自动更新被跳过
+          message: "以下包的 updateScript 执行失败，本次未更新，需人工处理: ${{ steps.update_scripts.outputs.failed }}"
+          priority: "8"
 
       # 停更清单：失败要么来自 updateScript，要么来自构建验证，两者都意味着有包停在
       # 旧版本上。此前只用 ::warning:: 标注、job 保持绿色，检测完全依赖 Gotify 推送
@@ -178,14 +175,11 @@ jobs:
       # 情况（改完又全部回退）以前什么也不发。
       - name: Notify packages stuck on an old version via Gotify
         if: steps.blocked.outputs.blocked != ''
-        env:
-          GOTIFY_TOKEN: ${{ secrets.GOTIFY_TOKEN }}
-          BLOCKED: ${{ steps.blocked.outputs.blocked }}
-        run: |
-          curl -sf -X POST "https://gotify.zineyu.cn/message?token=$GOTIFY_TOKEN" \
-            -F "title=自定义包停在旧版本" \
-            -F "message=以下包未能自动更新（updateScript 或构建验证失败），需人工处理: $BLOCKED；详见 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -F "priority=8"
+        uses: ./.github/actions/notify
+        with:
+          title: 自定义包停在旧版本
+          message: "以下包未能自动更新（updateScript 或构建验证失败），需人工处理: ${{ steps.blocked.outputs.blocked }}"
+          priority: "8"
 
   # 停更的包单独置红：一个包的 hash 修不好时，update job 仍能跑完并推送其它包的
   # 更新，workflow 的失败点也只剩这一个 job（名字即结论）。

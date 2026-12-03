@@ -147,6 +147,19 @@
               )
             )
           );
+
+          updatableRecipeNames = pkgs.lib.attrNames (
+            pkgs.lib.filterAttrs (_: pkg: pkg ? updateScript) customPkgs
+          );
+
+          recipesWithNoUpstreamSource = ["pi-fff"];
+          recipesWithoutUpdateScript =
+            builtins.filter (
+              name:
+                !(customPkgs.${name} ? updateScript)
+                && !(builtins.elem name recipesWithNoUpstreamSource)
+            )
+            (pkgs.lib.attrNames customPkgs);
         in {
           # `nix run .#deploy -- .#<hostname>` 调用 deploy-rs CLI，
           # 读取顶层 `deploy` 输出中的节点定义进行远程部署
@@ -193,6 +206,11 @@
               host-metadata = pkgs.runCommand "host-metadata" {
                 metadata = builtins.deepSeq (pkgs.lib.mapAttrs mkHost hosts) "ok";
               } "touch $out";
+
+              update-scripts =
+                if recipesWithoutUpdateScript != []
+                then throw "配方缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " recipesWithoutUpdateScript}（确属无上游可更新的配方请加进 recipesWithNoUpstreamSource）"
+                else pkgs.writeText "update-scripts.json" (builtins.toJSON updatableRecipeNames);
 
               lint =
                 pkgs.runCommand "lint"

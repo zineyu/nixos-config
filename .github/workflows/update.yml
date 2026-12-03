@@ -19,6 +19,8 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      GOTIFY_TOKEN: ${{ secrets.GOTIFY_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -60,33 +62,24 @@ jobs:
           git add flake.lock
           git commit -m "chore: update flake.lock" \
             -m "nixpkgs pinned to nixos-unstable channel ${NIXPKGS_REV}"
-          # update-pkgs.yml / build.yml 与手动 dispatch 都可能同时改这条分支：
-          # 单次 push 撞车会让一小时的构建白跑，重试时先 rebase 到最新远端。
-          for attempt in 1 2 3; do
-            if git push origin "HEAD:${{ github.ref_name }}"; then
-              exit 0
-            fi
-            echo "push failed (attempt $attempt), rebasing onto origin/${{ github.ref_name }}"
-            git pull --rebase --autostash origin "${{ github.ref_name }}"
-          done
-          exit 1
+
+      - name: Push
+        if: steps.changes.outputs.updated == 'true'
+        uses: ./.github/actions/push-with-rebase
+        with:
+          ref: ${{ github.ref_name }}
 
       - name: Notify via Gotify
         if: steps.changes.outputs.updated == 'true'
-        env:
-          GOTIFY_TOKEN: ${{ secrets.GOTIFY_TOKEN }}
-        run: |
-          curl -sf -X POST "https://gotify.zineyu.cn/message?token=$GOTIFY_TOKEN" \
-            -F "title=flake.lock 已更新" \
-            -F "message=flake inputs 已更新（nixpkgs = nixos-unstable 频道 ${NIXPKGS_REV}）并通过 nix flake check，详见 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -F "priority=5"
+        uses: ./.github/actions/notify
+        with:
+          title: flake.lock 已更新
+          message: flake inputs 已更新（nixpkgs = nixos-unstable 频道）并通过 nix flake check
 
       - name: Notify failure via Gotify
         if: failure()
-        env:
-          GOTIFY_TOKEN: ${{ secrets.GOTIFY_TOKEN }}
-        run: |
-          curl -sf -X POST "https://gotify.zineyu.cn/message?token=$GOTIFY_TOKEN" \
-            -F "title=flake.lock 更新失败" \
-            -F "message=更新或 nix flake check 未通过，详见 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -F "priority=8"
+        uses: ./.github/actions/notify
+        with:
+          title: flake.lock 更新失败
+          message: 更新或 nix flake check 未通过
+          priority: "8"

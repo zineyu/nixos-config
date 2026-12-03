@@ -1,0 +1,32 @@
+name: Notify via Gotify
+description: >-
+  推送 Gotify 通知。token 取自 GOTIFY_TOKEN（job 级 env，来自 repo secret），
+  运行链接由本 action 自己拼出，调用方只描述结论。
+
+inputs:
+  title:
+    description: 通知标题
+    required: true
+  message:
+    description: 通知正文；本 action 会在末尾追加本次运行的链接
+    required: true
+  priority:
+    description: Gotify 优先级（1-10）：成功用 5，需要人工处理用 8
+    required: false
+    default: "5"
+
+runs:
+  using: composite
+  steps:
+    - name: Send
+      shell: bash
+      env:
+        TITLE: ${{ inputs.title }}
+        MESSAGE: ${{ inputs.message }}
+        PRIORITY: ${{ inputs.priority }}
+      run: |
+        set -euo pipefail
+        curl -sf -X POST "https://gotify.zineyu.cn/message?token=$GOTIFY_TOKEN" \
+          -F "title=$TITLE" \
+          -F "message=$MESSAGE；详见 ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+          -F "priority=$PRIORITY"

@@ -81,9 +81,14 @@ metadata field means.
 - **New custom package**: create `pkgs/<name>/package.nix` and call it by path
   from the module that installs it; the flake exposes it as `.#<name>` (attr =
   directory name) for `nix build` and `nix-update`. A self-maintained `update.sh`
-  sits beside the recipe. Only a recipe that builds its own source tree
+  sits beside the recipe. Every recipe carries `passthru.updateScript`: the
+  `update-pkgs.yml` package list is derived from the flake
+  (`checks.update-scripts`), so a recipe without one fails a check instead of
+  quietly stopping its updates. A recipe the CI runner cannot build declares
+  that in `meta.platforms`, and the workflow skips its build check. Only a
+  recipe that builds its own source tree
   (`src = ./.`, e.g. `programs/dev/pi/extensions/pi-fff`) stays where that source
-  lives (ADR-0022).
+  lives and is exempt (ADR-0022).
 - **New host**: add an entry to `inventory.nix` with `platform`, `form`,
   `profile` and `facts` (`gpu` is required), then create
   `hosts/<hostname>/default.nix` with machine wiring only. Set

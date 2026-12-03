@@ -1,0 +1,27 @@
+name: Push with rebase retry
+description: >-
+  推送当前 HEAD 到远端分支。update.yml / update-pkgs.yml 与手动 dispatch 抢同一条
+  分支：单次 push 撞车会让一轮整机构建白跑，因此撞车时先 rebase 到最新远端再重试。
+
+inputs:
+  ref:
+    description: 目标分支名（调用方传 github.ref_name）
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Push
+      shell: bash
+      env:
+        REF: ${{ inputs.ref }}
+      run: |
+        set -euo pipefail
+        for attempt in 1 2 3; do
+          if git push origin "HEAD:$REF"; then
+            exit 0
+          fi
+          echo "push failed (attempt $attempt), rebasing onto origin/$REF"
+          git pull --rebase --autostash origin "$REF"
+        done
+        exit 1
