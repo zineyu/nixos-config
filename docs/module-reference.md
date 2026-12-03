@@ -290,7 +290,9 @@ Wayland 桌面环境与合成器配置。本层由 `modules/home-manager/desktop
 | `wechat/` | 微信（nixpak 沙盒）。 | `pkgs.nixpaks.wechat` |
 | `zen-browser/` | Zen Browser，使用自定义 unwrapped 包与策略。 | `inputs.zen-browser.homeModules.default`；Darwin 上重签名 |
 
-只安装包的 GUI 叶子模块：`localsend`。
+只安装包的 GUI 叶子模块：`localsend`、`satty`（截图标注，配合 niri 内置截图手动调用）。
+带默认打开方式的 GUI 叶子模块：`imv`（图片）、`mpv`（视频）、`zathura`（PDF），三者都在
+`gui` + `platform.linux` 时写 `xdg.mimeApps` 默认关联。
 
 #### `programs/misc/` — 其他
 
