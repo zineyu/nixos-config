@@ -6,6 +6,6 @@
 )
 
 (deflayer base
-  ;; Caps Lock：轻点 Escape，按住 Ctrl，判定阈值 200ms。
-  (tap-hold 200 200 esc lctl)
+  ;; Caps Lock：轻点 Escape，按住 Ctrl，判定阈值 150ms。
+  (tap-hold 150 150 esc lctl)
 )
