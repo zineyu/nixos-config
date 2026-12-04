@@ -21,6 +21,9 @@
   # src.hash，不重新解析依赖，依赖集合一变 vendor 目录就对不上 lock。打开后版本
   # 变化时由 nix-update 用新源码 `cargo generate-lockfile` 并把 lock 写回配方目录。
   generateLockfile ? false,
+  # 透传给 nix-update 的额外参数，典型用途是版本号形态：无 tag 的包需要
+  # `--version=unstable`（版本号由提交日期推导）。
+  extraArgs ? [],
 }:
 writeShellApplication {
   inherit name;
@@ -30,7 +33,7 @@ writeShellApplication {
   ];
   # 需在 flake 根目录运行：nix-update 以 cwd 为 import path。
   text = let
-    updateArgs = ["--flake"] ++ lib.optional generateLockfile "--generate-lockfile";
+    updateArgs = ["--flake"] ++ extraArgs ++ lib.optional generateLockfile "--generate-lockfile";
   in
     ''
       nix-update ${lib.escapeShellArgs updateArgs} ${attr} "$@"
