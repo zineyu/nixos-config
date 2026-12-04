@@ -8,6 +8,4 @@
     QT_QPA_PLATFORM = "wayland";
     SDL_VIDEODRIVER = "wayland";
   };
-
-  qt.platformTheme = "qt5ct";
 }

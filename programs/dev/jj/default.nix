@@ -1,11 +1,11 @@
-{...}: {
+{vars, ...}: {
   config = {
     programs.jujutsu = {
       enable = true;
       settings = {
         user = {
-          name = "zine yu";
-          email = "zine.xlws@gmail.com";
+          name = vars.git.name;
+          email = vars.git.email;
         };
 
         signing = {

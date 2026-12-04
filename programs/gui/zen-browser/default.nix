@@ -195,7 +195,7 @@ in {
       home.sessionVariables.BROWSER = "zen-stable";
     })
 
-    (lib.mkIf (host.form.pc && host.platform.nixos) {
+    (lib.mkIf (host.hasTag "gui" && host.platform.nixos) {
       xdg.mimeApps = {
         associations.added = lib.genAttrs browserMimeTypes (_: lib.mkDefault defaultBrowser);
         defaultApplications = lib.genAttrs browserMimeTypes (_: lib.mkDefault defaultBrowser);

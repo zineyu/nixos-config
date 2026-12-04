@@ -9,7 +9,13 @@
   squirrelApp = "${squirrel}/Library/Input Methods/Squirrel.app";
 in {
   config = lib.mkIf (host.hasTag "gui") {
-    home.packages = [pkgs.rime-ice] ++ lib.optionals isDarwin [squirrel];
+    # rime-ice 的消费方在 macOS 侧（Squirrel 的 Rime 数据目录）。Linux 上由
+    # modules/nixos/desktop/input-method.nix 把它放进 fcitx5 addons，重复安装
+    # 只会让闭包里多一份没人读的数据。
+    home.packages = lib.optionals isDarwin [
+      pkgs.rime-ice
+      squirrel
+    ];
 
     home.file = lib.mkIf isDarwin {
       "Library/Input Methods/Squirrel.app".source = squirrelApp;

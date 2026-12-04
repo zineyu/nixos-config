@@ -1,4 +1,8 @@
-{config, ...}: {
+{
+  config,
+  lib,
+  ...
+}: {
   config = {
     programs.fish = {
       enable = true;
@@ -100,7 +104,20 @@
         recursive = true;
       };
       "fish/fish_plugins".source = ./config/fish_plugins;
-      "fish/fish_variables".source = ./config/fish_variables;
     };
+
+    # fish_variables 里是 universal variable（fisher 的插件清单、路径等），fish
+    # 运行时需要写它；链到 store 会让 set -U / fish_add_path 直接失败。首次部署
+    # 复制一份可写副本，之后由 fish 自己维护。
+    home.activation.fishVariables = lib.hm.dag.entryAfter ["linkGeneration"] ''
+      target="$HOME/.config/fish/fish_variables"
+      if [ -L "$target" ]; then
+        run rm -f "$target"
+      fi
+      if [ ! -e "$target" ]; then
+        run cp ${./config/fish_variables} "$target"
+        run chmod u+w "$target"
+      fi
+    '';
   };
 }

@@ -5,7 +5,7 @@
   ...
 }: {
   # 缺席轴：Qt/KDE 下载器，macOS 上不存在 .desktop 关联。
-  config = lib.mkIf (host.form.pc && host.profile.personal && host.platform.linux) {
+  config = lib.mkIf (host.hasTag "gui" && host.form.pc && host.profile.personal && host.platform.linux) {
     home.packages = [pkgs.qbittorrent];
 
     # 配置由 qBittorrent 自己在 ~/.config/qBittorrent/qBittorrent.conf 里维护
