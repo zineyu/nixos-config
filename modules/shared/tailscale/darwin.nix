@@ -11,9 +11,11 @@
   tsAutoLogin = pkgs.writeShellScript "tailscale-autologin" ''
     set -eu
 
+    # 大括号组的退出码只取最后一条命令，因此用 && 串联，
+    # 让 secret 未就绪时也继续等待而不是直接 cat 失败。
     while ! {
-      [ -r "${config.sops.secrets.tailscale_auth_key.path}" ]
-      /sbin/route -n get default >/dev/null 2>&1
+      [ -r "${config.sops.secrets.tailscale_auth_key.path}" ] \
+        && /sbin/route -n get default >/dev/null 2>&1
     }; do
       /bin/sleep 5
     done

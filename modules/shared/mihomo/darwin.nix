@@ -23,10 +23,12 @@
     set -eu
 
     # LaunchDaemon 可能在 Wi-Fi、默认路由与 sops secret 就绪前启动，先等待。
+    # 三条判断必须用 && 串起来：大括号组的退出码只取最后一条命令，
+    # 分行并列会让 secret 检查形同虚设。
     while ! {
-      [ -r "${proxiesFile}" ]
-      /sbin/route -n get default >/dev/null 2>&1
-      /usr/bin/nc -z -G 3 223.5.5.5 53 >/dev/null 2>&1
+      [ -r "${proxiesFile}" ] \
+        && /sbin/route -n get default >/dev/null 2>&1 \
+        && /usr/bin/nc -z -G 3 223.5.5.5 53 >/dev/null 2>&1
     }; do
       /bin/sleep 5
     done
