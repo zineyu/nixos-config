@@ -13,7 +13,7 @@ nixos-rebuild build --flake .#<host>     # NixOS host
 nix build .#darwinConfigurations.<host>.system   # nix-darwin host
 nix fmt                                  # format every .nix file
 nix flake check --print-build-logs       # lint + eval + deploy checks
-just lint-skills                         # skill catalog lint
+just lint-skills                         # pi-pstack skill tree lint
 just deploy <host>                       # deploy-rs to a remote host
 ```
 
@@ -35,9 +35,10 @@ changing a gate instead of evaluating hosts one option at a time.
 | `hosts/<hostname>/home.nix` | Optional Machine File: `zine.*` knob assignments only. Most hosts have none; `userEnvironment = true` decides whether a User Environment exists. |
 | `modules/nixos/` | NixOS system modules: `common/` (baseline), `hardware/` (`nvidia.nix`), `platform/` (`wsl.nix`, `wsl-config.nix`), `desktop/` (the system half of the desktop, on `host.hasTag "gui"`), `server/` (on `host.form.server`). |
 | `modules/darwin/` | nix-darwin system modules: `nix.nix`, `nix-index.nix`, `sops.nix`. |
-| `modules/home-manager/` | Home Manager modules: `common/` (state version, `agent-skills/`) and `desktop/` (the user half of the desktop, on `gui` + `platform.linux`). |
+| `modules/home-manager/` | Home Manager modules: `common/` (state version) and `desktop/` (the user half of the desktop, on `gui` + `platform.linux`). |
 | `modules/shared/` | Cross-platform leaves: `sshd.nix`, `tailscale/{nixos,darwin}.nix`, `mihomo/{config.yaml,nixos,darwin}.nix`. |
 | `programs/<category>/<name>/` | One self-contained program: `default.nix` and native config files. Categories: `shell`, `terminal`, `dev`, `gui`, `misc`. |
+| `programs/dev/pi/extensions/` | pi extensions, linked per directory into `~/.pi/agent/extensions/`. `pi-pstack` is the exception with generated content: edit `scripts/vendor.py` and re-run it instead of touching `pstack/`, which is upstream's tree with the pi names translated. |
 | `pkgs/<name>/` | One custom package recipe: `package.nix` (attr `.#<name>`) plus an optional self-maintained `update.sh` beside it. The sole exception is the pi extension `pi-fff`, whose recipe shares its directory with the npm source tree it builds. |
 | `overlays/` | Overlay functions: `nixpaks.nix` (the `pkgs.nixpaks.*` overlay) plus its manifests in `nixpaks/` (`common.nix`, `qq.nix`, `wechat.nix`). |
 | `lib/` | Generic helpers (`mkSystem`, `scanPaths`, `nix-settings`, `host-axes`, `mkUpdateScript`). |

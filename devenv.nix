@@ -22,7 +22,7 @@
     deadnix.enable = true;
     statix.enable = true;
 
-    # 结构 lint 与 skills 目录规范此前只在 `nix flake check` 里跑，
+    # 结构 lint 与技能树规范此前只在 `nix flake check` 里跑，
     # 本地提交不拦，于是“本地绿、CI 红”。两个脚本都只读文件、秒级完成。
     lint-structure = {
       enable = true;
@@ -36,9 +36,9 @@
     lint-skills = {
       enable = true;
       name = "lint-skills";
-      entry = "python3 scripts/lint-skills.py";
+      entry = "python3 scripts/lint-skills.py --root programs/dev/pi/extensions/pi-pstack/pstack/skills --flat";
       language = "system";
-      files = "^skills/";
+      files = "^programs/dev/pi/extensions/pi-pstack/pstack/skills/";
       pass_filenames = false;
     };
 

@@ -57,13 +57,12 @@ devenv shell
 | `hosts/<hostname>/default.nix` | 该机器的系统事实：导入 `hardware-configuration.nix`，只写引导器、内核、时区、secret 接线等；不写任何软件选择，也不导入模块树（由 `lib/mkSystem.nix` 广播） |
 | `hosts/<hostname>/home.nix` | Machine File（可选）：只允许 `zine.*` knob 赋值，例如字号、布局。软件归属由 `tags` 里的标签表达，硬件差异走 `facts`——文件不存在即「这台机没有程度差异」 |
 | `hosts/<hostname>/hardware-configuration.nix` | `nixos-generate-config` 生成的硬件扫描结果 |
-| `programs/<category>/<name>/` | 每个纯软件一个自包含目录：模块自己测试所需的前提（`gui` 标签、`host.form.pc`、`host.platform.linux`，或什么都不需要）；按 shell/terminal/dev/gui/misc 分类 |
+| `programs/<category>/<name>/` | 每个纯软件一个自包含目录：模块自己测试所需的前提（`gui` 标签、`host.form.pc`、`host.platform.linux`，或什么都不需要）；按 shell/terminal/dev/gui/misc 分类。pi 扩展放在 `programs/dev/pi/extensions/`，按目录逐个链到 `~/.pi/agent/extensions/`；`pi-pstack` 的技能树随扩展发布并由扩展自己挂进技能目录，不装到 `~/.agents/skills` |
 | `pkgs/<name>/` | 自定义包配方：`package.nix`（attr 名 = 目录名，`nix build .#<name>`），自维护的 `update.sh` 与配方同居；供 `nix-update --flake <name>` 与 CI 更新。唯一例外是 pi 扩展 `pi-fff`：它构建的源码树就是自己所在的目录（`src = ./.`），因此配方留在源码旁 |
 | `modules/nixos/` | NixOS 系统模块：`common/`（无条件基线，含 Docker）、`hardware/nvidia.nix`（`facts.gpu.vendors` 含 nvidia）、`platform/`（`wsl.nix` 按 `platform.wsl`、`wsl-config.nix`）、`desktop/`（桌面层的系统级部分，按 `gui` 标签）、`server/`（`form.server`） |
 | `modules/darwin/` | nix-darwin 系统模块：`default.nix` 广播，`sops.nix` 恒启用 |
-| `modules/home-manager/` | Home Manager 模块：`common/`（`common.nix` 兼容版本、`agent-skills/`）、`desktop/`（用户级桌面层：niri、DankMaterialShell、环境变量、fontconfig、图标主题、XDG 用户目录等，按 `gui` 标签 + `platform.linux` 生效），由 `lib/mkSystem.nix` 接入 |
+| `modules/home-manager/` | Home Manager 模块：`common/`（`common.nix` 兼容版本）、`desktop/`（用户级桌面层：niri、DankMaterialShell、环境变量、fontconfig、图标主题、XDG 用户目录等，按 `gui` 标签 + `platform.linux` 生效），由 `lib/mkSystem.nix` 接入 |
 | `modules/shared/` | 跨平台叶子：`sshd.nix`（`host.profile.personal`）、`tailscale/{nixos,darwin}.nix`（`host.profile.personal`）、`mihomo/{config.yaml,nixos,darwin}.nix`（`host.platform` + `host.form.pc`） |
-| `skills/<command>/<name>/` | Agent skill 源目录。`<command>` 是分组名；`principles/`、`tools/` 与 `references/` 是共享桶。每个 skill 经 Home Manager 扁平安装到 `~/.agents/skills/<name>`，pi 侧用 `/skill:<name>` 调用 |
 | `overlays/` | overlay 函数：`nixpaks.nix`（`pkgs.nixpaks.*`）与它的 manifest 目录 `nixpaks/`（`common.nix`、`qq.nix`、`wechat.nix`） |
 | `lib/` | 可复用 Nix 函数（`mkSystem.nix`、`host-axes.nix`、`nix-settings.nix`、`scanPaths.nix`、`mkUpdateScript.nix`） |
 | `vars/default.nix` | 共享身份：`git` 身份与 `ssh.zinePublicKey`。机器事实属于 `inventory.nix` 的 `facts` |

@@ -266,8 +266,8 @@
                   deadnix --fail .
                   echo "Running statix..."
                   statix check .
-                  echo "Linting skills..."
-                  python3 scripts/lint-skills.py
+                  echo "Linting the vendored pstack skills..."
+                  python3 scripts/lint-skills.py --root programs/dev/pi/extensions/pi-pstack/pstack/skills --flat
                   echo "Testing the structure lint..."
                   python3 scripts/test-lint-structure.py
                   echo "Linting difference axes..."

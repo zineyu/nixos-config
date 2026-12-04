@@ -23,7 +23,6 @@ on:
       - pkgs/**
       - programs/**
       - scripts/**
-      - skills/**
       - vars/**
 
 permissions:
@@ -63,7 +62,7 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "$matrix"
 
-  # 结构门禁：格式化、deadnix、statix、skills 与差异轴 lint。
+  # 结构门禁：格式化、deadnix、statix、技能树与差异轴 lint。
   # 单独一个轻量 job，不依赖任何主机构建，几十秒内失败。
   lint:
     runs-on: ubuntu-latest

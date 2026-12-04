@@ -26,10 +26,16 @@
     )
     builtExtensionDirs;
 
+  # 随扩展发布的 subagent 定义：subagents 扩展只从 ~/.pi/agent/agents/ 读全局 agent。
+  agentLinks = linkDir ".pi/agent/agents" ./extensions/pi-pstack/pstack/agents;
+
   piPackage = inputs.pi.packages.${pkgs.stdenv.hostPlatform.system}.pi;
 in {
   config = {
-    home.file = linkDir ".pi/agent/extensions" extensionsDir // builtExtensionLinks;
+    home.file =
+      linkDir ".pi/agent/extensions" extensionsDir
+      // builtExtensionLinks
+      // agentLinks;
     home.packages = [piPackage];
   };
 }

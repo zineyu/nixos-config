@@ -73,3 +73,29 @@
 - **怎么改**：kitty 二选一（删掉两个文件，或在 `settings` 里 `include` 并换掉 themeFile）；
   codegraph 给 darwin-arm64 加一条 CI 构建（macos runner），或把 `meta.platforms` 收窄
   到实际验证的两个平台。
+
+## pi-pstack：statechart 的自测语料没有依赖
+
+- **为什么**：`statechart` 技能的测试语料随上游一起搬到了
+  `programs/dev/pi/extensions/pi-pstack/pstack/`（Nix store，只读），但它的
+  `package.json` 需要 `fast-check`，Nix store 里没有 `node_modules`。技能里要求跑
+  `npm test` 的步骤在只读路径上无法先安装。
+- **怎么改**：要么给这棵树在 Nix 里建 `node_modules`（像 `pi-fff` 那样用
+  `buildNpmPackage`），要么在适配层把测试步骤改成先复制到可写目录。
+
+## pi-pstack：角色表是运行时状态
+
+- **为什么**：`/skill:setup-pstack` 会把角色表写到 `~/.pi/agent/pstack-models.md`，
+  它不由 Nix 管理，重装或换机后要重跑。
+- **怎么改**：如果角色映射稳定下来，可以改成 `zine.pi.pstack.roles` 选项，由
+  home-manager 生成同一份文件，技能只在文件缺失时提示。
+
+## 手写技能集退场后的缺口
+
+- **为什么**：`skills/` 这棵手写技能树已删除，pi 的技能全部来自 `pi-pstack` 的上游树。
+  旧树里 38 个技能在上游没有对应物（`research`、`wizard`、`jujutsu`、`code-review`、
+  `pr`、`security-and-hardening`、`domain-modeling`、`wayfinder`、`novix-worktrace-agent`
+  等），现在只存在于 `5a8ff56` 的提交历史里。
+- **怎么改**：用到哪个就从 `git show 5a8ff56:skills/<分类>/<name>/` 捞回来，按 pstack
+  的扁平目录形态放进 `programs/dev/pi/extensions/pi-pstack/pstack/skills/`（并在
+  `scripts/vendor.py` 里排除它，避免下次 vendor 冲掉），或作为 `skills.patch` 单独维护。

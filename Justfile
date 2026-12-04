@@ -32,9 +32,17 @@ check:
 fmt:
     nix fmt
 
-# Lint every skill under skills/ (frontmatter, naming, triggers, link targets)
+# Lint pi-pstack 随扩展发布的技能树
 lint-skills:
-    python3 scripts/lint-skills.py
+    python3 scripts/lint-skills.py --root programs/dev/pi/extensions/pi-pstack/pstack/skills --flat
+
+# 从上游 cursor/plugins 重新生成 pi-pstack 的技能树（需要网络，生成的 pstack/ 要提交）
+vendor-pstack:
+    python3 programs/dev/pi/extensions/pi-pstack/scripts/vendor.py
+
+# 检查 pi-pstack 的 pstack/ 是否与上游当前生成结果一致（需要网络）
+check-pstack:
+    python3 programs/dev/pi/extensions/pi-pstack/scripts/vendor.py --check
 
 # Lint how host differences are expressed (R1-R4), then run the rule self-tests
 lint-structure:

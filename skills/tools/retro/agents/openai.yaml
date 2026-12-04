@@ -1,5 +1,0 @@
-interface:
-  display_name: "Retro"
-  short_description: "Retrospect a coding session: manual pass, or the deep pass with review subagents."
-policy:
-  allow_implicit_invocation: false
