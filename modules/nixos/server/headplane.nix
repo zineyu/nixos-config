@@ -9,7 +9,6 @@
   # 登录方式：在浏览器中粘贴 headscale API key（建议存入 vaultwarden）：
   #   headscale apikeys create --expiration 8760h
   sops.secrets.headplane_cookie_secret = {
-    sopsFile = ../../../secrets/aliyun-01.yaml;
     # headplane 以 headscale 用户运行（见 nixpkgs 模块）。
     owner = config.services.headscale.user;
     group = config.services.headscale.group;

@@ -7,7 +7,8 @@ in {
   # database.createLocally 默认会追加 atuin 用户与数据库。
   services.atuin = {
     enable = true;
-    # TODO: 部署后注册首个账号（atuin register），然后改为 false 并重新部署
+    # 客户端不能自助注册：账号需在服务端创建（首次部署时临时改为 true，
+    # 注册完首个账号后改回 false）。
     openRegistration = false;
     # 仅通过 nginx 反代对外，不直接监听公网
     host = "127.0.0.1";

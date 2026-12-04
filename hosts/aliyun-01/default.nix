@@ -18,11 +18,13 @@
   # 物理服务器使用最新 mainline 内核；内核/引导属于主机属性。
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
+  # 系统级 secret 的默认密文文件属于机器接线：模块只声明 secret 名与权限，
+  # 不绑定某台主机的密文路径，新增 server 时不会被指向 aliyun 的 key。
   sops = {
+    defaultSopsFile = ../../secrets/aliyun-01.yaml;
+    defaultSopsFormat = "yaml";
     age.sshKeyPaths = ["/etc/ssh/ssh_host_ed25519_key"];
     secrets.luogo_checkin = {
-      sopsFile = ../../secrets/aliyun-01.yaml;
-      format = "yaml";
       owner = "luogo_checkin";
       group = "luogo_checkin";
       mode = "0400";

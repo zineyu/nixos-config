@@ -1,7 +1,12 @@
 {config, ...}: {
-  # vaultwarden 的 nginx 虚拟主机与 ACME 证书。
-  # services.vaultwarden.configureNginx 只设置 forceSSL，ACME 证书需要单独声明。
-  services.nginx.virtualHosts.${config.services.vaultwarden.domain}.enableACME = true;
+  # nginx 本体属于 server 基线，不挂在某个可选服务上：vaultwarden、atuin、
+  # gotify、headplane 的 vhost 都依赖它，recommendedProxySettings 也服务全部
+  # 反代位置。
+  services.nginx = {
+    enable = true;
+    recommendedProxySettings = true;
+    virtualHosts.${config.services.vaultwarden.domain}.enableACME = true;
+  };
   security.acme = {
     acceptTerms = true;
     defaults.email = "admin@zineyu.com";
