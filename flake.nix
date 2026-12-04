@@ -141,6 +141,23 @@
             ./pkgs
             ./programs/dev/pi/extensions
           ];
+          # 共享的 Nix daemon 设置：既作为 packages.nix-conf 供 `nix.conf` 分发，
+          # 也作为 checks.nix-conf 的输入，让"求值通过但文件写坏"在 CI 里失败。
+          nixConf = let
+            shared = import ./lib/nix-settings.nix;
+          in
+            (pkgs.formats.nixConf {
+              package = pkgs.nix;
+              version = pkgs.nix.version;
+              checkConfig = false;
+            }).generate
+            "nix.custom.conf"
+            {
+              extra-substituters = shared.substituters;
+              extra-trusted-public-keys = shared.trusted-public-keys;
+              extra-experimental-features = shared.experimental-features;
+            };
+
           customPkgs = builtins.listToAttrs (
             map
             (file: {
@@ -218,6 +235,18 @@
                 then throw "配方缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " recipesWithoutUpdateScript}（确属无上游可更新的配方请加进 recipesWithNoUpstreamSource）"
                 else pkgs.writeText "update-scripts.json" (builtins.toJSON updatableRecipeNames);
 
+              # 生成的 nix.conf 只有被构建时才会暴露格式错误（字段名拼错、取值非法），
+              # 求值期发现不了。`nix flake check` 与 lint job 都会构建这个 check。
+              nix-conf =
+                pkgs.runCommand "nix-conf" {}
+                ''
+                  test -s ${nixConf}
+                  grep -q "^extra-substituters" ${nixConf}
+                  grep -q "^extra-trusted-public-keys" ${nixConf}
+                  grep -q "^extra-experimental-features" ${nixConf}
+                  touch $out
+                '';
+
               lint =
                 pkgs.runCommand "lint"
                 {
@@ -250,20 +279,7 @@
           packages =
             pkgs.lib.filterAttrs (hostname: _: hosts.${hostname}.system == system) hostSystems
             // {
-              nix-conf = let
-                shared = import ./lib/nix-settings.nix;
-              in
-                (pkgs.formats.nixConf {
-                  package = pkgs.nix;
-                  version = pkgs.nix.version;
-                  checkConfig = false;
-                }).generate
-                "nix.custom.conf"
-                {
-                  extra-substituters = shared.substituters;
-                  extra-trusted-public-keys = shared.trusted-public-keys;
-                  extra-experimental-features = shared.experimental-features;
-                };
+              nix-conf = nixConf;
             }
             // customPkgs;
         };

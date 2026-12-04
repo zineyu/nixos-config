@@ -55,6 +55,7 @@
 
   packages = with pkgs; [
     cachix
+    curl
     git
     alejandra
     deadnix

@@ -23,6 +23,7 @@ on:
       - pkgs/**
       - programs/**
       - scripts/**
+      - skills/**
       - vars/**
 
 permissions:
@@ -73,7 +74,7 @@ jobs:
       - uses: ./.github/actions/nix-setup
 
       - name: Lint
-        run: nix build .#checks.x86_64-linux.lint -L
+        run: nix build .#checks.x86_64-linux.lint .#checks.x86_64-linux.nix-conf -L
 
       # deploy-rs 的 deployChecks 只有一个 `nix flake check` 会求值它，而 update.yml 里
       # 那次只在 flake.lock 变化时跑。这里只求值 deploy 节点与 checks：手改 deploy.nodes

@@ -223,8 +223,10 @@ def main() -> int:
             problems.append(f"exit={process.returncode}，期望 {case['exit']}")
         if rules != case["rules"]:
             problems.append(f"规则 {sorted(rules)}，期望 {sorted(case['rules'])}")
-        if process.returncode not in (0, 1):
-            problems.append(f"异常退出：{process.stderr.strip()}")
+        # 脚本自身失败（例如未设 NIX_TREE_SITTER_NIX）也以退出码 1 结束，
+        # 这时 stderr 才是真正原因；只报 "exit=1，期望 0" 会退化成猜谜。
+        if problems and process.stderr.strip():
+            problems.append(f"stderr：{process.stderr.strip()}")
         if problems:
             failures.append(f"{case['name']}：；".join(problems))
             if process.stdout.strip():
