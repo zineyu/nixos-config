@@ -1,6 +1,6 @@
 # NixOS 个人配置
 
-个人 NixOS 系统配置仓库，使用 Flakes 管理系统与用户环境、桌面环境（niri + DankMaterialShell）及开发工具链。
+个人 NixOS 系统配置仓库，使用 Flakes 管理系统与用户环境、桌面环境（Umbriel + Noctalia）及开发工具链。
 
 ## 快速开始
 
@@ -61,7 +61,7 @@ devenv shell
 | `pkgs/<name>/` | 自定义包配方：`package.nix`（attr 名 = 目录名，`nix build .#<name>`），自维护的 `update.sh` 与配方同居；供 `nix-update --flake <name>` 与 CI 更新。唯一例外是 pi 扩展 `pi-fff`：它构建的源码树就是自己所在的目录（`src = ./.`），因此配方留在源码旁 |
 | `modules/nixos/` | NixOS 系统模块：`common/`（无条件基线，含 Docker）、`hardware/nvidia.nix`（`facts.gpu.vendors` 含 nvidia）、`platform/`（`wsl.nix` 按 `platform.wsl`、`wsl-config.nix`）、`desktop/`（桌面层的系统级部分，按 `gui` 标签）、`server/`（`form.server`） |
 | `modules/darwin/` | nix-darwin 系统模块：`default.nix` 广播，`sops.nix` 恒启用 |
-| `modules/home-manager/` | Home Manager 模块：`common/`（`common.nix` 兼容版本）、`desktop/`（用户级桌面层：niri、DankMaterialShell、环境变量、fontconfig、图标主题、XDG 用户目录等，按 `gui` 标签 + `platform.linux` 生效），由 `lib/mkSystem.nix` 接入 |
+| `modules/home-manager/` | Home Manager 模块：`common/`（`common.nix` 兼容版本）、`desktop/`（用户级桌面层：Umbriel、Noctalia、环境变量、fontconfig、图标主题、XDG 用户目录等，按 `gui` 标签 + `platform.linux` 生效），由 `lib/mkSystem.nix` 接入 |
 | `modules/shared/` | 跨平台叶子：`sshd.nix`（`host.profile.personal`）、`tailscale/{nixos,darwin}.nix`（`host.profile.personal`）、`mihomo/{config.yaml,nixos,darwin}.nix`（`host.platform` + `host.form.pc`） |
 | `overlays/` | overlay 函数：`nixpaks.nix`（`pkgs.nixpaks.*`）与它的 manifest 目录 `nixpaks/`（`common.nix`、`qq.nix`、`wechat.nix`） |
 | `lib/` | 可复用 Nix 函数（`mkSystem.nix`、`host-axes.nix`、`nix-settings.nix`、`scanPaths.nix`、`mkUpdateScript.nix`） |

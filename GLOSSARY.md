@@ -136,9 +136,10 @@ _Avoid_: common home, shared user layer, `modules/home`.
 
 **Desktop Layer**:
 The desktop subsystem, one half per layer: `modules/home-manager/desktop/` is the user-level
-Wayland desktop (niri, DankMaterialShell, fonts, icon theme, XDG user dirs) and
-`modules/nixos/desktop/` is the matching NixOS configuration (greetd, portal, audio,
-bluetooth, graphics, input method, nixpak, Steam). Both halves gate on `host.hasTag "gui"`
+Wayland desktop (Umbriel compositor config, Noctalia shell config, fonts, icon theme, XDG
+user dirs) and `modules/nixos/desktop/` is the matching NixOS configuration (Noctalia Greeter
+on greetd, Umbriel session, portal, audio, bluetooth, graphics, input method, nixpak, Steam).
+Both halves gate on `host.hasTag "gui"`
 (plus `host.platform.linux` for the user half), and the system half is imported wholesale
 because the third-party modules it pulls in cannot deactivate themselves.
 _Avoid_: DE, WM config, desktop stack.

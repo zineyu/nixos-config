@@ -1,0 +1,290 @@
+# Umbriel 配置：由 niri 的 config.kdl 迁移而来。
+# 改完用 `umbriel config validate -c <file>` 校验；nix build 时也会校验一次
+# （见 modules/home-manager/desktop/umbriel.nix）。
+#
+# 完整选项见 https://docs.noctalia.dev/umbriel/
+
+# Noctalia 把壁纸调色板渲染成 noctalia.toml（内建模板 umbriel）；文件不存在时
+# 这个 include 直接忽略，合成器用内建配色。
+[include.optional]
+files = ["noctalia.toml"]
+
+# ---------------------------------------------------------------------------
+# 会话
+
+[general]
+# Noctalia 由 systemd user 服务启动（modules/nixos/desktop/desktop.nix 的
+# programs.noctalia.systemd），这里不重复写 autostart。
+show_cheatsheet = false
+
+# 原来写在 niri 的 environment 块里；Umbriel 会把这些变量同时发布给 systemd user
+# manager，Noctalia 等会话服务也能看到。改动这里需要重启会话。
+[environment]
+ELECTRON_OZONE_PLATFORM_HINT = "auto"
+QT_QPA_PLATFORMTHEME = "gtk3"
+QT_QPA_PLATFORMTHEME_QT6 = "gtk3"
+
+# ---------------------------------------------------------------------------
+# 显示器
+
+[output."HDMI-A-1"]
+mode = "2560x1440@144"
+scale = 1
+position = [0, 0]
+focus_at_startup = true
+
+[output."eDP-2"]
+mode = "2560x1440@60"
+scale = 1.5
+position = [2560, 0]
+
+# ---------------------------------------------------------------------------
+# 输入
+
+[input.keyboard]
+numlock_toggle = true
+
+[input.touchpad]
+tap = true
+natural_scroll = true
+disable_on_external_mouse = true
+
+[input.cursor]
+theme = "BreezeX-Light"
+size = 24
+
+# ---------------------------------------------------------------------------
+# 布局与外观
+
+[layout]
+gap = 4
+extent_presets = [0.333, 0.5, 0.667]
+
+[layout.scrolling]
+default_extent_fraction = 0.5
+
+[appearance]
+prefer_no_csd = true
+border_width = 2
+corner_radius = 12
+
+[appearance.blur]
+enabled = true
+radius = 5
+noise = 0.02
+brightness = 0.9
+contrast = 0.9
+saturation = 1.1
+
+[appearance.shadow]
+enabled = true
+softness = 30
+offset_x = 0
+offset_y = 5
+
+[colors]
+shadow = "#00000070"
+
+# 边框与焦点环颜色不在这里写：由 Noctalia 的内建 umbriel 模板生成到
+# noctalia.toml（见上面的 include），跟随壁纸调色板变化。
+
+# ---------------------------------------------------------------------------
+# 窗口规则
+
+# 这些应用原本在 niri 里 open-floating。
+[[window_rule]]
+match.app_id = "^(org\\.gnome\\.Calculator|galculator|blueman-manager|org\\.gnome\\.Nautilus|steam|xdg-desktop-portal)$"
+default_floating = true
+
+# Noctalia 的设置窗口。
+[[window_rule]]
+match.app_id = "^dev\\.noctalia\\.Noctalia$"
+default_floating = true
+default_floating_size_px = { width = 1020, height = 900 }
+
+# 画中画。
+[[window_rule]]
+match.title = "^(Picture-in-Picture|Picture in picture)$"
+default_floating = true
+
+# 窗口模糊（apply 到所有窗口，Noctalia 的层表面另由 layer_rule 处理）。
+[[window_rule]]
+blur = true
+
+# 失焦窗口略透明，与迁移前的 niri 规则一致。
+[[window_rule]]
+match.is_focused = false
+opacity = 0.9
+
+# ---------------------------------------------------------------------------
+# 图层规则：Noctalia 的 bar / 面板 / OSD / 通知模糊背后的内容
+
+[[layer_rule]]
+match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^\"]*)$"
+blur = true
+blur_ignore_alpha = 0.5
+blur_popups = true
+
+[[layer_rule]]
+match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd)$"
+blur_optimized = false
+
+# ---------------------------------------------------------------------------
+# 快捷键
+#
+# 这套绑定沿用迁移前 niri 的肌肉记忆，面板类动作全部走 Noctalia 的 IPC
+# (`noctalia msg ...`)。定义 [keybinds] 会替换 Umbriel 的内置绑定，所以常用的
+# 动作都在这里列出。
+
+[keybinds]
+
+# 启动器与面板
+"Mod" = { action = "spawn noctalia msg panel-toggle launcher", repeat = false }
+"Mod+Space" = { action = "spawn noctalia msg panel-toggle launcher", repeat = false }
+"Mod+V" = { action = "spawn noctalia msg panel-toggle clipboard", repeat = false }
+"Mod+Y" = { action = "spawn noctalia msg panel-toggle wallpaper", repeat = false }
+"Mod+S" = { action = "spawn noctalia msg panel-toggle control-center", repeat = false }
+"Mod+N" = { action = "spawn noctalia msg panel-toggle control-center", repeat = false }
+"Mod+Comma" = { action = "spawn noctalia msg settings-toggle", repeat = false }
+"Mod+Shift+Comma" = { action = "spawn noctalia msg settings-toggle", repeat = false }
+
+# 应用与会话
+"Mod+T" = { action = "spawn kitty", repeat = false }
+"Mod+Return" = { action = "spawn kitty", repeat = false }
+"Mod+E" = { action = "spawn dolphin", repeat = false }
+"Ctrl+Alt+Delete" = { action = "spawn kitty -e btop", repeat = false }
+"Mod+Q" = { action = "window-close", repeat = false }
+"Mod+Shift+E" = { action = "spawn noctalia msg panel-toggle session", repeat = false }
+"Mod+Alt+L" = { action = "spawn noctalia msg session lock", repeat = false }
+"Mod+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
+"Mod+Shift+Slash" = { action = "cheatsheet-toggle", repeat = false }
+
+# 焦点
+"Mod+Left" = "window-focus-left"
+"Mod+Down" = "window-focus-down"
+"Mod+Up" = "window-focus-up"
+"Mod+Right" = "window-focus-right"
+"Mod+H" = "window-focus-left"
+"Mod+J" = "window-focus-down"
+"Mod+K" = "window-focus-up"
+"Mod+L" = "window-focus-right"
+"Mod+F1" = "window-focus-next"
+"Mod+Home" = "column-focus-first"
+"Mod+End" = "column-focus-last"
+"Mod+I" = "window-focus-up"
+"Mod+U" = "window-focus-down"
+"Mod+Page_Up" = "workspace-previous"
+"Mod+Page_Down" = "workspace-next"
+"Mod+Shift+F1" = "window-focus-previous"
+
+# 移动窗口与列
+"Mod+Shift+Left" = "column-move-left"
+"Mod+Shift+Right" = "column-move-right"
+"Mod+Shift+H" = "column-move-left"
+"Mod+Shift+L" = "column-move-right"
+"Mod+Shift+Up" = "window-move-up"
+"Mod+Shift+Down" = "window-move-down"
+"Mod+Shift+J" = "window-move-down"
+"Mod+Shift+K" = "window-move-up"
+"Mod+Ctrl+Home" = "column-move-to-first"
+"Mod+Ctrl+End" = "column-move-to-last"
+"Mod+C" = "column-center"
+
+# 其它显示器
+"Mod+Ctrl+Left" = "output-focus-left"
+"Mod+Ctrl+Right" = "output-focus-right"
+"Mod+Ctrl+H" = "output-focus-left"
+"Mod+Ctrl+L" = "output-focus-right"
+"Mod+Ctrl+K" = "output-focus-up"
+"Mod+Ctrl+J" = "output-focus-down"
+"Mod+Shift+Ctrl+Left" = "column-move-to-output-left"
+"Mod+Shift+Ctrl+Right" = "column-move-to-output-right"
+"Mod+Shift+Ctrl+Up" = "column-move-to-output-up"
+"Mod+Shift+Ctrl+Down" = "column-move-to-output-down"
+"Mod+Shift+Ctrl+H" = "column-move-to-output-left"
+"Mod+Shift+Ctrl+L" = "column-move-to-output-right"
+"Mod+Shift+Ctrl+K" = "column-move-to-output-up"
+"Mod+Shift+Ctrl+J" = "column-move-to-output-down"
+
+# 尺寸
+"Mod+R" = "window-cycle-primary-extent"
+"Mod+Shift+R" = "window-cycle-secondary-extent"
+"Mod+Equal" = "window-modify-primary-extent +0.05"
+"Mod+Minus" = "window-modify-primary-extent -0.05"
+"Mod+Shift+Equal" = "window-modify-secondary-extent +0.05"
+"Mod+Shift+Minus" = "window-modify-secondary-extent -0.05"
+"Mod+Ctrl+F" = { action = "window-toggle-maximize", repeat = false }
+"Mod+F" = { action = "window-toggle-maximize", repeat = false }
+"Mod+Shift+F" = { action = "window-toggle-fullscreen", repeat = false }
+"Mod+Ctrl+R" = "window-set-secondary-extent 1.0"
+
+# 窗口状态
+"Mod+Shift+T" = { action = "window-toggle-floating", repeat = false }
+"Mod+Shift+V" = { action = "window-focus-switch-floating", repeat = false }
+"Mod+P" = { action = "window-toggle-pinned", repeat = false }
+"Mod+W" = { action = "column-toggle-tabbed", repeat = false }
+"Mod+BracketLeft" = "window-consume-or-expel-left"
+"Mod+BracketRight" = "window-consume-or-expel-right"
+"Mod+Period" = "window-consume-right"
+
+# 工作区
+"Mod+1" = "workspace-switch 1"
+"Mod+2" = "workspace-switch 2"
+"Mod+3" = "workspace-switch 3"
+"Mod+4" = "workspace-switch 4"
+"Mod+5" = "workspace-switch 5"
+"Mod+6" = "workspace-switch 6"
+"Mod+7" = "workspace-switch 7"
+"Mod+8" = "workspace-switch 8"
+"Mod+9" = "workspace-switch 9"
+"Mod+Shift+1" = "column-move-to-workspace 1"
+"Mod+Shift+2" = "column-move-to-workspace 2"
+"Mod+Shift+3" = "column-move-to-workspace 3"
+"Mod+Shift+4" = "column-move-to-workspace 4"
+"Mod+Shift+5" = "column-move-to-workspace 5"
+"Mod+Shift+6" = "column-move-to-workspace 6"
+"Mod+Shift+7" = "column-move-to-workspace 7"
+"Mod+Shift+8" = "column-move-to-workspace 8"
+"Mod+Shift+9" = "column-move-to-workspace 9"
+"Mod+Ctrl+Up" = "column-move-to-workspace-previous"
+"Mod+Ctrl+Down" = "column-move-to-workspace-next"
+"Mod+Shift+I" = "workspace-move-up"
+"Mod+Shift+U" = "workspace-move-down"
+"Mod+Shift+Page_Up" = "workspace-move-up"
+"Mod+Shift+Page_Down" = "workspace-move-down"
+"Mod+WheelUp" = { action = "workspace-previous", cooldown_ms = 150 }
+"Mod+WheelDown" = { action = "workspace-next", cooldown_ms = 150 }
+"Mod+Ctrl+WheelUp" = { action = "column-move-to-workspace-previous", cooldown_ms = 150 }
+"Mod+Ctrl+WheelDown" = { action = "column-move-to-workspace-next", cooldown_ms = 150 }
+"Mod+Shift+WheelUp" = { action = "column-move-left", cooldown_ms = 150 }
+"Mod+Shift+WheelDown" = { action = "column-move-right", cooldown_ms = 150 }
+
+# 概览与窗口切换器
+"Mod+D" = { action = "overview-toggle", repeat = false }
+"Mod+Tab" = { action = "spawn noctalia msg window-switcher hold", repeat = false }
+"Mod+Shift+Tab" = { action = "spawn noctalia msg window-switcher hold reverse", repeat = false }
+"Alt+Tab" = { action = "spawn noctalia msg window-switcher hold", repeat = false }
+"Alt+Shift+Tab" = { action = "spawn noctalia msg window-switcher hold reverse", repeat = false }
+
+# 暂存区
+"Mod+Shift+Space" = { action = "window-move-to-scratchpad", repeat = false }
+"Mod+grave" = { action = "scratchpad-toggle", repeat = false }
+"Mod+Ctrl+grave" = { action = "window-restore-from-scratchpad", repeat = false }
+
+# 声音、亮度与媒体键：走 Noctalia 的 IPC 才会显示它的 OSD
+"XF86AudioRaiseVolume" = { action = "spawn noctalia msg volume-up", allow_when_locked = true }
+"XF86AudioLowerVolume" = { action = "spawn noctalia msg volume-down", allow_when_locked = true }
+"XF86AudioMute" = { action = "spawn noctalia msg volume-mute", allow_when_locked = true, repeat = false }
+"XF86AudioMicMute" = { action = "spawn noctalia msg mic-mute", allow_when_locked = true, repeat = false }
+"XF86AudioPlay" = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
+"XF86AudioNext" = { action = "spawn noctalia msg media next", allow_when_locked = true }
+"XF86AudioPrev" = { action = "spawn noctalia msg media previous", allow_when_locked = true }
+"XF86MonBrightnessUp" = { action = "spawn noctalia msg brightness-up", allow_when_locked = true }
+"XF86MonBrightnessDown" = { action = "spawn noctalia msg brightness-down", allow_when_locked = true }
+
+# 截图（Noctalia 负责保存与标注）
+"Print" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+"Ctrl+Alt+A" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+"Ctrl+Print" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
+"Alt+Print" = { action = "spawn noctalia msg screenshot-window", repeat = false }
+"XF86Launch1" = { action = "spawn noctalia msg screenshot-region", repeat = false }
