@@ -327,6 +327,9 @@ else
         jq
         git
         nix
+        # update.sh 用 perl -0pi 改写 FOD hash；本机 PATH 没有 perl，
+        # 只有靠 runtimeInputs 才能让修复路径在开发机上可用。
+        perl
       ];
       text = builtins.readFile ./update.sh;
     };

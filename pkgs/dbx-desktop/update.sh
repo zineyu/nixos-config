@@ -55,7 +55,13 @@ fix_fod_hash() {
   echo "$attr hash -> $got"
 }
 
-# 重建全部 FOD hash（幂等：hash 已正确时写回原值）。
+# 只重建真正失效的 FOD hash。FOD 的输出路径由声明的 hash 决定：旧 hash 的输出
+# 只要还在 store/cache 里就能构建成功，那说明这条 hash 仍可用，无需重建；只有
+# 构建失败的那一条才走 fix_fod_hash（置 fake hash 强制重取）。
+fod_broken() {
+  ! nix build "$FLAKE_ROOT#$1" --no-link >/dev/null 2>&1
+}
+
 # src / pnpmDeps / cargoDeps 只属于 linux 分支，在 darwin 上既无法验证也无法修复
 # （锚点不匹配且需要交叉构建），跳过并把该事项留给 Linux 上的运行。
 repair_fods() {
@@ -63,11 +69,26 @@ repair_fods() {
     echo "非 Linux 平台：跳过 linux 分支 FOD hash 重建，请在 Linux 上重跑本脚本" >&2
     return 0
   fi
-  fix_fod_hash "dbx-desktop.src" 'rev = "[0-9a-f]{40}";\s*'
-  fix_fod_hash "dbx-desktop.pnpmDeps" 'fetcherVersion = 4;\s*'
+
+  if fod_broken "dbx-desktop.src"; then
+    fix_fod_hash "dbx-desktop.src" 'rev = "[0-9a-f]{40}";\s*'
+  else
+    echo "dbx-desktop.src hash 仍可用，跳过"
+  fi
+
+  if fod_broken "dbx-desktop.pnpmDeps"; then
+    fix_fod_hash "dbx-desktop.pnpmDeps" 'fetcherVersion = 4;\s*'
+  else
+    echo "dbx-desktop.pnpmDeps hash 仍可用，跳过"
+  fi
+
   # cargoDeps 是 useFetchCargoVendor 的 vendor 目录，上游 bump Cargo.lock 里的
   # 任何依赖（包括 git 依赖）都会让它变，但不再需要按 crate-version 逐条对齐键名。
-  fix_fod_hash "dbx-desktop.cargoDeps" 'useFetchCargoVendor = true;\s*' cargoHash
+  if fod_broken "dbx-desktop.cargoDeps"; then
+    fix_fod_hash "dbx-desktop.cargoDeps" 'useFetchCargoVendor = true;\s*' cargoHash
+  else
+    echo "dbx-desktop.cargoDeps hash 仍可用，跳过"
+  fi
 }
 
 # 文件中有两处 version（darwin / linux 分支），linux 分支的为准（行尾出现更晚）

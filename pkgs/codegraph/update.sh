@@ -26,12 +26,19 @@ if [[ -z "$latest" || "$latest" == "null" ]]; then
   exit 1
 fi
 
+# 版本未变也要校验构建：上游不发新版但 nixpkgs 升级或上游资产被替换时，
+# hash 会失效。此时刷新 hash 表而不改版本号，否则 build.yml 会一直红而
+# 本脚本不报错、package.nix 也没有 diff（update-pkgs 的构建验证会跳过它）。
 if [[ "$current" == "$latest" ]]; then
-  echo "codegraph 已是最新 ($current)，跳过"
-  exit 0
+  echo "codegraph 已是最新 ($current)，校验构建"
+  if nix build "$REPO_ROOT#codegraph" --no-link --print-build-logs; then
+    echo "构建验证通过，跳过更新"
+    exit 0
+  fi
+  echo "构建失败，按 $current 重建各平台 hash"
+else
+  echo "codegraph: $current -> $latest"
 fi
-
-echo "codegraph: $current -> $latest"
 
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
