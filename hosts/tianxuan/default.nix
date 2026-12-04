@@ -27,18 +27,9 @@
     configurationLimit = 20;
   };
 
-  services.keyd = {
-    enable = true;
-
-    keyboards.default = {
-      ids = ["*"];
-      settings = {
-        main = {
-          capslock = "overload(control, esc)";
-        };
-      };
-    };
-  };
+  # Caps Lock 的 tap-hold 重映射由 modules/nixos/desktop/kanata.nix 统一处理
+  # （图层定义与 Darwin 侧共用 modules/shared/kanata/layers.kbd）。这里不再启用
+  # keyd：两套实现会同时抓同一块键盘，实际生效的取决于启动顺序。
 
   # 首次安装时由 nixos-generate-config 写入，之后不要随 nixpkgs 更新而提升。
   system.stateVersion = "26.05";

@@ -1,5 +1,6 @@
-# 桌面环境的系统级部分（NixOS 模块）：greetd/niri/portal、音频、蓝牙、显卡、
-# 输入法、nixpak overlay 与桌面软件清单。
+# 桌面环境的系统级部分（NixOS 模块）：greetd/niri/portal、音频、蓝牙、
+# 输入法、nixpak overlay 与桌面软件清单。显卡驱动按 facts 门控，见
+# modules/nixos/hardware/nvidia.nix。
 #
 # 广播-门控：被 modules/nixos/default.nix 无条件导入，只有带 "gui" 标签的 host
 # 才真正拉入第三方模块与下面的文件。第三方模块（dank-greeter、niri、aagl）
@@ -22,7 +23,6 @@
     ./audio.nix
     ./bluetooth.nix
     ./desktop.nix
-    ./graphics.nix
     ./input-method.nix
     ./kanata.nix
     ./networking.nix
