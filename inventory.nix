@@ -5,8 +5,7 @@
 #   - platform  构建路径与运行平台：nixos / wsl / darwin
 #   - form      机器形态：vm / pc / server
 #   - profile   使用场景：work / personal
-#   - facts    机器**事实**：`gpu` 必填（缺失时 `mkHost` 在求值期 throw）；
-#               `displays` 可选，目前只作为记录（没有模块消费它）。
+#   - facts    机器**事实**：`gpu` 必填（缺失时 `mkHost` 在求值期 throw）。
 #   - tags      机器的**标签**：自由书写，说明这台机是什么（gui / docker / tailscale…）
 #   - userEnvironment    （可选）true 表示该 host 有 User Environment
 #   - homeStateVersion   （可选）Home Manager 兼容版本，默认 "26.05"
@@ -44,22 +43,6 @@
           nvidiaBusId = "PCI:1:0:0";
         };
       };
-      # 实证来源：DMS 生成的 modules/home-manager/desktop/niri/dms/outputs.kdl。
-      # 输出布局由 DMS 在运行时维护，这里只记录事实，不据此生成 niri 配置。
-      displays = [
-        {
-          output = "HDMI-A-1";
-          resolution = "2560x1440";
-          refresh = 144;
-          scale = 1.0;
-        }
-        {
-          output = "eDP-2";
-          resolution = "2560x1440";
-          refresh = 60;
-          scale = 1.5;
-        }
-      ];
     };
 
     tags = [

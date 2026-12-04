@@ -53,7 +53,7 @@ devenv shell
 | 路径 | 说明 |
 |------|------|
 | `flake.nix` | Flake 入口，基于 flake-parts `mkFlake` 声明 inputs、formatter、checks、`packages.nix-conf`、扫描 `pkgs/` 得到的自定义包、`nixosConfigurations` 和 `deploy`（开发环境 devShell 由 `devenv.nix` 提供） |
-| `inventory.nix` | Host inventory：每台机器的 `system` / `platform`（nixos / wsl / darwin）/ `form`（vm / pc / server）/ `profile`（work / personal）/ `facts`（GPU、显示器，必填）/ `tags`（描述性标签）/ `userEnvironment` / `homeStateVersion` / `deploy`。**唯一的 host 差异来源**——模块全部被广播，是否生效由 `host.hasTag`、`host.platform`、`host.form`、`host.profile` 与 `host.facts` 决定（当前为 `tianxuan`、`aliyun-01`、`macbook-air-01`、`work-hp-laptop`） |
+| `inventory.nix` | Host inventory：每台机器的 `system` / `platform`（nixos / wsl / darwin）/ `form`（vm / pc / server）/ `profile`（work / personal）/ `facts`（`gpu` 必填）/ `tags`（描述性标签）/ `userEnvironment` / `homeStateVersion` / `deploy`。**唯一的 host 差异来源**——模块全部被广播，是否生效由 `host.hasTag`、`host.platform`、`host.form`、`host.profile` 与 `host.facts` 决定（当前为 `tianxuan`、`aliyun-01`、`macbook-air-01`、`work-hp-laptop`） |
 | `hosts/<hostname>/default.nix` | 该机器的系统事实：导入 `hardware-configuration.nix`，只写引导器、内核、时区、secret 接线等；不写任何软件选择，也不导入模块树（由 `lib/mkSystem.nix` 广播） |
 | `hosts/<hostname>/home.nix` | Machine File（可选）：只允许 `zine.*` knob 赋值，例如字号、布局。软件归属由 `tags` 里的标签表达，硬件差异走 `facts`——文件不存在即「这台机没有程度差异」 |
 | `hosts/<hostname>/hardware-configuration.nix` | `nixos-generate-config` 生成的硬件扫描结果 |
