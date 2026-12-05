@@ -78,6 +78,8 @@
     thickness = 34;
     background_opacity = 1.0;
     font_scale = 0.95;
+    margin_ends = "0%";
+    concave_edge_corners = false;
 
     start = [
       "launcher"
@@ -109,13 +111,17 @@
     enabled = true;
     lock_before_suspend = true;
     blurred_desktop = false;
+    tint_intensity = 0.27;
   };
 
-  # 锁屏上用 Noctalia 的登录框部件（隐藏壁纸后的桌面快照），布局是在设置里拖出来的，
-  # 坐标属于 eDP-2 这台的物理布局。
+  # 锁屏上用 Noctalia 的登录框 + 时钟两个部件；位置是在设置里拖出来的，单位是
+  # eDP-2 的逻辑像素。
   lockscreen_widgets = {
     enabled = true;
-    widget_order = ["lockscreen-login-box@eDP-2"];
+    widget_order = [
+      "lockscreen-login-box@eDP-2"
+      "lockscreen-widget-0000000000000001"
+    ];
 
     grid = {
       cell_size = 16;
@@ -126,10 +132,10 @@
     widget."lockscreen-login-box@eDP-2" = {
       type = "login_box";
       output = "eDP-2";
-      cx = 853.0;
-      cy = 778.0;
-      box_width = 810.0;
-      box_height = 196.0;
+      cx = 853.5;
+      cy = 514.0;
+      box_width = 400.0;
+      box_height = 70.0;
       placement_width = 1706.0;
       placement_height = 960.0;
       rotation = 0.0;
@@ -140,17 +146,36 @@
         background_radius = 12.0;
         input_opacity = 1.0;
         input_radius = 6.0;
-        layout = "regular";
+        layout = "compact";
         center_password_text = false;
         show_caps_lock = true;
         show_keyboard_layout = true;
-        show_login_button = true;
+        show_login_button = false;
         show_media = true;
         show_media_controls = true;
         show_password_reveal = true;
         show_session_buttons = true;
         show_unlock_hint = true;
         show_weather = true;
+      };
+    };
+
+    widget."lockscreen-widget-0000000000000001" = {
+      type = "clock";
+      output = "eDP-2";
+      cx = 853.5;
+      cy = 208.0;
+      box_width = 320.0;
+      box_height = 112.0;
+      placement_width = 1706.0;
+      placement_height = 960.0;
+      rotation = 0.0;
+
+      settings = {
+        background = false;
+        background_opacity = 0.0;
+        color = "on_hover";
+        shadow = false;
       };
     };
   };
