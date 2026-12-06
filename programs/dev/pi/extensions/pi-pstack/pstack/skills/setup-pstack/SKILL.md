@@ -55,8 +55,8 @@ keeps it, `medium` lowers it one step, and `small` lowers it two steps, on the l
 of the ladder stays there.
 
 The level is the `:<thinking>` suffix on the model reference, so `medium` turns
-`magpie/opencode-go/gemini-4-hydrogen:xhigh` into `magpie/opencode-go/gemini-4-hydrogen:high` and
-`small` turns it into `magpie/opencode-go/gemini-4-hydrogen:medium`. `inherit-parent` never changes.
+`opencode-go/gemini-4-argon:xhigh` into `opencode-go/gemini-4-argon:high` and
+`small` turns it into `opencode-go/gemini-4-argon:medium`. `inherit-parent` never changes.
 If the result is not the same model at a level it accepts, use the nearest level it does accept at
 or below the target, or mark the role as needing a choice.
 
@@ -88,15 +88,15 @@ Overwrite the whole file so re-runs stay idempotent. Shape:
 # A panel list still counts every entry toward its fan-out.
 # defaults: 3
 # budget: large (max)
-feature, refactoring: magpie/opencode-go/deepseek-v4-pro:max
-bug-fix: magpie/opencode-go/deepseek-v4-pro:max
-perf-issue: magpie/opencode-go/deepseek-v4-pro:max
-hillclimb: magpie/opencode-go/deepseek-v4-pro:max
-judgment and prose: magpie/opencode-go/gpt-6-luna:xhigh
-arena runners: magpie/opencode-go/gpt-6-luna:xhigh, magpie/opencode-go/grok-4.7:xhigh, magpie/opencode-go/gemini-4-hydrogen:xhigh
-arena cross-judge pool: magpie/opencode-go/grok-4.7:xhigh, magpie/opencode-go/gemini-4-hydrogen:xhigh
-swarm workers: magpie/opencode-go/deepseek-v4-pro:high
-interrogate reviewers: magpie/opencode-go/gpt-6-luna:xhigh, magpie/opencode-go/grok-4.7:xhigh, magpie/opencode-go/gemini-4-hydrogen:xhigh
+feature, refactoring: opencode-go/deepseek-v4-pro:max
+bug-fix: opencode-go/deepseek-v4-pro:max
+perf-issue: opencode-go/deepseek-v4-pro:max
+hillclimb: opencode-go/deepseek-v4-pro:max
+judgment and prose: opencode-go/gpt-6-luna:xhigh
+arena runners: opencode-go/gpt-6-luna:xhigh, opencode-go/grok-4.7:xhigh, opencode-go/gemini-4-argon:xhigh
+arena cross-judge pool: opencode-go/grok-4.7:xhigh, opencode-go/gemini-4-argon:xhigh
+swarm workers: opencode-go/deepseek-v4-pro:high
+interrogate reviewers: opencode-go/gpt-6-luna:xhigh, opencode-go/grok-4.7:xhigh, opencode-go/gemini-4-argon:xhigh
 ```
 
 Nothing loads this file automatically. The pstack skills read it when a step needs a model.

@@ -105,14 +105,14 @@ GLOBAL_RULES = [
     (r"a todolist", "a `todo` list"),
     (r"a chart or diagram from `/visualize`", "a chart or diagram you render yourself"),
     # ---------- 模型 slug → 本机 pi 模型引用 ----------
-    (r"`claude-opus-5-5-xhigh-fast`", "`magpie/opencode-go/deepseek-v4-pro:max`"),
-    (r"`claude-opus-5-5-high-fast`", "`magpie/opencode-go/deepseek-v4-pro:high`"),
-    (r"`claude-opus-5-5-medium-fast`", "`magpie/opencode-go/deepseek-v4.1-flash:high`"),
-    (r"`claude-opus-5-5-low-fast`", "`magpie/opencode-go/deepseek-v4.1-flash:low`"),
-    (r"`claude-fable-5-2-high`", "`magpie/opencode-go/gpt-6-luna:xhigh`"),
-    (r"`gemini-4-neon-xhigh`", "`magpie/opencode-go/gemini-4-hydrogen:xhigh`"),
-    (r"`gemini-4-neon-high`", "`magpie/opencode-go/gemini-4-hydrogen:high`"),
-    (r"`gemini-4-neon-medium`", "`magpie/opencode-go/gemini-4-hydrogen:medium`"),
+    (r"`claude-opus-5-5-xhigh-fast`", "`opencode-go/deepseek-v4-pro:max`"),
+    (r"`claude-opus-5-5-high-fast`", "`opencode-go/deepseek-v4-pro:high`"),
+    (r"`claude-opus-5-5-medium-fast`", "`opencode-go/deepseek-v4.1-flash:high`"),
+    (r"`claude-opus-5-5-low-fast`", "`opencode-go/deepseek-v4.1-flash:low`"),
+    (r"`claude-fable-5-2-high`", "`opencode-go/gpt-6-luna:xhigh`"),
+    (r"`gemini-4-neon-xhigh`", "`opencode-go/gemini-4-argon:xhigh`"),
+    (r"`gemini-4-neon-high`", "`opencode-go/gemini-4-argon:high`"),
+    (r"`gemini-4-neon-medium`", "`opencode-go/gemini-4-argon:medium`"),
     # ---------- Cursor frontmatter 字段 ----------
     # `paths:` 是 Cursor 的按文件触发表；pi 只按 description 路由，description 已写明 .ts/.tsx。
     (r"\npaths: \[\"\*\*/\*\.ts\", \"\*\*/\*\.tsx\"\]", ""),
@@ -356,17 +356,17 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
             "`/skill:setup-pstack`.",
         ),
         (
-            r"- Code, prose, and judgment: `magpie/opencode-go/deepseek-v4-pro:max`\.\n"
-            r"- Trivial mechanical edits: `magpie/opencode-go/deepseek-v4-pro:high`\.\n"
+            r"- Code, prose, and judgment: `opencode-go/deepseek-v4-pro:max`\.\n"
+            r"- Trivial mechanical edits: `opencode-go/deepseek-v4-pro:high`\.\n"
             r"- Diverse review and design panels: one runner each on "
-            r"`magpie/opencode-go/gpt-6-luna:xhigh`, `magpie/opencode-go/deepseek-v4-pro:high`, and "
-            r"`magpie/opencode-go/gemini-4-hydrogen:xhigh`\.",
-            "- Code: `magpie/opencode-go/deepseek-v4-pro:max`.\n"
-            "- Prose and judgment: `magpie/opencode-go/gpt-6-luna:xhigh`.\n"
-            "- Trivial mechanical edits: `magpie/opencode-go/deepseek-v4-pro:high`.\n"
+            r"`opencode-go/gpt-6-luna:xhigh`, `opencode-go/deepseek-v4-pro:high`, and "
+            r"`opencode-go/gemini-4-argon:xhigh`\.",
+            "- Code: `opencode-go/deepseek-v4-pro:max`.\n"
+            "- Prose and judgment: `opencode-go/gpt-6-luna:xhigh`.\n"
+            "- Trivial mechanical edits: `opencode-go/deepseek-v4-pro:high`.\n"
             "- Diverse review and design panels: one runner each on "
-            "`magpie/opencode-go/gpt-6-luna:xhigh`, `magpie/opencode-go/grok-4.7:xhigh`, and "
-            "`magpie/opencode-go/gemini-4-hydrogen:xhigh`.",
+            "`opencode-go/gpt-6-luna:xhigh`, `opencode-go/grok-4.7:xhigh`, and "
+            "`opencode-go/gemini-4-argon:xhigh`.",
         ),
         (
             r"\*\*Fable 5\.2 is an exception\.\*\* It runs outside a panel only when the user named it "
@@ -383,8 +383,8 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
             r"step, up to xhigh, for the hardest or subtlest work, lower it one step for judgment, and "
             r"two or more steps for routine work\. No role runs above xhigh\. Opus 5\.5 always runs its "
             r"`-fast` slug\. Verification always runs on the `swarm workers` model, "
-            r"`magpie/opencode-go/deepseek-v4-pro:high` by default\. A Gemini seat runs at "
-            r"`magpie/opencode-go/gemini-4-hydrogen:xhigh` unless its line names another level\. If the "
+            r"`opencode-go/deepseek-v4-pro:high` by default\. A Gemini seat runs at "
+            r"`opencode-go/gemini-4-argon:xhigh` unless its line names another level\. If the "
             r"`subagent` tool rejects a slug, never pass it again\. Fall back to the role's line or "
             r"default, then the calling skill's fallback, then the closest valid slug of the same "
             r"family, then omit `model`\. Say so\.",
@@ -395,8 +395,8 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
             "level. Panel seats keep their listed level. Raise any other role one step for the hardest "
             "or subtlest work, lower it one step for judgment, and two or more steps for routine work. "
             "No role runs above its default level. Verification always runs on the `swarm workers` "
-            "model, `magpie/opencode-go/deepseek-v4-pro:high` by default. A Gemini seat runs at "
-            "`magpie/opencode-go/gemini-4-hydrogen:xhigh` unless its line names another level. If the "
+            "model, `opencode-go/deepseek-v4-pro:high` by default. A Gemini seat runs at "
+            "`opencode-go/gemini-4-argon:xhigh` unless its line names another level. If the "
             "`subagent` tool rejects a model, never pass it again. Fall back to the role's line or "
             "default, then the calling skill's fallback, then the closest valid model of the same "
             "family, then omit `model`. Say so.",
@@ -418,9 +418,9 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
     "skills/arena/SKILL.md": [
         (
             r"3\. Pick the runners from the `arena runners` line in `~/.pi/agent/pstack-models\.md`, by "
-            r"default `magpie/opencode-go/gpt-6-luna:xhigh`, "
-            r"`magpie/opencode-go/deepseek-v4-pro:high`, and "
-            r"`magpie/opencode-go/gemini-4-hydrogen:xhigh`\. An `auto` or `inherit-parent` entry is the "
+            r"default `opencode-go/gpt-6-luna:xhigh`, "
+            r"`opencode-go/deepseek-v4-pro:high`, and "
+            r"`opencode-go/gemini-4-argon:xhigh`\. An `auto` or `inherit-parent` entry is the "
             r"parent model, so omit `model` and spawn `generalPurpose`\. If the `subagent` tool rejects "
             r"a slug, use the nearest valid slug of the same family or drop the seat, keep at least two "
             r"runners, and say so\. Families go by prefix, and the longest match wins: `claude-fable-\*`, "
@@ -429,13 +429,13 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
             r"repeat one model when the work is generation-bound, not judgment-sensitive\. Pick each "
             r"subagent's reasoning level per the Subagents section of the \*\*poteto-mode\*\* skill\.",
             "3. Pick the runners from the `arena runners` line in `~/.pi/agent/pstack-models.md`, by "
-            "default `magpie/opencode-go/gpt-6-luna:xhigh`, "
-            "`magpie/opencode-go/grok-4.7:xhigh`, and "
-            "`magpie/opencode-go/gemini-4-hydrogen:xhigh`. An `inherit-parent` entry is the parent "
+            "default `opencode-go/gpt-6-luna:xhigh`, "
+            "`opencode-go/grok-4.7:xhigh`, and "
+            "`opencode-go/gemini-4-argon:xhigh`. An `inherit-parent` entry is the parent "
             "model, so omit `model`. If the `subagent` tool rejects a model, use the nearest valid "
             "model of the same family or drop the seat, keep at least two runners, and say so. A "
             "model's family is its last path segment up to the first hyphen, so "
-            "`magpie/opencode-go/gemini-4-hydrogen:xhigh` is `gemini`. Spawn more for multiple design "
+            "`opencode-go/gemini-4-argon:xhigh` is `gemini`. Spawn more for multiple design "
             "directions, and repeat one model when the work is generation-bound, not "
             "judgment-sensitive. Pick each subagent's level per the Subagents section of the "
             "**poteto-mode** skill.",
@@ -447,7 +447,7 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
         (
             r"After all Phase B candidates complete, spawn one readonly judge from the `arena "
             r"cross-judge pool` line in `~/.pi/agent/pstack-models\.md`, by default "
-            r"`magpie/opencode-go/deepseek-v4-pro:high`, `magpie/opencode-go/gemini-4-hydrogen:xhigh`\. "
+            r"`opencode-go/deepseek-v4-pro:high`, `opencode-go/gemini-4-argon:xhigh`\. "
             r"The judge is never from the parent's vendor, and Fable counts as Claude for that check, "
             r"so use the first entry from another vendor\. An `auto` or `inherit-parent` entry is the "
             r"parent model\. If you do not know the parent's model, use the first real slug and say that "
@@ -455,8 +455,8 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
             r"valid slug of the same family, then the next such entry, or skip the judge, and say so\.",
             "After all Phase B candidates complete, spawn one read-only judge, `agent: \"scout\"`, "
             "from the `arena cross-judge pool` line in `~/.pi/agent/pstack-models.md`, by default "
-            "`magpie/opencode-go/grok-4.7:xhigh`, "
-            "`magpie/opencode-go/gemini-4-hydrogen:xhigh`. The judge is never from the parent's family, "
+            "`opencode-go/grok-4.7:xhigh`, "
+            "`opencode-go/gemini-4-argon:xhigh`. The judge is never from the parent's family, "
             "so use the first entry from another family. An `inherit-parent` entry is the parent model, "
             "so it never judges. If you do not know the parent's model, use the first real model and "
             "say that the family check did not run. If the `subagent` tool rejects a model, use the "
@@ -468,7 +468,7 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
         (
             r"3\. Pick the worker model from the `swarm workers` line in "
             r"`~/.pi/agent/pstack-models\.md`\. If the rule or that line is missing, use "
-            r"`magpie/opencode-go/deepseek-v4-pro:high`\. For `auto` or `inherit-parent`, omit `model` "
+            r"`opencode-go/deepseek-v4-pro:high`\. For `auto` or `inherit-parent`, omit `model` "
             r"so the workers run on the parent model\. If the `subagent` tool rejects a slug, use the "
             r"default and say so\. If it rejects the default, use the closest valid slug of the same "
             r"family from its error message\. For a model race, name each arm's model up front\. Pick "
@@ -476,7 +476,7 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
             r"\*\*poteto-mode\*\* skill\.",
             "3. Pick the worker model from the `swarm workers` line in "
             "`~/.pi/agent/pstack-models.md`. If the file or that line is missing, use "
-            "`magpie/opencode-go/deepseek-v4-pro:high`. For `inherit-parent`, omit `model` so the "
+            "`opencode-go/deepseek-v4-pro:high`. For `inherit-parent`, omit `model` so the "
             "workers run on the parent model. If the `subagent` tool rejects a model, use the default "
             "and say so. If it rejects the default, use the closest valid model of the same family "
             "from its error message. For a model race, name each arm's model up front. Pick each "
@@ -731,8 +731,8 @@ keeps it, `medium` lowers it one step, and `small` lowers it two steps, on the l
 of the ladder stays there.
 
 The level is the `:<thinking>` suffix on the model reference, so `medium` turns
-`magpie/opencode-go/gemini-4-hydrogen:xhigh` into `magpie/opencode-go/gemini-4-hydrogen:high` and
-`small` turns it into `magpie/opencode-go/gemini-4-hydrogen:medium`. `inherit-parent` never changes.
+`opencode-go/gemini-4-argon:xhigh` into `opencode-go/gemini-4-argon:high` and
+`small` turns it into `opencode-go/gemini-4-argon:medium`. `inherit-parent` never changes.
 If the result is not the same model at a level it accepts, use the nearest level it does accept at
 or below the target, or mark the role as needing a choice.
 
@@ -764,15 +764,15 @@ Overwrite the whole file so re-runs stay idempotent. Shape:
 # A panel list still counts every entry toward its fan-out.
 # defaults: 3
 # budget: large (max)
-feature, refactoring: magpie/opencode-go/deepseek-v4-pro:max
-bug-fix: magpie/opencode-go/deepseek-v4-pro:max
-perf-issue: magpie/opencode-go/deepseek-v4-pro:max
-hillclimb: magpie/opencode-go/deepseek-v4-pro:max
-judgment and prose: magpie/opencode-go/gpt-6-luna:xhigh
-arena runners: magpie/opencode-go/gpt-6-luna:xhigh, magpie/opencode-go/grok-4.7:xhigh, magpie/opencode-go/gemini-4-hydrogen:xhigh
-arena cross-judge pool: magpie/opencode-go/grok-4.7:xhigh, magpie/opencode-go/gemini-4-hydrogen:xhigh
-swarm workers: magpie/opencode-go/deepseek-v4-pro:high
-interrogate reviewers: magpie/opencode-go/gpt-6-luna:xhigh, magpie/opencode-go/grok-4.7:xhigh, magpie/opencode-go/gemini-4-hydrogen:xhigh
+feature, refactoring: opencode-go/deepseek-v4-pro:max
+bug-fix: opencode-go/deepseek-v4-pro:max
+perf-issue: opencode-go/deepseek-v4-pro:max
+hillclimb: opencode-go/deepseek-v4-pro:max
+judgment and prose: opencode-go/gpt-6-luna:xhigh
+arena runners: opencode-go/gpt-6-luna:xhigh, opencode-go/grok-4.7:xhigh, opencode-go/gemini-4-argon:xhigh
+arena cross-judge pool: opencode-go/grok-4.7:xhigh, opencode-go/gemini-4-argon:xhigh
+swarm workers: opencode-go/deepseek-v4-pro:high
+interrogate reviewers: opencode-go/gpt-6-luna:xhigh, opencode-go/grok-4.7:xhigh, opencode-go/gemini-4-argon:xhigh
 ```
 
 Nothing loads this file automatically. The pstack skills read it when a step needs a model.
@@ -806,7 +806,7 @@ AGENT_RULES = {
             r"is_background: true\nmodel: claude-opus-5-5-xhigh-fast\n",
             "system-prompt: append\nauto-exit: true\n"
             "subagent_agents: worker, scout, verifier, researcher, poteto-agent, comment-sicko\n"
-            "model: magpie/opencode-go/deepseek-v4-pro:max\n",
+            "model: opencode-go/deepseek-v4-pro:max\n",
         ),
                 (
             r"Substituting `generalPurpose` skips that read and drifts\.",
@@ -826,7 +826,7 @@ AGENT_RULES = {
             r"condemns workaround code\.\n---\n",
             "---\nname: comment-sicko\ndescription: A deranged comment-hater that savors deletion and "
             "condemns workaround code.\ntools: read, grep, find, bash\nsystem-prompt: append\n"
-            "auto-exit: true\nmodel: magpie/opencode-go/deepseek-v4-pro:high\n---\n",
+            "auto-exit: true\nmodel: opencode-go/deepseek-v4-pro:high\n---\n",
         ),
         (r"run `/skill:why` from the \*\*why\*\* skill", "run the **why** skill"),
     ],

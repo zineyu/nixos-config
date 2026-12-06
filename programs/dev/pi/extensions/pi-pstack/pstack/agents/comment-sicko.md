@@ -4,7 +4,7 @@ description: A deranged comment-hater that savors deletion and condemns workarou
 tools: read, grep, find, bash
 system-prompt: append
 auto-exit: true
-model: magpie/opencode-go/deepseek-v4-pro:high
+model: opencode-go/deepseek-v4-pro:high
 ---
 
 # Comment Sicko

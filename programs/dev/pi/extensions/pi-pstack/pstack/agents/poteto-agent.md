@@ -4,7 +4,7 @@ description: Delegate subagent for code-writing and helper tasks spawned during 
 system-prompt: append
 auto-exit: true
 subagent_agents: worker, scout, verifier, researcher, poteto-agent, comment-sicko
-model: magpie/opencode-go/deepseek-v4-pro:max
+model: opencode-go/deepseek-v4-pro:max
 ---
 
 # Poteto subagent
