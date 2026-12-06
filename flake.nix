@@ -114,6 +114,31 @@
         ];
       in {
         systems = systemNames;
+
+        # CI 的单点构建目标（build.yml 的一条腿跑一次 nix-fast-build）：本系统的
+        # 整机闭包、自定义包、checks 与 formatter 全在里面，比逐个 `nix build .#<host>`
+        # 多覆盖 checks 与自定义包。三个 check 不进去：deploy-rs 的两个包的是整机
+        # 闭包的包装，lint 已在独立的 lint job 里构建过（两条腿都再建一遍没收益）。
+        # 开发环境也不在里面：devenv.nix 不属于 flake 输出（见文件末尾的 NOTE）。
+        imports = [
+          ({self, ...}: {
+            flake.cacheable = inputs.nixpkgs.lib.genAttrs systemNames (system: let
+              lib = inputs.nixpkgs.lib;
+            in
+              self.packages.${system}
+              // lib.mapAttrs' (name: drv: lib.nameValuePair "check-${name}" drv) (
+                builtins.removeAttrs self.checks.${system} [
+                  "lint"
+                  "deploy-activate"
+                  "deploy-schema"
+                ]
+              )
+              // {
+                formatter = self.formatter.${system};
+              });
+          })
+        ];
+
         perSystem = {
           pkgs,
           system,

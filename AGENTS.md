@@ -13,12 +13,17 @@ nixos-rebuild build --flake .#<host>     # NixOS host
 nix build .#darwinConfigurations.<host>.system   # nix-darwin host
 nix fmt                                  # format every .nix file
 nix flake check --print-build-logs       # lint + eval + deploy checks
+nix-fast-build --flake .#cacheable.<system>  # build everything CI caches for one system
 just lint-skills                         # pi-pstack skill tree lint
 just deploy <host>                       # deploy-rs to a remote host
 ```
 
 The dev environment is `devenv.nix` (enter with `devenv shell`). Do not add a
-`devShells` output to `flake.nix`. The same checks also run as git hooks (alejandra,
+`devShells` output to `flake.nix`. An attr of `cacheable.<system>` is a plain
+attribute set (it is a `nix-fast-build` target, not a single derivation): it
+holds every host closure, custom package, check and the formatter for that
+system, and `build.yml` builds it one leg per system so none of those outputs
+only ever live on one machine. The same checks also run as git hooks (alejandra,
 deadnix, statix, `scripts/lint-structure.py` with its self-test, `scripts/lint-skills.py`), so
 structural violations fail at commit time instead of only in CI.
 

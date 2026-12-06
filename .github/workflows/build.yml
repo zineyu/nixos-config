@@ -42,6 +42,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
+      systems: ${{ steps.matrix.outputs.systems }}
     steps:
       - uses: actions/checkout@v4
 
@@ -59,8 +60,18 @@ jobs:
               os: (if (.value.system | endswith("darwin")) then "macos-latest" else "ubuntu-latest" end)
             }]
           }' <<<"$json")
+          # 构建按系统切开：同系统的多台机共用一条腿，闭包由 flake 的
+          # cacheable.<system> 决定（见 flake.nix），新主机不需要新腿。
+          systems=$(jq -c '{
+            include: ([.[] | .system] | unique | map({
+              system: .,
+              os: (if (. | endswith("darwin")) then "macos-latest" else "ubuntu-latest" end)
+            }))
+          }' <<<"$json")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "systems=$systems" >> "$GITHUB_OUTPUT"
           echo "$matrix"
+          echo "$systems"
 
   # 结构门禁：格式化、deadnix、statix、技能树与差异轴 lint。
   # 单独一个轻量 job，不依赖任何主机构建，几十秒内失败。
@@ -128,23 +139,35 @@ jobs:
 
   build:
     needs: inventory
-    # push 触发只跑 inventory + lint + eval；整机闭包只在 schedule / dispatch 上构建。
+    # push 触发只跑 inventory + lint + eval；三系统闭包只在 schedule / dispatch 上构建。
     if: github.event_name != 'push'
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.inventory.outputs.matrix) }}
-    name: build ${{ matrix.host }} (${{ matrix.system }})
+      matrix: ${{ fromJSON(needs.inventory.outputs.systems) }}
+    name: build ${{ matrix.system }}
     runs-on: ${{ matrix.os }}
     # runner 失联时不要一直挂着：正常情况 tianxuan/macbook 约 20-40 分钟。
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
       - uses: ./.github/actions/free-disk
+        if: runner.os == 'Linux'
 
       - uses: ./.github/actions/nix-setup
         with:
           cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      - name: Build ${{ matrix.host }}
-        run: nix build ".#${{ matrix.host }}" -L
+      # 一条腿构建本系统所有值得进 cache 的输出（整机闭包、自定义包、checks、
+      # formatter），而不是逐个 `nix build .#<host>`：check 与包以前从不进 cache，
+      # 本机 `nix build .#<pkg>` 或 `nix develop` 都要自己重新构建。
+      # --skip-cached 让已进 cache 的路径直接跳过，所以这条腿的成本约等于"只建昨晚
+      # 变了的那些"。失败的路径在 nix-fast-build 的输出里按属性名列出。
+      - name: Build cacheable outputs (${{ matrix.system }})
+        run: |
+          set -euo pipefail
+          nix shell --inputs-from . nixpkgs#nix-fast-build -c \
+            nix-fast-build \
+            --flake ".#cacheable.${{ matrix.system }}" \
+            --skip-cached \
+            --no-nom
