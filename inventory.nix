@@ -32,14 +32,17 @@
     userEnvironment = true;
 
     facts = {
-      # Optimus 双显卡；PRIME offload 的 PCI bus id 是硬件事实，由 nvidia 模块读取。
+      # 双显卡（AMD APU + NVIDIA）；PRIME offload 的 PCI bus id 是硬件事实，由
+      # nvidia 模块读取。iGPU 的字段名跟 nixpkgs 选项走：这台是 AMD（Radeon 780M，
+      # 66:00.0 vendor 0x1002），写 amdgpuBusId；Intel iGPU 的机器才写 intelBusId，
+      # nixpkgs 靠这个字段决定 iGPU 走 amdgpu 还是 modesetting。
       gpu = {
         vendors = [
-          "intel"
+          "amd"
           "nvidia"
         ];
         prime = {
-          intelBusId = "PCI:66:0:0";
+          amdgpuBusId = "PCI:66:0:0";
           nvidiaBusId = "PCI:1:0:0";
         };
       };
