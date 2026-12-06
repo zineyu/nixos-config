@@ -106,11 +106,14 @@
               else throw "Unsupported host platform '${host.platform}' for '${hostname}'"
           )
           hosts;
-      in {
-        systems = [
+        # flake 求值/构建的系统词表；checks.update-scripts 也读它，让"配方能在
+        # 哪些系统上更新"和 packages 输出用同一份列表。
+        systemNames = [
           "x86_64-linux"
           "aarch64-darwin"
         ];
+      in {
+        systems = systemNames;
         perSystem = {
           pkgs,
           system,
@@ -143,31 +146,72 @@
               extra-experimental-features = shared.experimental-features;
             };
 
-          customPkgs = builtins.listToAttrs (
-            map
-            (file: {
+          recipeFiles = builtins.listToAttrs (
+            map (file: {
               name = builtins.baseNameOf (builtins.dirOf file);
-              value = pkgs.callPackage file {};
-            })
-            (
-              builtins.filter (path: builtins.baseNameOf path == "package.nix") (
-                pkgs.lib.concatMap pkgs.lib.filesystem.listFilesRecursive packageRoots
-              )
-            )
+              value = file;
+            }) (builtins.filter (path: builtins.baseNameOf path == "package.nix") (
+              pkgs.lib.concatMap pkgs.lib.filesystem.listFilesRecursive packageRoots
+            ))
           );
 
-          updatableRecipeNames = pkgs.lib.attrNames (
-            pkgs.lib.filterAttrs (_: pkg: pkg ? updateScript) customPkgs
+          # 一个配方就是一条命令改一个文件，而 nix-update 用 builtins.currentSystem
+          # 查 `packages.<system>.<name>`：runner 只能更新自己系统里的配方。因此每个
+          # 配方按 systemNames 的顺序取第一个能构建它的系统，两条腿（update-pkgs.yml
+          # 的 matrix）算出的归属必须一致，否则同一个文件会被两台 runner 同时改。
+          # 为此这里用各系统自己的包集判断，而不是当前 runner 的包集。
+          pkgsFor = pkgs.lib.genAttrs systemNames (systemName: import inputs.nixpkgs {system = systemName;});
+          buildsOn = name: systemName: let
+            systemPkgs = pkgsFor.${systemName};
+          in
+            pkgs.lib.meta.availableOn
+            systemPkgs.stdenv.hostPlatform
+            (systemPkgs.callPackage recipeFiles.${name} {});
+          recipeSystem = name: let
+            available = builtins.filter (buildsOn name) systemNames;
+          in
+            if available == []
+            then null
+            else builtins.head available;
+
+          # 归属系统的包集里那个配方：平台分支的配方（dbx-desktop 的 darwin 分支不讲
+          # updateScript）在另一个系统上看会得出不同结论，所以判断“能不能自动更新”
+          # 统一用归属系统，两条腿的结论才一致。
+          updatableRecipe = name: let
+            systemName = recipeSystem name;
+          in
+            if systemName == null
+            then customPkgs.${name}
+            else pkgsFor.${systemName}.callPackage recipeFiles.${name} {};
+
+          customPkgs = builtins.listToAttrs (
+            map (name: {
+              inherit name;
+              value = pkgs.callPackage recipeFiles.${name} {};
+            }) (pkgs.lib.attrNames recipeFiles)
           );
+
+          updatableRecipeNames =
+            builtins.filter (
+              name: recipeSystem name != null && (updatableRecipe name) ? updateScript
+            )
+            (pkgs.lib.attrNames recipeFiles);
 
           recipesWithNoUpstreamSource = ["pi-fff"];
           recipesWithoutUpdateScript =
             builtins.filter (
               name:
-                !(customPkgs.${name} ? updateScript)
+                !(updatableRecipe name ? updateScript)
                 && !(builtins.elem name recipesWithNoUpstreamSource)
             )
             (pkgs.lib.attrNames customPkgs);
+
+          updatableRecipes =
+            map (name: {
+              inherit name;
+              system = recipeSystem name;
+            })
+            updatableRecipeNames;
         in {
           # `nix run .#deploy -- .#<hostname>` 调用 deploy-rs CLI，
           # 读取顶层 `deploy` 输出中的节点定义进行远程部署
@@ -218,7 +262,7 @@
               update-scripts =
                 if recipesWithoutUpdateScript != []
                 then throw "配方缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " recipesWithoutUpdateScript}（确属无上游可更新的配方请加进 recipesWithNoUpstreamSource）"
-                else pkgs.writeText "update-scripts.json" (builtins.toJSON updatableRecipeNames);
+                else pkgs.writeText "update-scripts.json" (builtins.toJSON updatableRecipes);
 
               # 生成的 nix.conf 只有被构建时才会暴露格式错误（字段名拼错、取值非法），
               # 求值期发现不了。`nix flake check` 与 lint job 都会构建这个 check。
@@ -266,7 +310,14 @@
             // {
               nix-conf = nixConf;
             }
-            // customPkgs;
+            # 只暴露当前系统能构建的配方。nixpkgs 对 meta.platforms 不含当前系统的包在
+            # 求 drvPath 时就 throw，而 `nix flake check` 会遍历每个
+            # packages.<system>.<name>，所以不过滤会让仅 darwin 的配方（squirrel）
+            # 在 ubuntu runner 上把检查打红。
+            // pkgs.lib.filterAttrs (
+              _: pkg: pkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform pkg
+            )
+            customPkgs;
         };
 
         # NOTE: 开发环境的唯一来源是 devenv.nix（见根 AGENTS.md）；此处不提供 devShells。

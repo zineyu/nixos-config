@@ -75,7 +75,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     license = lib.licenses.gpl3Only;
     sourceProvenance = with lib.sourceTypes; [binaryNativeCode];
     # installPhase 依赖 /usr/bin/codesign，只有 darwin 能构建；
-    # 声明 platforms 不影响求值，nix-update 仍能在 ubuntu 上更新它。
+    # flake 的 packages 输出只在这个系统里包含它，update-pkgs.yml 的 darwin
+    # 腿因此负责更新它（nix-update 用 builtins.currentSystem 查属性）。
     platforms = lib.platforms.darwin;
   };
 })

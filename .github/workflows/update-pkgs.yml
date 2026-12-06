@@ -17,21 +17,35 @@ concurrency:
 
 jobs:
   update:
-    runs-on: ubuntu-latest
+    name: update (${{ matrix.system }})
+    runs-on: ${{ matrix.runner }}
+    # 一条腿一个系统：nix-update 用 builtins.currentSystem 查
+    # `packages.<system>.<name>`，跨系统查不到，所以每台 runner 只更新分给自己的
+    # 配方。归属由 flake 的 checks.update-scripts 按配方给出（packages 输出按
+    # meta.platforms 过滤，归属取 systemNames 里第一个能构建它的系统），两条腿看见
+    # 的是同一份答案，同一个配方不会被跑两次。仅 darwin 的 squirrel 因此由 macos
+    # runner 更新，不会因为主 runner 是 ubuntu 而停更。
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-latest
+          - system: aarch64-darwin
+            runner: macos-latest
     # 构建验证要编译 dbx-desktop 这类 Tauri/Rust 包：2026-11-02 那次在本 runner 上
     # 用了 49 分钟，本地 16 线程从零编译 0.6.76 用了 78 分钟；再加上 FOD 重建的
     # 10-15 分钟，60 分钟不够用（超时会把本轮更新整个丢掉，包停在旧版本）。
     timeout-minutes: 120
-    outputs:
-      # 停在旧版本、需要人工处理的包；由下面的 `blocked` job 置红。
-      blocked: ${{ steps.blocked.outputs.blocked }}
     env:
       GOTIFY_TOKEN: ${{ secrets.GOTIFY_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
       # 构建验证会编译 dbx-desktop 这类 Rust 包，同样需要额外的磁盘与交换空间。
+      # macOS runner 的磁盘布局不同，这个 action 只在 Linux 上跑。
       - uses: ./.github/actions/free-disk
+        if: runner.os == 'Linux'
 
       # 更新后的包会重新构建；登录 cache 后这些路径在当天 build.yml 与本地
       # rebuild 时直接命中，不会重编一遍。
@@ -41,22 +55,33 @@ jobs:
 
       - name: Derive the package list (checks.update-scripts)
         id: packages
+        env:
+          SYSTEM: ${{ matrix.system }}
         run: |
           set -euo pipefail
-          out=$(nix build .#checks.x86_64-linux.update-scripts --no-link --print-out-paths)
-          list=$(cat "$out")
-          echo "list=$list" >> "$GITHUB_OUTPUT"
-          echo "$list"
+          out=$(nix build ".#checks.$SYSTEM.update-scripts" --no-link --print-out-paths)
+          json=$(cat "$out")
+          updatable=$(jq -r --arg sys "$SYSTEM" \
+            '.[] | select(.system == $sys) | .name' <<<"$json" | paste -sd' ' -)
+          others=$(jq -r --arg sys "$SYSTEM" \
+            '.[] | select(.system != $sys) | .name' <<<"$json" | paste -sd' ' -)
+          echo "updatable=$updatable" >> "$GITHUB_OUTPUT"
+          echo "others=$others" >> "$GITHUB_OUTPUT"
+          echo "本 runner（$SYSTEM）更新: $updatable"
+          if [[ -n "${others// /}" ]]; then
+            details=$(jq -r --arg sys "$SYSTEM" \
+              '.[] | select(.system != $sys) | "\(.name) [\(.system)]"' <<<"$json" | paste -sd' ' -)
+            echo "::notice::由其它 runner 的腿更新: $details"
+          fi
 
       - name: Run passthru.updateScript for each custom package
         id: update_scripts
         env:
-          PACKAGES: ${{ steps.packages.outputs.list }}
+          UPDATABLE: ${{ steps.packages.outputs.updatable }}
         run: |
           set -uo pipefail
           failed=""
-          mapfile -t packages < <(jq -r '.[]' <<<"$PACKAGES")
-          for pkg in "${packages[@]}"; do
+          for pkg in $UPDATABLE; do
             echo "=== $pkg ==="
             if ! nix run ".#$pkg.updateScript"; then
               echo "::error::$pkg 更新失败，已跳过（package.nix 的半成品改动会被回退）"
@@ -65,17 +90,17 @@ jobs:
           done
           echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
 
-      - name: Build updated packages (x86_64-linux)
+      - name: Build updated packages (${{ matrix.system }})
         id: verify
         env:
           FAILED_SCRIPTS: ${{ steps.update_scripts.outputs.failed }}
+          OTHERS: ${{ steps.packages.outputs.others }}
+          SYSTEM: ${{ matrix.system }}
         run: |
           set -euo pipefail
           failed=""
-          declares_no_linux_support() {
-            local platforms
-            platforms=$(nix eval --json ".#$1.meta.platforms" 2>/dev/null) || return 1
-            ! grep -q '"x86_64-linux"' <<<"$platforms"
+          belongs_to_other_leg() {
+            [[ " $OTHERS " == *" $1 "* ]]
           }
           # updateScript 中途失败会留下半更新的配方（部分 hash 已改、部分没改），
           # 不可信：直接回退，避免提交不完整的更新（也可能碰巧仍可构建）。
@@ -89,8 +114,10 @@ jobs:
             pkg=${file%/package.nix}
             pkg=${pkg##*/}
             echo "=== build $pkg ==="
-            if declares_no_linux_support "$pkg"; then
-              echo "::notice::$pkg 不支持 x86_64-linux，跳过构建验证"
+            # 只在另一条腿里更新的配方不该由本腿验证；它出现在 git 变更里
+            # 说明另一条腿的提交被 pull 进来了。
+            if belongs_to_other_leg "$pkg"; then
+              echo "::notice::$pkg 属于另一条腿的更新范围，跳过构建验证"
               continue
             fi
             if ! nix build ".#$pkg" -L --no-link; then
@@ -136,18 +163,10 @@ jobs:
           title: 自定义包已更新
           message: 自定义包（package.nix / Cargo.lock）已更新并通过构建验证
 
-      - name: Notify failure via Gotify
-        if: failure()
-        uses: ./.github/actions/notify
-        with:
-          title: 自定义包更新失败
-          message: updateScript 或构建验证未通过
-          priority: "8"
-
       # 注意：updateScript 失败不会让本 job 失败，也不一定产生 package.nix 变更，
       # 因此上面的"已更新"通知不会触发——这正是 dbx-desktop 静默停更 18 天的原因。
       - name: Notify skipped updateScripts via Gotify
-        if: steps.update_scripts.outputs.failed != ''
+        if: always() && steps.update_scripts.outputs.failed != ''
         uses: ./.github/actions/notify
         with:
           title: 自定义包自动更新被跳过
@@ -157,10 +176,11 @@ jobs:
       # 停更清单：失败要么来自 updateScript，要么来自构建验证，两者都意味着有包停在
       # 旧版本上。此前只用 ::warning:: 标注、job 保持绿色，检测完全依赖 Gotify 推送
       # ——这正是 dbx-desktop 静默停更 18 天的原因。
-      # 置红交给独立的 `blocked` job：本 job 因此能跑完（其它包照常提交、通知照常
-      # 发出），workflow 的失败点也只剩一个名字明确的 job。
+      # 置红放在本腿最后一步：前面的提交、推送与通知都跑完，其它包装配照常更新，
+      # 失败点仍然只有一处，并且腿名（update (<system>)）就是出错的那个系统。
       - name: Record packages stuck on an old version
         id: blocked
+        if: always()
         env:
           FAILED_SCRIPTS: ${{ steps.update_scripts.outputs.failed }}
           FAILED_BUILDS: ${{ steps.verify.outputs.failed }}
@@ -174,25 +194,28 @@ jobs:
       # 单独一条通知：上面两条只在"有提交"或"updateScript 失败"时才会发，而这种
       # 情况（改完又全部回退）以前什么也不发。
       - name: Notify packages stuck on an old version via Gotify
-        if: steps.blocked.outputs.blocked != ''
+        if: always() && steps.blocked.outputs.blocked != ''
         uses: ./.github/actions/notify
         with:
           title: 自定义包停在旧版本
           message: "以下包未能自动更新（updateScript 或构建验证失败），需人工处理: ${{ steps.blocked.outputs.blocked }}"
           priority: "8"
 
-  # 停更的包单独置红：一个包的 hash 修不好时，update job 仍能跑完并推送其它包的
-  # 更新，workflow 的失败点也只剩这一个 job（名字即结论）。
-  blocked:
-    name: blocked packages
-    needs: update
-    if: needs.update.outputs.blocked != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
+      # 已经由上面的"停在旧版本"通知说明过的失败不重复推送。
+      - name: Notify failure via Gotify
+        if: failure() && steps.blocked.outputs.blocked == ''
+        uses: ./.github/actions/notify
+        with:
+          title: 自定义包更新失败
+          message: updateScript 或构建验证未通过
+          priority: "8"
+
+      # 停更的包置红放在最后：本腿跑完并推送其它包的更新之后才失败，
+      # 失败点因此只有一个名字明确的步骤。
       - name: Fail on packages stuck on an old version
+        if: always() && steps.blocked.outputs.blocked != ''
         env:
-          BLOCKED: ${{ needs.update.outputs.blocked }}
+          BLOCKED: ${{ steps.blocked.outputs.blocked }}
         run: |
           echo "::error::以下包停在旧版本，需要人工处理: $BLOCKED"
           exit 1

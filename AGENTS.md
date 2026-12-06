@@ -91,8 +91,10 @@ metadata field means.
   sits beside the recipe. Every recipe carries `passthru.updateScript`: the
   `update-pkgs.yml` package list is derived from the flake
   (`checks.update-scripts`), so a recipe without one fails a check instead of
-  quietly stopping its updates. A recipe the CI runner cannot build declares
-  that in `meta.platforms`, and the workflow skips its build check. Only a
+  quietly stopping its updates. A recipe that only builds on some systems
+  declares that in `meta.platforms`: the flake's `packages` output drops it
+  everywhere else, and `update-pkgs.yml` runs one leg per system, so each recipe
+  is updated on a runner whose system can build it. Only a
   recipe that builds its own source tree
   (`src = ./.`, e.g. `programs/dev/pi/extensions/pi-fff`) stays where that source
   lives and is exempt.
