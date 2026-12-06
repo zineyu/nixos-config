@@ -59,9 +59,9 @@ devenv shell
 | `hosts/<hostname>/hardware-configuration.nix` | `nixos-generate-config` 生成的硬件扫描结果 |
 | `programs/<category>/<name>/` | 每个纯软件一个自包含目录：模块自己测试所需的前提（`gui` 标签、`host.form.pc`、`host.platform.linux`，或什么都不需要）；按 shell/terminal/dev/gui/misc 分类。pi 扩展放在 `programs/dev/pi/extensions/`，按目录逐个链到 `~/.pi/agent/extensions/`；`pi-pstack` 的技能树随扩展发布并由扩展自己挂进技能目录，不装到 `~/.agents/skills` |
 | `pkgs/<name>/` | 自定义包配方：`package.nix`（attr 名 = 目录名，`nix build .#<name>`），自维护的 `update.sh` 与配方同居；供 `nix-update --flake <name>` 与 CI 更新。唯一例外是 pi 扩展 `pi-fff`：它构建的源码树就是自己所在的目录（`src = ./.`），因此配方留在源码旁 |
-| `modules/nixos/` | NixOS 系统模块：`common/`（无条件基线，含 Docker）、`hardware/nvidia.nix`（`facts.gpu.vendors` 含 nvidia）、`platform/`（`wsl.nix` 按 `platform.wsl`、`wsl-config.nix`）、`desktop/`（桌面层的系统级部分，按 `gui` 标签）、`server/`（`form.server`） |
-| `modules/darwin/` | nix-darwin 系统模块：`default.nix` 广播，`sops.nix` 恒启用 |
-| `modules/home-manager/` | Home Manager 模块：`common/`（`common.nix` 兼容版本）、`desktop/`（用户级桌面层：Umbriel、Noctalia、环境变量、fontconfig、图标主题、XDG 用户目录等，按 `gui` 标签 + `platform.linux` 生效），由 `lib/mkSystem.nix` 接入 |
+| `modules/nixos/` | NixOS 系统模块。入口 `default.nix` 扫描本地子树，只显式列出 `modules/shared/` 的三片跳平台叶子：`common/`（无条件基线，含 Docker）、`hardware/`（不设 gate，叶子按 `facts.gpu.vendors` 自行判断）、`platform/`（整棵按 `platform.wsl`：NixOS-WSL 模块 + `wsl-config.nix`）、`desktop/`（桌面层的系统级部分，按 `gui` 标签）、`server/`（`form.server`） |
+| `modules/darwin/` | nix-darwin 系统模块：入口 `default.nix` 同样扫描 + 跳平台叶子，`nix`、`nix-index`、`sops`、`kanata` 四个模块恒启用 |
+| `modules/home-manager/` | Home Manager 模块：`common/`（兼容版本）、`desktop/`（用户级桌面层：Umbriel、Noctalia、环境变量、fontconfig、图标主题、XDG 用户目录等，按 `gui` 标签 + `platform.linux` 生效；每个组件一个目录，原生配置与 `default.nix` 同居），由 `lib/mkSystem.nix` 接入 |
 | `modules/shared/` | 跨平台叶子：`sshd.nix`（`host.profile.personal`）、`tailscale/{nixos,darwin}.nix`（`host.profile.personal`）、`mihomo/{config.yaml,nixos,darwin}.nix`（`host.platform` + `host.form.pc`） |
 | `overlays/` | overlay 函数：`nixpaks.nix`（`pkgs.nixpaks.*`）与它的 manifest 目录 `nixpaks/`（`common.nix`、`qq.nix`、`wechat.nix`） |
 | `lib/` | 可复用 Nix 函数（`mkSystem.nix`、`host-axes.nix`、`nix-settings.nix`、`scanPaths.nix`、`mkUpdateScript.nix`） |

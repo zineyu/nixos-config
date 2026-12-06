@@ -1,21 +1,17 @@
 # 所有 nix-darwin host 无条件导入的模块树入口——Darwin 侧的广播。
 #
-#   子树                           生效条件
-#   ./nix.nix                      无条件（Darwin 侧的 nix 守护进程设置，含每周 GC）
-#   ./nix-index.nix                无条件（预构建 nix-index 库、command-not-found 与 comma）
-#   ./sops.nix                     无条件（Darwin 的 secret 基座，programs 依赖其 age identity）
-#   ./kanata.nix                   无条件（键盘重映射，图层与 NixOS 侧共用）
-#   ../shared/sshd.nix             host.profile.personal（跨平台叶子，自行门控）
-#   ../shared/tailscale/darwin.nix host.profile.personal（跨平台叶子，自行门控）
-#   ../shared/mihomo/darwin.nix    host.platform.darwin（跨平台叶子，自行门控）
-{...}: {
-  imports = [
-    ./nix.nix
-    ./nix-index.nix
-    ./sops.nix
-    ./kanata.nix
-    ../shared/sshd.nix
-    ../shared/tailscale/darwin.nix
-    ../shared/mihomo/darwin.nix
-  ];
+# 本地模块整棵扫进来，每个文件自己读 specialArgs.host 决定是否生效（当前四个都
+# 恒启用）。新增模块只需建文件 + 在头部写清生效条件，不必回来改这个文件。
+#
+# 显式列表只剩 modules/shared/ 的三片跨平台叶子：tailscale/ 与 mihomo/ 目录下并存
+# NixOS 与 Darwin 两份实现，选哪份由平台决定；sshd.nix 是单一跨平台文件，但位于
+# 扫描根之外。两者都扫不出来。
+{extraLibs, ...}: {
+  imports =
+    extraLibs.scanPaths ./.
+    ++ [
+      ../shared/sshd.nix
+      ../shared/tailscale/darwin.nix
+      ../shared/mihomo/darwin.nix
+    ];
 }

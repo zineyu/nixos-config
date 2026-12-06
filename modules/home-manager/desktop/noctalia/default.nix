@@ -5,7 +5,7 @@
 {...}: {
   programs.noctalia = {
     enable = true;
-    settings = import ./noctalia/config.nix;
+    settings = import ./config.nix;
 
     # checkConfig 会在构建期跑 `noctalia config validate`，配置写错就不会进代。
     checkConfig = true;

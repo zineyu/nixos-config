@@ -4,7 +4,11 @@
 # 整棵树接入 home-manager.sharedModules），只有带 "gui" 标签的 Linux host 生效：
 # Umbriel 与 Noctalia 是 Wayland 桌面，macOS 上求值不了，WSL 上也没有要接管的
 # 图形会话。
+#
+# 新增一个桌面组件只需建目录 + default.nix（原生配置放在同一目录），不必回来改
+# 这个文件。
 {
+  extraLibs,
   host,
   lib,
   pkgs,
@@ -14,14 +18,7 @@
 in {
   # lint-allow-imports-gate: Umbriel / Noctalia 在非 Wayland 平台求值不了，
   # 整棵桌面层只能按 gate 导入。第三方模块的门控理由见 modules/nixos/desktop/default.nix。
-  imports = lib.optionals desktop [
-    ./umbriel.nix
-    ./noctalia.nix
-    ./env.nix
-    ./fontconfig
-    ./tela-icon-theme
-    ./xdg-user-dirs
-  ];
+  imports = lib.optionals desktop (extraLibs.scanPaths ./.);
 
   home.packages = lib.optionals desktop (
     with pkgs; [
