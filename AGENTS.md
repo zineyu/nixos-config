@@ -58,7 +58,7 @@ darwin), **form** (vm/pc/server), **profile** (work/personal) → inventory;
 **facts** (hardware: GPU, displays) → inventory's `facts`; **labels** (what the
 machine *is*) → `tags`, read with `host.hasTag "<tag>"`; **degree** (a
 value with a default) → a `zine.*` knob assigned by a Machine File.
-`scripts/lint-structure.py` enforces the rules (R1–R4, `just lint-structure`).
+`scripts/lint-structure.py` enforces the rules (R1–R5, `just lint-structure`).
 Inventory completeness is not a lint rule: `mkHost` in `lib/mkSystem.nix` throws on a
 missing `platform` / `form` / `profile` / `facts.gpu`, and
 `checks.x86_64-linux.host-metadata` forces that evaluation in CI.
@@ -115,7 +115,9 @@ metadata field means.
   `modules/nixos/` (or its `common/`, `hardware/`, `platform/`, `desktop/`,
   `server/` subtree) or `modules/darwin/` when one does — and tests that
   precondition in its body. `modules/nixos/common/` holds only what every NixOS
-  host needs.
+  host needs. The platform entry scans what it imports, so a new leaf is a bare
+  `.nix` file and a new subsystem is a directory whose `default.nix` either scans
+  its leaves or gates the whole subtree; neither needs an edit to the entry file.
 - Keep native config files next to the module that installs them.
 
 ## Style
