@@ -44,7 +44,7 @@ vendor-pstack:
 check-pstack:
     python3 programs/dev/pi/extensions/pi-pstack/scripts/vendor.py --check
 
-# Lint how host differences are expressed (R1-R4), then run the rule self-tests
+# Lint how host differences are expressed (R1-R5), then run the rule self-tests
 lint-structure:
     python3 scripts/test-lint-structure.py && python3 scripts/lint-structure.py
 

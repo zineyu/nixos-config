@@ -51,8 +51,9 @@ A descriptive label on a Host: one free-form string in the Host Inventory entry'
 stating what the machine *is* — `gui` means this Host has a graphical session. A tag is
 not a feature switch and never tells a module to turn something on; the module reads the
 tag to test its own prerequisite (`host.hasTag "gui"` means "this Host has a graphical
-session"). There is no vocabulary file, so a misspelled tag is a label no module recognises
-and that module simply stays inert. Platform, form and profile are Axes with their own
+session"). There is no vocabulary file; `scripts/lint-structure.py` checks the
+interface from both ends instead, failing when a module reads a tag no Host carries
+and when a Host carries a tag no module reads. Platform, form and profile are Axes with their own
 fields; hardware belongs to Facts. Software groupings are not admissible: a tag that exists
 to reproduce an old program list is that list with worse ergonomics.
 _Avoid_: capability, flag, feature, switch, marker, option.
@@ -213,9 +214,10 @@ _Avoid_: command, skill catalog, prompt template.
 >
 > **Explorer**: What happens if I tag a host with something that does not exist?
 >
-> **Maintainer**: Nothing happens. `tags` is a free-form string list in
-> `inventory.nix`; only `host.hasTag` reads it, so a misspelled tag is
-> a label no module recognises.
+> **Maintainer**: The commit fails. `tags` is a free-form string list in
+> `inventory.nix`, but `scripts/lint-structure.py` cross-checks it against every
+> `host.hasTag` in the tree, so a misspelled tag on either side is an error
+> instead of a module that silently stays inert.
 >
 > **Explorer**: Why are there two files per machine, and why is one usually missing?
 >

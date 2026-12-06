@@ -17,6 +17,28 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().with_name("lint-structure.py")
 
+INVENTORY_WITH_GUI = """\
+{
+  example = {
+    tags = [
+      "gui"
+    ];
+  };
+}
+"""
+
+MODULE_READING_GUI = """\
+{
+  host,
+  lib,
+  ...
+}: {
+  config = lib.mkIf (host.hasTag "gui") {
+    example.enable = true;
+  };
+}
+"""
+
 CASES = [
     {
         "name": "ok：门控在模块体、knob 有默认值",
@@ -195,6 +217,58 @@ in {
   };
 }
 """
+        },
+        "exit": 0,
+        "rules": set(),
+    },
+    {
+        "name": "R5：读的标签两侧都有人",
+        "files": {
+            "inventory.nix": INVENTORY_WITH_GUI,
+            "modules/example.nix": MODULE_READING_GUI,
+        },
+        "exit": 0,
+        "rules": set(),
+    },
+    {
+        "name": "R5：模块读的标签拼错",
+        "files": {
+            "inventory.nix": INVENTORY_WITH_GUI,
+            "modules/example.nix": MODULE_READING_GUI.replace("gui", "guy"),
+        },
+        "exit": 1,
+        "rules": {"R5"},
+    },
+    {
+        "name": "R5：host 的标签没有模块读取",
+        "files": {
+            "inventory.nix": INVENTORY_WITH_GUI.replace('"gui"', '"docker"'),
+            "modules/example.nix": MODULE_READING_GUI,
+        },
+        "exit": 1,
+        "rules": {"R5"},
+    },
+    {
+        "name": "R5：hasTag 的参数不是字面量",
+        "files": {
+            "inventory.nix": INVENTORY_WITH_GUI,
+            "modules/example.nix": """\
+{host, lib, ...}: let
+  tag = "gui";
+in {
+  config = lib.mkIf (host.hasTag tag) {
+    example.enable = true;
+  };
+}
+""",
+        },
+        "exit": 1,
+        "rules": {"R5"},
+    },
+    {
+        "name": "R5：没有 inventory.nix 的片段树不校验标签",
+        "files": {
+            "modules/example.nix": MODULE_READING_GUI,
         },
         "exit": 0,
         "rules": set(),

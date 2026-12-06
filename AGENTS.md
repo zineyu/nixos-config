@@ -107,8 +107,9 @@ metadata field means.
   `inventory.nix` and let the module test it with
   `lib.mkIf (host.hasTag "<tag>")`. A tag describes what the host *is*; it is
   not a switch — platform, form and profile are separate axes; GPU is a fact.
-  There is no tag vocabulary file, so nothing rejects a typo: a tag no module
-  reads is a label nobody recognises, and nothing happens. Keep `imports`
+  There is no tag vocabulary file; the interface is checked from both ends
+  instead: `scripts/lint-structure.py` R5 fails when a module reads a tag no host
+  carries, and when a host carries a tag no module reads. Keep `imports`
   unconditional.
 - **New system capability**: a module that only some hosts need goes in the tree
   its precondition names — `modules/shared/` when both platforms share it,

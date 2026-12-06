@@ -13,6 +13,10 @@
       home.packages 是漂移的发源地：机器差异必须落在有类型、有默认值的 knob 上。
   R4  每个非 readOnly 的 mkOption 必须声明 default —— knob 必须有默认值，
       否则设备文件就成了唯一取值处，差异表达退化。
+  R5  标签是机器与模块之间的接口，两个方向都不许静默失效：模块读的标签必须有
+      host 拥有（否则是拼写错误，或为不存在的机器写了门），host 的标签必须有
+      模块读取（否则是拼写错误，或标签已无用途）。hasTag 的参数必须是字面量，
+      否则这条规则看不见它。
 
 实现用 tree-sitter 的 Nix 语法树，不按行做字符串匹配：`imports` 绑定、`let`
 绑定、`mkOption` 调用、`binary_expression` 运算符都是语法节点，注释与字符串里的同形
@@ -20,6 +24,9 @@
 
 R2 的豁免写在 `imports` 那一行或它正上方：
 `# lint-allow-imports-gate: <理由>`。只有这一处绑定被豁免，文件其余部分照常检查。
+
+R5 只在 `inventory.nix` 在场时生效（它不在的目录树被当作片段，例如规则自测的
+样例）；在场时两侧都必须能静态解析出字符串字面量。
 
 语法树由环境变量 NIX_TREE_SITTER_NIX 指向的 grammar 提供（devenv 与
 checks.x86_64-linux.lint 都会注入）。规则的自测在 scripts/test-lint-structure.py。
@@ -269,6 +276,87 @@ def check_machine_files(root: Path) -> None:
                 )
 
 
+def check_tag_coverage(root: Path) -> None:
+    """R5：模块读的标签与 host 声明的标签必须两侧都有人。"""
+    inventory = root / "inventory.nix"
+    if not inventory.is_file():
+        return
+
+    declared: dict[str, list[tuple[str, int]]] = {}
+    file = parse_file(inventory)
+    body = file.module_body()
+    if body is None:
+        fail(inventory, 1, "R5", "无法定位 inventory.nix 的顶层 attrset")
+        return
+    for hostname, binding in file.bindings(body).items():
+        entry = binding.child_by_field_name("expression")
+        if entry is None or entry.type != "attrset_expression":
+            continue
+        tags_binding = file.bindings(entry).get("tags")
+        if tags_binding is None:
+            continue
+        tags = tags_binding.child_by_field_name("expression")
+        if tags is None or tags.type != "list_expression":
+            fail(inventory, file.line(tags_binding), "R5", "tags 不是字面量列表，无法校验标签")
+            continue
+        for element in tags.named_children:
+            if element.type != "string_expression":
+                fail(inventory, file.line(element), "R5", "tags 里有非字面量元素，无法校验标签")
+                continue
+            declared.setdefault(file.text(element)[1:-1], []).append(
+                (hostname, file.line(element))
+            )
+
+    read: dict[str, list[tuple[str, int]]] = {}
+    for path in nix_files(root, "modules", "programs"):
+        source = parse_file(path)
+        for call in source.nodes("apply_expression"):
+            function = call.child_by_field_name("function")
+            if function is None or function.type != "select_expression":
+                continue
+            base = function.child_by_field_name("expression")
+            if base is None or base.type != "variable_expression":
+                continue
+            if source.text(base.child_by_field_name("name")) != "host":
+                continue
+            if source.text(function.child_by_field_name("attrpath")).split(".")[-1] != "hasTag":
+                continue
+            argument = call.child_by_field_name("argument")
+            if argument is None or argument.type != "string_expression":
+                fail(
+                    path,
+                    source.line(call),
+                    "R5",
+                    "hasTag 的参数不是字符串字面量，标签覆盖检查看不见它；直接写标签名",
+                )
+                continue
+            read.setdefault(source.text(argument)[1:-1], []).append(
+                (str(path.relative_to(root)), source.line(call))
+            )
+
+    for tag, users in sorted(read.items()):
+        if tag in declared:
+            continue
+        for user, line in users:
+            fail(
+                root / user,
+                line,
+                "R5",
+                f'标签 "{tag}" 不属于任何 host；拼写错误，或这个门控的机器还不存在',
+            )
+    for tag, owners in sorted(declared.items()):
+        if tag in read:
+            continue
+        line = owners[0][1]
+        names = ", ".join(name for name, _ in owners)
+        fail(
+            inventory,
+            line,
+            "R5",
+            f'标签 "{tag}"（{names}）没有任何模块读取；拼写错误，或这个标签已无用途',
+        )
+
+
 def is_mkoption(file: NixFile, call) -> bool:
     function = call.child_by_field_name("function")
     if function is None:
@@ -314,7 +402,7 @@ def check_option_defaults(root: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Nix 结构 lint（R1–R4，AST 版）")
+    parser = argparse.ArgumentParser(description="Nix 结构 lint（R1–R5，AST 版）")
     parser.add_argument("--root", default=None, help="仓库根目录（默认脚本的上一级）")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args()
@@ -327,6 +415,7 @@ def main() -> int:
     check_imports_are_unconditional(ROOT)
     check_machine_files(ROOT)
     check_option_defaults(ROOT)
+    check_tag_coverage(ROOT)
 
     if violations:
         print("结构 lint 失败：\n")
@@ -336,7 +425,7 @@ def main() -> int:
         return 1
 
     if not args.quiet:
-        print("结构 lint 通过：R1–R4 全部满足。")
+        print("结构 lint 通过：R1–R5 全部满足。")
     return 0
 
 
