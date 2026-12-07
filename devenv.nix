@@ -36,9 +36,9 @@
     lint-skills = {
       enable = true;
       name = "lint-skills";
-      entry = "python3 scripts/lint-skills.py --root programs/dev/pi/extensions/pi-pstack/pstack/skills --flat";
+      entry = "python3 scripts/lint-skills.py --root units/pi/extensions/pi-pstack/pstack/skills --flat";
       language = "system";
-      files = "^programs/dev/pi/extensions/pi-pstack/pstack/skills/";
+      files = "^units/pi/extensions/pi-pstack/pstack/skills/";
       pass_filenames = false;
     };
 

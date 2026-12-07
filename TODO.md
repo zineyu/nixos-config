@@ -7,7 +7,7 @@
 - **为什么**：0.46.0 里 `zellij action new-pane --cwd <dir>`（不带命令）把 pane 开在
   焦点 pane 的目录，而不是给定的目录；0.46.1（2026-11-24，zellij-org/zellij#5961）
   才修。当前 nixpkgs（2026-11-30）仍带 0.46.0。
-- **现状**：`programs/dev/pi/extensions/subagents` 已经不依赖它——subagent pane 现在以
+- **现状**：`units/pi/extensions/subagents` 已经不依赖它——subagent pane 现在以
   `bash <launch script>` 作为进程（带命令时 `--cwd` 正常生效），启动脚本自己也 `cd`。
 - **触发条件**：`nix eval` 出的 zellij ≥ 0.46.1 进锁。
 - **怎么确认**：
@@ -23,14 +23,14 @@
 ## Darwin 侧三处需要上机核实的问题
 
 - **为什么**：三处都无法在 Linux 上验证，且都会在 macbook 上安静地失效。
-  1. `modules/shared/sshd.nix:9-15` 的 `Match` 块经 `extraConfig` 落到
+  1. `units/sshd/system.nix:9-15` 的 `Match` 块经 `extraConfig` 落到
      `sshd_config.d/100-nix-darwin.conf`。OpenSSH 规定 `Match` 之后的所有指令都属于该块；
      如果 macOS 的 `sshd_config` 把 `Include sshd_config.d/*` 放在开头，Apple 自己的
      HostKey/Subsystem/UsePAM 会被吞掉。
-  2. `modules/darwin/kanata.nix:38` 在 `postActivation` 里把 Manager.app 拷到
+  2. `units/kanata/darwin.nix:38` 在 `postActivation` 里把 Manager.app 拷到
      `/Applications/.Nix-Karabiner`，而 agent 在 `userLaunchd` 阶段已经加载，首次 switch
      时路径还不存在。
-  3. `modules/shared/tailscale/darwin.nix` 的自动登录 job 没有 `restartUnits` 等价机制，
+  3. `units/tailscale/darwin.nix` 的自动登录 job 没有 `restartUnits` 等价机制，
      轮换 preauth key 后 macbook 不会重连（tianxuan 会）。
 - **怎么确认**：macbook 上 `sudo sshd -T >/dev/null`（报错即 Match 位置有问题）；
   `sudo launchctl list | grep karabiner` 看首次 switch 后 agent 是否加载成功。
@@ -43,10 +43,10 @@
 - **为什么**：`scripts/lint-structure.py` 的四条规则都有明确的语法层绕过方式：
   R1 只认字面量 `host` 且只拦 `==`/`!=`（`let h = host;` 或 `builtins.elem hostname [...]`
   可过）；R2 不认 `args.host`（`{...}@args:` 形式）；R4 遇到非字面量 `mkOption` 参数
-  直接跳过；R3 只扫 `hosts/*/home.nix`，`hosts/*/default.nix` 不受任何约束。
+  直接跳过；R3 只扫 `hosts/*/knobs.nix`，`hosts/*/system.nix` 不受任何约束。
 - **现状**：实际代码里没人这样写，所以这是"未来自己会踩"的问题。R3 的缺口最实际：
-  删掉 keyd 之前 `hosts/tianxuan/default.nix` 里就有软件配置，lint 一声不响。
-- **怎么改**：只补 R3 对 `hosts/*/default.nix` 的检查（允许 `sops`、`boot`、`services`
+  删掉 keyd 之前 `hosts/tianxuan/system.nix` 里就有软件配置，lint 一声不响。
+- **怎么改**：只补 R3 对 `hosts/*/system.nix` 的检查（允许 `sops`、`boot`、`services`
   的机器事实，拒绝与 `zine.*` 无关的软件选择），其余三条留作记录。
 
 ## Secret 侧的遗留
@@ -65,10 +65,10 @@
 ## 零散清理
 
 - **为什么**：
-  `programs/gui/kitty` 链进配置目录的 `dank-tabs.conf`/`dank-theme.conf` 没有被
+  `units/kitty` 链进配置目录的 `dank-tabs.conf`/`dank-theme.conf` 没有被
   `include`，且配色与 `themeFile = "Catppuccin-Macchiato"` 冲突；要不要启用它们取决
   于想用哪套配色，不是纯清理。
-  `pkgs/codegraph/update.sh` 维护 4 个平台的 hash，但 CI 只验证 x86_64-linux，
+  `units/codegraph/update.sh` 维护 4 个平台的 hash，但 CI 只验证 x86_64-linux，
   darwin 与 arm64 的坏 hash 会静默合入。
 - **怎么改**：kitty 二选一（删掉两个文件，或在 `settings` 里 `include` 并换掉 themeFile）；
   codegraph 给 darwin-arm64 加一条 CI 构建（macos runner），或把 `meta.platforms` 收窄
@@ -77,7 +77,7 @@
 ## pi-pstack：statechart 的自测语料没有依赖
 
 - **为什么**：`statechart` 技能的测试语料随上游一起搬到了
-  `programs/dev/pi/extensions/pi-pstack/pstack/`（Nix store，只读），但它的
+  `units/pi/extensions/pi-pstack/pstack/`（Nix store，只读），但它的
   `package.json` 需要 `fast-check`，Nix store 里没有 `node_modules`。技能里要求跑
   `npm test` 的步骤在只读路径上无法先安装。
 - **怎么改**：要么给这棵树在 Nix 里建 `node_modules`（像 `pi-fff` 那样用
@@ -97,15 +97,26 @@
   `pr`、`security-and-hardening`、`domain-modeling`、`wayfinder`、`novix-worktrace-agent`
   等），现在只存在于 `5a8ff56` 的提交历史里。
 - **怎么改**：用到哪个就从 `git show 5a8ff56:skills/<分类>/<name>/` 捞回来，按 pstack
-  的扁平目录形态放进 `programs/dev/pi/extensions/pi-pstack/pstack/skills/`（并在
+  的扁平目录形态放进 `units/pi/extensions/pi-pstack/pstack/skills/`（并在
   `scripts/vendor.py` 里排除它，避免下次 vendor 冲掉），或作为 `skills.patch` 单独维护。
 
 ## 桌面上的 pinentry 依赖合成器导入 WAYLAND_DISPLAY
 
-- **为什么**：`programs/misc/gnupg` 在 `gui` 标签的 host 上把 pinentry 换成 Qt 版，它
+- **为什么**：`units/gnupg` 在 `gui` 标签的 host 上把 pinentry 换成 Qt 版，它
   需要 `WAYLAND_DISPLAY` 出现在 gpg-agent（systemd user 服务）的环境里。WSL 上由该模块
   写死 `wayland-0`，桌面上只能靠合成器自己 `systemctl --user import-environment`；
   Umbriel 是否已导入，改这条时手上只有 WSL 机器，没法验证。
 - **怎么改**：在 tianxuan 上跑 `systemctl --user show-environment | grep WAYLAND_DISPLAY`。
   若缺失，在 Umbriel 的会话启动里补 import-environment，或让 `programs.umbriel` 的模块
   负责导入。
+
+## form / profile 在 import-as-enable 之后没有消费方
+
+- **为什么**：改成「列出即启用」后，`host.form` 与 `host.profile` 在模块里已经没有读者，
+  只剩 `lib/mkSystem.nix` 构造它们与文档描述。它们仍然描述机器（pc / server / work），
+  但没有任何代码会因写错而后悔，这与当初删掉的 `tags` 是同一种状态。
+- **现状**：`checks.x86_64-linux.host-metadata` 仍强制检查字段存在，所以字段缺失会失败；
+  但「这台机器是不是 server」已经不影响任何派生。
+- **怎么改**：二选一并写进 `GLOSSARY.md`。一是删掉两条轴，inventory 只留 `platform` 与
+  `facts`；二是给它们一个真实消费者，例如 `deploy.nodes` 按 `form = "server"` 过滤，
+  或 CI 矩阵按 `profile` 决定是否构建整机闭包。

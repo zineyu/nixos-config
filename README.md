@@ -20,7 +20,7 @@ nix flake check --print-build-logs        # 格式、死代码、结构 lint、�
 
 ## 结构
 
-模块的归属规则、Layout 表与改动规则见 `AGENTS.md`；Host Inventory、Gate、Tag、Knob 等术语的定义见 `GLOSSARY.md`。
+模块的归属规则、Layout 表与改动规则见 `AGENTS.md`；Host Inventory、Unit、Env Subsystem、Knob 等术语的定义见 `GLOSSARY.md`。
 
 ## Secrets
 

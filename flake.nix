@@ -144,13 +144,10 @@
           system,
           ...
         }: let
-          # 自定义包配方在 `pkgs/<name>/package.nix`，attr 名 = 目录名。
-          # 唯一的例外是 pi 扩展 `pi-fff`：它的配方与 npm 源码树是同一个目录
-          # （`src = ./.`），因此随源码留在扩展目录下。
-          packageRoots = [
-            ./pkgs
-            ./programs/dev/pi/extensions
-          ];
+          # 自定义包配方在 `units/<name>/package.nix`，attr 名 = 目录名。
+          # 配方与模块同目录：一个 unit 一个目录，自己的源码树也留在那里
+          # （如 pi-fff 的 `src = ./.`）。
+          packageRoots = [./units];
           # 共享的 Nix daemon 设置：既作为 packages.nix-conf 供 `nix.conf` 分发，
           # 也作为 checks.nix-conf 的输入，让"求值通过但文件写坏"在 CI 里失败。
           nixConf = let
@@ -219,12 +216,13 @@
             )
             (pkgs.lib.attrNames recipeFiles);
 
-          recipesWithNoUpstreamSource = ["pi-fff"];
+          # 没有上游可更新的配方在自己身上声明 `passthru.noUpstream = true`，
+          # 这份文件不再维护名单。
           recipesWithoutUpdateScript =
             builtins.filter (
               name:
                 !(updatableRecipe name ? updateScript)
-                && !(builtins.elem name recipesWithNoUpstreamSource)
+                && !((updatableRecipe name).passthru.noUpstream or false)
             )
             (pkgs.lib.attrNames customPkgs);
 
@@ -281,7 +279,7 @@
 
               update-scripts =
                 if recipesWithoutUpdateScript != []
-                then throw "配方缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " recipesWithoutUpdateScript}（确属无上游可更新的配方请加进 recipesWithNoUpstreamSource）"
+                then throw "配方缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " recipesWithoutUpdateScript}（确属无上游可更新的配方请加 passthru.noUpstream = true）"
                 else pkgs.writeText "update-scripts.json" (builtins.toJSON updatableRecipes);
 
               # 生成的 nix.conf 只有被构建时才会暴露格式错误（字段名拼错、取值非法），
@@ -316,7 +314,7 @@
                   echo "Running statix..."
                   statix check .
                   echo "Linting the vendored pstack skills..."
-                  python3 scripts/lint-skills.py --root programs/dev/pi/extensions/pi-pstack/pstack/skills --flat
+                  python3 scripts/lint-skills.py --root units/pi/extensions/pi-pstack/pstack/skills --flat
                   echo "Testing the structure lint..."
                   python3 scripts/test-lint-structure.py
                   echo "Linting difference axes..."

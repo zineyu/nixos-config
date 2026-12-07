@@ -2,8 +2,8 @@
 
 Operating notes for coding agents working in this repository. Read
 `GLOSSARY.md` (project context, example dialogue and the canonical terms — Host,
-Tag, Gate, Program Module, Host Inventory, User Environment) before changing
-structure.
+Unit, Env Subsystem, Package Recipe, Machine File, Host Inventory, User
+Environment) before changing structure.
 
 ## Build and check
 
@@ -29,40 +29,43 @@ structural violations fail at commit time instead of only in CI.
 
 `just table` prints what each host derives (docker, tailscale, mihomo, nvidia, sshd);
 `just programs` prints the Home Manager program modules each host enables. Run them after
-changing a gate instead of evaluating hosts one option at a time.
+changing a machine file instead of evaluating hosts one option at a time.
 
 ## Layout
 
+Two business trees answer the two questions a reader has. `units/` holds one
+concept per directory and answers "where does this program live"; `env/` holds
+the baseline plus the subsystems a host opts into. Which of them a host gets is
+written in that host's own directory, never inferred from metadata.
+
 | Path | Role |
 |---|---|
-| `inventory.nix` | Host Inventory: the single source of host differences (`system`, `platform` (nixos/wsl/darwin), `form` (vm/pc/server), `profile` (work/personal), `facts` (required: `gpu`), `tags`, `userEnvironment`, optional `homeStateVersion`, optional `deploy`). |
-| `hosts/<hostname>/default.nix` | Machine facts only: boot loader, kernel, timezone, secret wiring. Imports `hardware-configuration.nix`; never module trees. |
-| `hosts/<hostname>/home.nix` | Optional Machine File: `zine.*` knob assignments only. Most hosts have none; `userEnvironment = true` decides whether a User Environment exists. |
-| `modules/nixos/` | NixOS system modules: `common/` (baseline), `hardware/` (`nvidia.nix`), `platform/` (`wsl.nix`, `wsl-config.nix`), `desktop/` (the system half of the desktop, on `host.hasTag "gui"`), `server/` (on `host.form.server`). |
-| `modules/darwin/` | nix-darwin system modules: `nix.nix`, `nix-index.nix`, `sops.nix`, `kanata.nix`. |
-| `modules/home-manager/` | Home Manager modules: `common/` (state version) and `desktop/` (the user half of the desktop, on `gui` + `platform.linux`). |
-| `modules/shared/` | Cross-platform leaves: `sshd.nix`, `tailscale/{nixos,darwin}.nix`, `mihomo/{config.yaml,nixos,darwin}.nix`, `kanata/layers.kbd`. |
-| `programs/<category>/<name>/` | One self-contained program: `default.nix` and native config files. Categories: `shell`, `terminal`, `dev`, `gui`, `misc`. |
-| `programs/dev/pi/extensions/` | pi extensions, linked per directory into `~/.pi/agent/extensions/`. `pi-pstack` is the exception with generated content: edit `programs/dev/pi/extensions/pi-pstack/scripts/vendor.py` and re-run it instead of touching `pstack/`, which is upstream's tree with the pi names translated. |
-| `pkgs/<name>/` | One custom package recipe: `package.nix` (attr `.#<name>`) plus an optional self-maintained `update.sh` beside it. The sole exception is the pi extension `pi-fff`, whose recipe shares its directory with the npm source tree it builds. |
+| `inventory.nix` | Host Inventory: `system`, `platform` (nixos/wsl/darwin), `form` (vm/pc/server), `profile` (work/personal), `facts` (required: `gpu`), `userEnvironment`, optional `homeStateVersion`, optional `deploy`. Metadata only; it no longer selects software. |
+| `hosts/<hostname>/units.nix` | The units this host runs, by name. Listed = enabled. |
+| `hosts/<hostname>/envs.nix` | Optional: the subsystems this host opts into (`desktop`, `server`, `wsl`). Absent means none. |
+| `hosts/<hostname>/system.nix` | Machine facts only: boot loader, kernel, timezone, secret wiring. Imports `hardware.nix` when the platform generated one; never module trees. |
+| `hosts/<hostname>/hardware.nix` | Optional: the `nixos-generate-config` output. Present only where the platform produces one. |
+| `hosts/<hostname>/knobs.nix` | Optional Machine File: `zine.*` knob assignments only. Most hosts have none. |
+| `env/base/{nixos,home,darwin}/` | The broadcast baseline per module system: NixOS baseline, Home Manager baseline (state version), Darwin baseline. Every host of that platform gets it. |
+| `env/<name>/{system,home}/default.nix` | An Env Subsystem: a host-level bundle whose leaves share options (`desktop`, `server`, `wsl`). Opt-in through `hosts/<hostname>/envs.nix`. |
+| `units/<name>/` | One concept, one directory. Files name the layer: `user.nix` (Home Manager), `system.nix` (NixOS), `darwin.nix` (nix-darwin), `package.nix` (Package Recipe). Native config files sit beside them. |
+| `units/pi/extensions/` | pi extensions, linked per directory into `~/.pi/agent/extensions/`. `pi-pstack` is the exception with generated content: edit `units/pi/extensions/pi-pstack/scripts/vendor.py` and re-run it instead of touching `pstack/`, which is upstream's tree with the pi names translated. |
 | `overlays/` | Overlay functions: `nixpaks.nix` (the `pkgs.nixpaks.*` overlay) plus its manifests in `nixpaks/` (`common.nix`, `qq.nix`, `wechat.nix`). |
-| `lib/` | Generic helpers (`mkSystem`, `scanPaths`, `nix-settings`, `host-axes`, `mkUpdateScript`). |
+| `lib/` | Generic helpers (`mkSystem`, `scanPaths`, `units.nix`, `nix-settings`, `host-axes`, `mkUpdateScript`). |
 | `vars/` | Shared identity only (`git`, `ssh`). Machine facts belong to the Host Inventory's `facts`. |
 | `secrets/` | sops-nix encrypted secrets (see `docs/secrets.md`). |
-| `scripts/` | Linters that enforce structure: `lint-skills.py`, `lint-structure.py` (AST-based difference axes) plus its self-test `test-lint-structure.py`; `update-flake.sh` is the `just update` body. |
+| `scripts/` | Linters that enforce structure: `lint-skills.py`, `lint-structure.py` (AST-based) plus its self-test `test-lint-structure.py`; `update-flake.sh` is the `just update` body. |
 
-Composition is **broadcast-and-gate**: `lib/mkSystem.nix` imports
-every module tree for its platform; each module gates itself on
-`host.hasTag "<tag>"`, `host.platform.<platform>`, `host.form.<form>` or
-`host.profile.<profile>` (or is ungated baseline). Hosts never carry import
-lists or switch tables, and `imports` lists stay unconditional so
-every host evaluates every module.
+Composition is **import-as-enable**. `lib/mkSystem.nix` wires three things into
+every system: the platform's `env/base` baseline, the subsystems named in
+`hosts/<hostname>/envs.nix`, and the units named in `hosts/<hostname>/units.nix`,
+each resolved to the layer file that exists (`user.nix`, `system.nix`,
+`darwin.nix`). Nothing is discovered by scanning, so a unit or subsystem that no
+host lists is inert, and `scripts/lint-structure.py` R5 fails on it.
 
-Differences use orthogonal axes: **platform** (nixos/wsl/
-darwin), **form** (vm/pc/server), **profile** (work/personal) → inventory;
-**facts** (hardware: GPU) → inventory's `facts`; **labels** (what the
-machine *is*) → `tags`, read with `host.hasTag "<tag>"`; **degree** (a
-value with a default) → a `zine.*` knob assigned by a Machine File.
+`platform`, `form` and `profile` stay in the inventory as machine metadata and
+feed hardware facts and CI matrices; they no longer enable software.
+
 `scripts/lint-structure.py` enforces the rules (R1–R5, `just lint-structure`).
 Inventory completeness is not a lint rule: `mkHost` in `lib/mkSystem.nix` throws on a
 missing `platform` / `form` / `profile` / `facts.gpu`, and
@@ -70,60 +73,40 @@ missing `platform` / `form` / `profile` / `facts.gpu`, and
 
 ## Rules for changes
 
-Before writing a gate or changing how a host differs, read the **Tag**, **Gate** and
-**Axis** entries in the Language section of `GLOSSARY.md`: they define what each
-metadata field means.
-
-- **New program**: create `programs/<category>/<name>/default.nix` and test the
-  prerequisite it needs — `lib.mkIf (host.hasTag "gui")`, `lib.mkIf host.form.pc`,
-  `lib.mkIf host.platform.linux` — or write `config = { … };` if it belongs to
-  the baseline. Do not register it in the inventory. A per-device parameter
-  becomes a `zine.<program>.<name>` option **with a default** in that module;
-  never a Machine File writing upstream option paths.
-- **Pure package list**: a module may install several packages at once when they
-  share one purpose and one gate, e.g. `programs/misc/text-tools/default.nix`.
-  The unit is the reason the packages are installed together, not the package.
-  A single package that needs its own config, knob or gate keeps its own
-  directory; a bare `home.packages = [pkgs.x];` that stands alone may stay a
-  directory too — this rule permits grouping, it does not require it.
-- **New device difference**: decide the axis first.
-  Platform/form/profile → their dedicated fields; a label → `tags`, tested with
-  `host.hasTag "<tag>"`; hardware → `facts`; a value with a default → a
-  knob overridden from `hosts/<hostname>/home.nix`. Never branch on `host.name`.
-- **New custom package**: create `pkgs/<name>/package.nix` and call it by path
-  from the module that installs it; the flake exposes it as `.#<name>` (attr =
-  directory name) for `nix build` and `nix-update`. A self-maintained `update.sh`
-  sits beside the recipe. Every recipe carries `passthru.updateScript`: the
+- **New unit**: create `units/<name>/` with the layer files it needs — `user.nix` for
+  Home Manager software, `system.nix` for NixOS, `darwin.nix` for nix-darwin — and list
+  the name in the `units.nix` of every host that should run it. No host metadata, no
+  gate, no scan: if a host does not list the name, the unit does not exist there.
+- **Grouped unit**: one `user.nix` may install several packages at once when they
+  share one purpose and one gate, e.g. `units/text-tools/user.nix`. The unit is the
+  reason the packages are installed together, not the package. A single package that
+  needs its own config or knob keeps its own directory.
+- **New device difference**: a value with a default becomes a `zine.*` knob with a
+  default in the module that owns it, assigned from `hosts/<hostname>/knobs.nix`.
+  Hardware differences live in `facts`, not in knobs. Never branch on `host.name`.
+- **New package recipe**: create `units/<name>/package.nix` and call it by path from
+  the module that installs it (`./package.nix` from the same unit,
+  `../<other>/package.nix` from a sibling); the flake exposes it as `.#<name>`
+  (attr = directory name) for `nix build` and `nix-update`. A self-maintained
+  `update.sh` sits beside it. Every recipe carries `passthru.updateScript`, or
+  `passthru.noUpstream = true` when it has no upstream to follow: the
   `update-pkgs.yml` package list is derived from the flake
-  (`checks.update-scripts`), so a recipe without one fails a check instead of
+  (`checks.update-scripts`), so a recipe with neither fails a check instead of
   quietly stopping its updates. A recipe that only builds on some systems
   declares that in `meta.platforms`: the flake's `packages` output drops it
-  everywhere else, and `update-pkgs.yml` runs one leg per system, so each recipe
-  is updated on a runner whose system can build it. Only a
-  recipe that builds its own source tree
-  (`src = ./.`, e.g. `programs/dev/pi/extensions/pi-fff`) stays where that source
-  lives and is exempt.
+  everywhere else, and `update-pkgs.yml` runs one leg per system.
 - **New host**: add an entry to `inventory.nix` with `platform`, `form`,
   `profile` and `facts` (`gpu` is required), then create
-  `hosts/<hostname>/default.nix` with machine wiring only. Set
-  `userEnvironment = true` when it needs a User Environment; add
-  `hosts/<hostname>/home.nix` only if it also has a degree difference.
-- **New Tag**: add the label to the host's `tags` list in
-  `inventory.nix` and let the module test it with
-  `lib.mkIf (host.hasTag "<tag>")`. A tag describes what the host *is*; it is
-  not a switch — platform, form and profile are separate axes; GPU is a fact.
-  There is no tag vocabulary file; the interface is checked from both ends
-  instead: `scripts/lint-structure.py` R5 fails when a module reads a tag no host
-  carries, and when a host carries a tag no module reads. Keep `imports`
-  unconditional.
-- **New system capability**: a module that only some hosts need goes in the tree
-  its precondition names — `modules/shared/` when both platforms share it,
-  `modules/nixos/` (or its `common/`, `hardware/`, `platform/`, `desktop/`,
-  `server/` subtree) or `modules/darwin/` when one does — and tests that
-  precondition in its body. `modules/nixos/common/` holds only what every NixOS
-  host needs. The platform entry scans what it imports, so a new leaf is a bare
-  `.nix` file and a new subsystem is a directory whose `default.nix` either scans
-  its leaves or gates the whole subtree; neither needs an edit to the entry file.
+  `hosts/<hostname>/system.nix` with machine wiring only, plus `hardware.nix` when
+  the installer generated one. Add `hosts/<hostname>/units.nix` with what it runs,
+  `hosts/<hostname>/envs.nix` when it needs a subsystem, and `knobs.nix` only if it
+  has a degree difference. Set `userEnvironment = true` when it needs a User
+  Environment.
+- **New Env Subsystem**: a bundle whose leaves share options (they cannot
+  deactivate themselves one by one) goes in `env/<name>/{system,home}/default.nix`,
+  and every host that wants it lists the name in `envs.nix`. A capability that fits
+  in one file and needs nothing from siblings is a Unit. `env/base/` holds only what
+  every host of a platform needs and is not listed anywhere.
 - Keep native config files next to the module that installs them.
 
 ## Style

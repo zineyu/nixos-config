@@ -2,10 +2,10 @@
 
 This repository builds complete NixOS and nix-darwin systems for personal
 machines, using a single flake that combines system-level modules with
-user-level Home Manager modules. Composition follows **broadcast-and-gate**:
-every module tree is imported by every host of its platform, and each module
-decides for itself whether to activate by reading Host Metadata. Pure software
-lives in `programs/`; system-side configuration lives in `modules/`.
+user-level Home Manager modules. Composition is **import-as-enable**: a host
+runs exactly the units and subsystems its own directory lists, plus the baseline
+every host of its platform gets. A Unit lives in `units/`; a host-level bundle
+lives in `env/`.
 
 The canonical language of this repository is the term list below. Every term
 used in `AGENTS.md`, `README.md`, and the pi skills follows
@@ -14,59 +14,73 @@ this list. Use the term as written here, and avoid the words listed under
 
 ## Language
 
-**Broadcast-and-Gate**:
-The composition model of this repository. Every module tree is imported by every
-host of its platform; each module then decides for itself whether to activate, by reading
-**Host Metadata**. A Host never lists what it imports, and never writes a switch for
-something its own metadata already implies.
-_Avoid_: opt-in modules, feature flags, plugin architecture.
+**Import-as-Enable**:
+The composition model. `lib/mkSystem.nix` gives every system three inputs: the
+platform's Base Layer, the Env Subsystems named in `hosts/<hostname>/envs.nix`, and
+the Units named in `hosts/<hostname>/units.nix`. A name resolves to the layer files
+that exist for that platform (`user.nix`, `system.nix`, `darwin.nix`). Nothing is
+discovered by scanning the tree, so listing is the only way to turn something on,
+and `scripts/lint-structure.py` R5 fails when a listed name does not exist or a
+module nobody lists goes stale.
+_Avoid_: broadcast-and-gate, opt-in tree, feature flag, plugin architecture.
+
+**Host Inventory**:
+The structured mapping in `inventory.nix` (repo root) from hostname to machine
+metadata: `system`, `platform`, `form`, `profile`, `facts` (required), `userEnvironment`,
+optional `homeStateVersion`, optional `deploy`. It describes what a machine *is*; it does
+not select software. `flake.nix` consumes it to build one system per host (WSL uses the
+NixOS build path), derive the CI matrix and generate deploy-rs nodes.
+_Avoid_: host registry, hosts file, list.
 
 **Host Metadata**:
 The typed projection of a Host Inventory entry, delivered to every module as the `host`
-specialArg. It has these views: `host.platform`, `host.form` and `host.profile` —
-each an Axis with a `name` and one boolean per vocabulary value; `host.facts`, the machine's
-hardware Fact sheet; and `host.hasTag` — the predicate over the entry's `tags`. Tags are
-input syntax: free-form strings with no vocabulary of their own.
+specialArg: `host.platform`, `host.form` and `host.profile` (each an Axis with a `name`
+and one boolean per vocabulary value), and `host.facts`, the machine's hardware Fact
+sheet. Modules read it for content that differs by platform or hardware, never to decide
+whether they exist.
 _Avoid_: host config, host vars, machine profile.
 
 **Axis**:
 One of `platform` (`nixos` / `wsl` / `darwin`), `form` (`vm` / `pc` / `server`) or
 `profile` (`work` / `personal`). The vocabulary lives in `lib/host-axes.nix`; each axis
 projects to `{ name = "<value>"; <value> = <bool>; }`, total over its vocabulary, so a module
-writes `host.form.pc` rather than comparing strings. `platform.linux` is a convenience
-predicate for `nixos` or `wsl`. Axes are declared top-level in the Host Inventory and are
-never Tags; a Tag cannot stand in for an Axis.
-_Avoid_: kind, host type, machine profile, dimension.
+writes `host.platform.wsl` rather than comparing strings. `platform.linux` is a convenience
+predicate for `nixos` or `wsl`. Axes are declared top-level in the Host Inventory and
+describe the machine; they do not enable software.
+_Avoid_: kind, host type, dimension.
 
 **Fact**:
 A machine value that comes from the world instead of from a preference, stored in the Host
 Inventory's `facts`: `facts.gpu` (vendors, PRIME bus ids). Facts are
-required and typed — a missing fact is an evaluation error, never a default. Hardware facts
-feed a Knob's default value; they are never part of the override chain. Machine form,
-platform and profile are not in `facts`; they are Axes.
+required and typed — a missing fact is an evaluation error, never a default. A unit reads
+facts for the values it cannot derive (bus ids, driver choice); it is listed by the host
+like any other unit.
 _Avoid_: host data, hardware vars, properties, attributes.
 
-**Tag**:
-A descriptive label on a Host: one free-form string in the Host Inventory entry's `tags`,
-stating what the machine *is* — `gui` means this Host has a graphical session. A tag is
-not a feature switch and never tells a module to turn something on; the module reads the
-tag to test its own prerequisite (`host.hasTag "gui"` means "this Host has a graphical
-session"). There is no vocabulary file; `scripts/lint-structure.py` checks the
-interface from both ends instead, failing when a module reads a tag no Host carries
-and when a Host carries a tag no module reads. Platform, form and profile are Axes with their own
-fields; hardware belongs to Facts. Software groupings are not admissible: a tag that exists
-to reproduce an old program list is that list with worse ergonomics.
-_Avoid_: capability, flag, feature, switch, marker, option.
+**Host**:
+A single machine configuration, represented by `hosts/<hostname>/`: `units.nix` (what it
+runs), optional `envs.nix` (which subsystems it opts into), `system.nix` (system facts),
+optional `hardware.nix` produced by the platform installer, and optional `knobs.nix` for
+User Environment overrides. It carries no labels, because software selection is the file
+itself.
+_Avoid_: machine, device, node.
 
-**Gate**:
-The `lib.mkIf` expression through which a module tests its own prerequisite, written as
-`lib.mkIf (host.hasTag "<tag>")` or `lib.mkIf host.form.pc`. It reads tags and Axes; it
-never switches software on from outside. It sits inside a module body, never in `imports` —
-every host evaluates every module, so a misspelled Axis predicate fails on all hosts at
-once. Tree entries whose leaves cannot deactivate themselves (third-party modules,
-`scanPaths` subtrees) are the only exception and must carry a
-`lint-allow-imports-gate:` comment directly above the `imports` binding.
-_Avoid_: condition, predicate, enabled flag, import switch.
+**User Environment**:
+The Home Manager configuration of the single user `zine`. `lib/mkSystem.nix` wires the
+Base Layer, the `home` layer of every listed subsystem and every listed unit's `user.nix`
+into `home-manager.users.zine` for every host whose Host Inventory entry sets
+`userEnvironment = true`, importing that host's `hosts/<hostname>/knobs.nix` when it
+exists. Absence of the User Environment is declared in metadata; absence of a Machine File
+means "no degree difference on this host".
+_Avoid_: user entry, profile, `users/<username>/`.
+
+**Machine File**:
+`hosts/<hostname>/knobs.nix`. The Machine File assigns `zine.*` Knobs only — a font size, a
+layout choice — because those are the differences that can be neither derived nor shared.
+Whether a unit belongs to a host follows from `units.nix`; hardware differences live in
+Facts. The file is optional: hosts without a degree difference have none.
+What makes the User Environment exist is `userEnvironment = true`, not the file's presence.
+_Avoid_: host file, organization file, home module, switch table.
 
 **Knob**:
 A typed option declared by the module that owns the setting, always with a default —
@@ -75,93 +89,50 @@ difference between devices may live: a Machine File assigns knobs, and nothing e
 knob is justified only once a second device needs a different value.
 _Avoid_: parameter, override, tweak, setting.
 
-**Host Inventory**:
-The structured mapping in `inventory.nix` (repo root) from hostname to host metadata: `system`,
-`platform`, `form`, `profile`, `facts` (required), `tags`, `userEnvironment`, optional
-`homeStateVersion`, optional `deploy`. It is the single source of every host difference;
-`flake.nix` consumes it to build one system per host (WSL uses the NixOS build path) and to
-generate deploy-rs nodes.
-_Avoid_: host registry, hosts file, list.
+**Unit**:
+A self-contained directory `units/<name>/`, one per concept, whatever layers that concept
+touches. The filenames say where each part is evaluated: `user.nix` (Home Manager),
+`system.nix` (NixOS), `darwin.nix` (nix-darwin), `package.nix` (Package Recipe). A unit that
+exists on two platforms has two system files in the same directory; one that spans both
+layers has `user.nix` beside `system.nix`. A unit exists on a host only when that host's
+`units.nix` names it, and the file bodies are unconditional: the list is the switch.
+Native configuration files live in the same directory.
+_Avoid_: program module, package config, app config, entry.
 
-**Host**:
-A single machine configuration, represented by `hosts/<hostname>/`: `default.nix` for system
-facts, an optional `home.nix` for User Environment overrides, and
-`hardware-configuration.nix`. It carries no labels — those live in the Host Inventory entry — and
-no axis decisions, because those are Host Inventory fields.
-_Avoid_: machine, device, node.
-
-**User Environment**:
-The Home Manager configuration of the single user `zine`. `lib/mkSystem.nix` wires the Base
-Layer, the Program Modules and the Desktop Layer into `home-manager.users.zine` for every
-host whose Host Inventory entry sets `userEnvironment = true`, importing that host's
-`hosts/<hostname>/home.nix` when it exists. Absence of the User Environment is declared in
-metadata; absence of a Machine File simply means "no degree difference on this host".
-_Avoid_: user entry, profile, `users/<username>/`.
-
-**Machine File**:
-`hosts/<hostname>/home.nix`. The Machine File assigns `zine.*` Knobs only — a font size, a
-layout choice — because those are the differences that can be neither gated nor derived.
-Whether a program belongs to a host follows from that Host's labels and Axes, tested inside
-the Program Module itself; hardware differences live in Facts. The file is optional: hosts without a degree difference have no Machine File at all.
-What makes the User Environment exist is `userEnvironment = true`, not the file's presence.
-_Avoid_: host file, organization file, home module, switch table.
-
-**Program Module**:
-A self-contained directory `programs/<category>/<name>/`. It owns that program's installation
-and configuration, and it decides for itself whether it belongs by testing the prerequisite
-it needs: `lib.mkIf (host.hasTag "gui")`, `lib.mkIf host.platform.linux`, `lib.mkIf host.form.pc`,
-and so on. A program with no prerequisite is part of the User Environment baseline and
-is not gated at all (`config = { … };`). Native configuration files live in the same
-directory; a custom package recipe does not — it lives in `pkgs/<name>/`.
-Nothing lists programs per host.
-_Avoid_: package config, app config, install side, entry.
-
-**Category**:
-One of `shell`, `terminal`, `dev`, `gui`, `misc` under `programs/`. Categories group by kind
-of software, never by platform.
-_Avoid_: group, bundle, platform.
-
-**Package Recipe**:
-`pkgs/<name>/package.nix`, called by path from the module that installs the package. The
-flake exposes it as `.#<name>` (attribute = directory name), which is also the name
-`nix-update --flake <name>` uses; a self-maintained `update.sh` sits beside it. The one
-exception: a recipe that builds the directory it sits in (`src = ./.`, e.g.
-`programs/dev/pi/extensions/pi-fff`) stays next to that source.
-_Avoid_: custom package, pkgs entry, derivation file.
+**Env Subsystem**:
+A host-level bundle under `env/<name>/{system,home}/default.nix`, imported only by hosts
+that name it in `envs.nix`. Its leaves share options and cannot be enabled one by one
+(`desktop`, `server`, `wsl`), so the unit of choice is the bundle. A capability that fits in
+one file and needs nothing from siblings is a Unit, not a subsystem.
+_Avoid_: DE, platform config, host layer, module tree.
 
 **Base Layer**:
-`modules/home-manager/common/`, the platform-independent Home Manager layer: the state
-version, ungated baseline. `lib/mkSystem.nix` adds `modules/home-manager/` to every
-User Environment, so hosts and Machine Files never import it.
+`env/base/`, the ungated baseline per module system: `nixos/` (docker, i18n, nix, packages,
+users), `home/` (the state version, `programs.home-manager.enable`), `darwin/` (nix,
+nix-index, sops). `lib/mkSystem.nix` adds `env/home` to every User Environment and
+`env/nixos` / `env/darwin` to every system. It is the one thing a host never lists.
 _Avoid_: common home, shared user layer, `modules/home`.
 
-**Desktop Layer**:
-The desktop subsystem, one half per layer: `modules/home-manager/desktop/` is the user-level
-Wayland desktop (Umbriel compositor config, Noctalia shell config, fonts, icon theme, XDG
-user dirs) and `modules/nixos/desktop/` is the matching NixOS configuration (Noctalia Greeter
-on greetd, Umbriel session, portal, audio, bluetooth, graphics, input method, nixpak, Steam).
-Both halves gate on `host.hasTag "gui"`
-(plus `host.platform.linux` for the user half), and the system half is imported wholesale
-because the third-party modules it pulls in cannot deactivate themselves.
+**Desktop subsystem**:
+The desktop, one directory with two halves: `env/desktop/home/` is the user-level Wayland
+desktop (Umbriel compositor config, Noctalia shell config, fonts, icon theme, XDG user
+dirs) and `env/desktop/system/` is the matching NixOS configuration (Noctalia Greeter on
+greetd, Umbriel session, portal, audio, bluetooth, graphics, input method, nixpak, Steam).
+A host opts in by naming `"desktop"` in its `envs.nix`; the system half pulls in third-party
+modules that cannot deactivate themselves, which is why the bundle is all-or-nothing.
 _Avoid_: DE, WM config, desktop stack.
 
-**System Module**:
-A module under `modules/nixos/` or `modules/darwin/`, keyed by platform. It configures the
-machine, not the user.
-_Avoid_: platform config, host layer.
-
-**System Capability**:
-A module that is inert unless the Host metadata satisfies its precondition —
-`modules/shared/tailscale/`, `modules/shared/sshd.nix`, `modules/nixos/hardware/nvidia.nix`. It declares no
-option: the gate is `lib.mkIf (host.hasTag "<tag>")`, `lib.mkIf host.profile.personal`
-or `lib.mkIf host.form.server`, so the module cannot drift from the metadata it tests.
-Configuration that every host of a platform needs belongs in `modules/nixos/common/`,
-not here.
-_Avoid_: feature flag, addon, plugin.
+**Package Recipe**:
+`units/<name>/package.nix`, called by path from the module that installs the package. The
+flake exposes it as `.#<name>` (attribute = directory name), which is also the name
+`nix-update --flake <name>` uses; a self-maintained `update.sh` sits beside it. A recipe
+with no upstream to follow declares `passthru.noUpstream = true` instead of carrying an
+`updateScript`.
+_Avoid_: custom package, pkgs entry, derivation file.
 
 **Skill Tree**:
-`programs/dev/pi/extensions/pi-pstack/pstack/skills/<name>/SKILL.md`, generated by
-`programs/dev/pi/extensions/pi-pstack/scripts/vendor.py` from upstream pstack and
+`units/pi/extensions/pi-pstack/pstack/skills/<name>/SKILL.md`, generated by
+`units/pi/extensions/pi-pstack/scripts/vendor.py` from upstream pstack and
 registered with pi by the extension itself, so
 nothing is linked into `~/.agents/skills/`. This repository ships no hand-written skills and
 no pi prompt templates; if you add one, pi reads it from `~/.pi/agent/prompts/` and the
@@ -173,78 +144,59 @@ _Avoid_: command, skill catalog, prompt template.
 > **Explorer**: I want to add a new keyboard daemon for the desktop host. Where
 > does it go?
 >
-> **Maintainer**: If it is software the user runs, create a Program Module under
-> `programs/<category>/<name>/` and let the module test the prerequisite it
-> needs — the `gui` label, `host.form.pc`, or `host.platform.linux`; a program with no
-> prerequisite joins the baseline and is not gated. If it is an optional system service, create a
-> System Capability under `modules/shared/` (both platforms) and have it test
-> `host.hasTag "<tag>"`; add that label to the host's `tags` in
-> `inventory.nix`. There is no switch to
-> set and no software list to edit. Configuration that every NixOS host needs
-> belongs in `modules/nixos/common/` instead.
+> **Maintainer**: Create `units/<name>/system.nix` and add the name to
+> `hosts/tianxuan/units.nix`. If it only makes sense together with the desktop's other
+> pieces, it belongs inside `env/desktop/system/` instead. Either way there is no switch
+> to set: the list is the switch, and `lib/mkSystem.nix` resolves the name to the file.
 >
 > **Explorer**: The kitty font is too big on this machine. Where do I change it?
 >
 > **Maintainer**: In that host's Machine File, one line:
-> `zine.programs.kitty.fontSize = 12.0;`. The knob, its type and its default live in the
-> kitty module; the Machine File only assigns it. Degree differences never reach into
-> upstream option paths, and `scripts/lint-structure.py` rejects them if they do.
->
-> **Explorer**: Why can't I just tag a machine `desktop`?
->
-> **Maintainer**: Because machine form is an axis of its own: `host.form.pc`, not a Tag.
-> Platform, form and profile (`host.platform` / `host.form` / `host.profile`) are separate
-> typed axes; `tags` holds only labels the axes and facts cannot express, like `gui`. A typo
-> in `host.form.pcc` fails at evaluation instead of silently doing nothing.
+> `zine.programs.kitty.fontSize = 12.0;` in `hosts/<hostname>/knobs.nix`. The knob, its type
+> and its default live in `units/kitty/user.nix`; the Machine File only assigns it. Degree
+> differences never reach into upstream option paths, and `scripts/lint-structure.py` rejects
+> them if they do.
 >
 > **Explorer**: Where does a user-level systemd timer go?
 >
-> **Maintainer**: `modules/home-manager/common/`, and the module tests the host metadata it needs.
-> Nothing in the host files changes.
+> **Maintainer**: `env/base/home/`, which every User Environment already gets. If only some
+> hosts need it, it is a Unit instead, and those hosts list it.
 >
 > **Explorer**: How do I turn Docker off on one host?
 >
 > **Maintainer**: You cannot — `virtualisation.docker` is part of the NixOS baseline, because
-> every host needs it. A per-host exception would have to be a new axis value or fact, not a
-> switch.
+> every host needs it. A per-host exception would be a new baseline split, not a switch.
 >
-> **Explorer**: Why is `ccache` only installed on `tianxuan` and `work-hp-laptop`?
+> **Explorer**: Two hosts list the same unit. Do they share its config?
 >
-> **Maintainer**: Because its module requires `host.platform.linux`, and
-> `macbook-air-01` has `platform = "darwin"`. Nothing in the host files mentions ccache.
+> **Maintainer**: The unit file is shared; the assignment is not. Anything that differs per
+> host is either a Fact (hardware), a Knob assigned in the Machine File (degree), or the
+> module's own reading of `host.platform` (content). If two hosts need genuinely different
+> content with no shared truth, they need two units.
 >
-> **Explorer**: What happens if I tag a host with something that does not exist?
+> **Explorer**: What happens if I list a name that does not exist?
 >
-> **Maintainer**: The commit fails. `tags` is a free-form string list in
-> `inventory.nix`, but `scripts/lint-structure.py` cross-checks it against every
-> `host.hasTag` in the tree, so a misspelled tag on either side is an error
-> instead of a module that silently stays inert.
+> **Maintainer**: The commit fails. `scripts/lint-structure.py` R5 checks both directions:
+> every name in a `units.nix` or `envs.nix` must resolve, and every unit with module files
+> must be listed by at least one host.
 >
 > **Explorer**: Why are there two files per machine, and why is one usually missing?
 >
 > **Maintainer**: They are two module namespaces, not two copies of anything.
-> `hosts/<hostname>/default.nix` is NixOS or nix-darwin and holds the machine's boot and
-> hardware wiring; `hosts/<hostname>/home.nix` is Home Manager and holds only `zine.*` knob
-> overrides — usually nothing, because most hosts have no degree difference. Software
-> selection is Host Metadata, in the Host Inventory; `userEnvironment = true` decides whether
-> a User Environment exists, and the file only says whether it deviates.
+> `hosts/<hostname>/system.nix` is NixOS or nix-darwin and holds the machine's boot and
+> hardware wiring; `hosts/<hostname>/knobs.nix` is Home Manager and holds only `zine.*`
+> knob overrides — usually nothing, because most hosts have no degree difference. Software
+> selection is `units.nix`, and `userEnvironment = true` decides whether a User Environment
+> exists at all.
 
 ## Composition map
 
 ```mermaid
 graph TD
-    Inv["inventory.nix<br/>platform + form + profile<br/>facts + tags"] --> Mk["lib/mkSystem.nix<br/>specialArgs.host<br/>axes + hasTag + facts"]
-    Mk --> Nix["modules/nixos"]
-    Mk --> Dar["modules/darwin"]
-    Mk --> HM["home-manager.sharedModules<br/>home-manager/common + programs + home-manager/desktop"]
-    Nix --> G1["common: always"]
-    Nix --> G2["hardware/nvidia: facts.gpu"]
-    Nix --> G3["server: form.server"]
-    Nix --> G4["desktop: gui"]
-    Nix --> G5["platform/wsl: platform.wsl<br/>shared/sshd + tailscale: profile.personal<br/>shared/mihomo: pc"]
-    Dar --> G6["sops: always"]
-    Dar --> G7["shared/tailscale + sshd: profile.personal<br/>shared/mihomo: platform.darwin"]
-    HM --> G8["programs/*: each tests its prerequisite"]
-    HM --> G9["home-manager/common: always"]
-    HM --> G10["home-manager/desktop: gui + linux"]
+    Inv["inventory.nix<br/>platform + form + profile<br/>facts + userEnvironment"] --> Mk["lib/mkSystem.nix<br/>specialArgs.host<br/>axes + facts"]
+    Host["hosts/&lt;host&gt;/<br/>units.nix + envs.nix"] --> Mk
+    Mk --> Base["env/base/{nixos,darwin}: always"]
+    Mk --> Envs["env/&lt;name&gt;/{system,home}<br/>named in envs.nix"]
+    Mk --> Units["units/&lt;name&gt;/{system,darwin,user}.nix<br/>named in units.nix"]
+    Mk --> HostFiles["hosts/&lt;host&gt;/<br/>system.nix + hardware.nix + knobs.nix"]
 ```

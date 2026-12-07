@@ -17,10 +17,9 @@ on:
       - inventory.nix
       - lib/**
       - hosts/**
-      - modules/**
+      - env/**
       - overlays/**
-      - pkgs/**
-      - programs/**
+      - units/**
       - scripts/**
       - vars/**
 

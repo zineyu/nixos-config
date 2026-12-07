@@ -11,7 +11,7 @@
 
     facts = {
       # 双显卡（AMD APU + NVIDIA）；bus id 的字段名跟 nixpkgs 选项走，
-      # 说明见 modules/nixos/hardware/nvidia.nix。
+      # 说明见 units/nvidia/system.nix。
       gpu = {
         vendors = [
           "amd"
@@ -23,10 +23,6 @@
         };
       };
     };
-
-    tags = [
-      "gui"
-    ];
   };
 
   aliyun-01 = {
@@ -39,8 +35,6 @@
       gpu.vendors = [];
     };
 
-    tags = [
-    ];
     deploy = {
       enable = true;
       hostname = "aliyun-01";
@@ -59,10 +53,6 @@
     facts = {
       gpu.vendors = ["apple"];
     };
-
-    tags = [
-      "gui"
-    ];
   };
 
   work-hp-laptop = {
@@ -76,7 +66,5 @@
     facts = {
       gpu.vendors = [];
     };
-
-    tags = [];
   };
 }

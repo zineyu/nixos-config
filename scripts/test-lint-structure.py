@@ -17,23 +17,9 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().with_name("lint-structure.py")
 
-INVENTORY_WITH_GUI = """\
-{
-  example = {
-    tags = [
-      "gui"
-    ];
-  };
-}
-"""
-
-MODULE_READING_GUI = """\
-{
-  host,
-  lib,
-  ...
-}: {
-  config = lib.mkIf (host.hasTag "gui") {
+MODULE_SIMPLE = """\
+{...}: {
+  config = {
     example.enable = true;
   };
 }
@@ -43,7 +29,7 @@ CASES = [
     {
         "name": "ok：门控在模块体、knob 有默认值",
         "files": {
-            "modules/example.nix": """\
+            "units/example/user.nix": """\
 {
   host,
   lib,
@@ -70,7 +56,7 @@ in {
     {
         "name": "R1：host.name 分支",
         "files": {
-            "modules/example.nix": """\
+            "units/example/user.nix": """\
 {host, ...}: {
   config = {
     example.name = host.name;
@@ -84,7 +70,7 @@ in {
     {
         "name": "R1：hostname 比较",
         "files": {
-            "modules/example.nix": """\
+            "units/example/user.nix": """\
 {hostname, ...}: {
   config = {
     example.enable = hostname == "desktop";
@@ -98,7 +84,7 @@ in {
     {
         "name": "R2：imports 直接引用 host",
         "files": {
-            "modules/example.nix": """\
+            "units/example/user.nix": """\
 {host, lib, ...}: {
   imports = lib.optionals (host.hasTag "gui") [./leaf.nix];
 }
@@ -110,7 +96,7 @@ in {
     {
         "name": "R2：经 let 变量间接引用 host",
         "files": {
-            "modules/example.nix": """\
+            "units/example/user.nix": """\
 {host, lib, ...}: let
   gui = host.hasTag "gui";
 in {
@@ -124,7 +110,7 @@ in {
     {
         "name": "R2：紧邻 imports 的豁免生效",
         "files": {
-            "modules/example.nix": """\
+            "units/example/user.nix": """\
 {host, lib, ...}: {
   # lint-allow-imports-gate: 第三方模块的 option 无法在模块体内关闭。
   imports = lib.optionals (host.hasTag "gui") [./leaf.nix];
@@ -137,7 +123,7 @@ in {
     {
         "name": "R2：隔行的豁免不再生效",
         "files": {
-            "modules/example.nix": """\
+            "units/example/user.nix": """\
 {host, lib, ...}:
 # lint-allow-imports-gate: 这条注释离 imports 太远。
 {
@@ -151,7 +137,7 @@ in {
     {
         "name": "R3：Machine File 写了上游 option",
         "files": {
-            "hosts/example/home.nix": """\
+            "hosts/example/knobs.nix": """\
 {...}: {
   zine.example.size = 14;
   programs.git.enable = true;
@@ -164,7 +150,7 @@ in {
     {
         "name": "R3：只写 zine.* 通过",
         "files": {
-            "hosts/example/home.nix": """\
+            "hosts/example/knobs.nix": """\
 {...}: {
   zine.example.size = 14;
 }
@@ -176,7 +162,7 @@ in {
     {
         "name": "R4：knob 没有 default",
         "files": {
-            "modules/example.nix": """\
+            "units/example/user.nix": """\
 {lib, ...}: {
   options.zine.example.size = lib.mkOption {
     type = lib.types.int;
@@ -190,7 +176,7 @@ in {
     {
         "name": "R4：只读投影与其中的子选项不需要 default",
         "files": {
-            "modules/example.nix": """\
+            "units/example/user.nix": """\
 {lib, ...}: {
   options.zine.example = lib.mkOption {
     readOnly = true;
@@ -209,7 +195,7 @@ in {
     {
         "name": "R4：只有 defaultText 也算有默认值",
         "files": {
-            "modules/example.nix": """\
+            "units/example/user.nix": """\
 {lib, ...}: {
   options.zine.example.size = lib.mkOption {
     type = lib.types.int;
@@ -222,53 +208,46 @@ in {
         "rules": set(),
     },
     {
-        "name": "R5：读的标签两侧都有人",
+        "name": "R5：机器列出的 unit 与目录两侧都有人",
         "files": {
-            "inventory.nix": INVENTORY_WITH_GUI,
-            "modules/example.nix": MODULE_READING_GUI,
+            "units/example/user.nix": MODULE_SIMPLE,
+            "hosts/example/units.nix": '[\n  "example"\n]\n',
         },
         "exit": 0,
         "rules": set(),
     },
     {
-        "name": "R5：模块读的标签拼错",
+        "name": "R5：机器列出的 unit 拼错",
         "files": {
-            "inventory.nix": INVENTORY_WITH_GUI,
-            "modules/example.nix": MODULE_READING_GUI.replace("gui", "guy"),
+            "units/example/user.nix": MODULE_SIMPLE,
+            "hosts/example/units.nix": '[\n  "exmaple"\n]\n',
         },
         "exit": 1,
         "rules": {"R5"},
     },
     {
-        "name": "R5：host 的标签没有模块读取",
+        "name": "R5：unit 没有被任何机器列出",
         "files": {
-            "inventory.nix": INVENTORY_WITH_GUI.replace('"gui"', '"docker"'),
-            "modules/example.nix": MODULE_READING_GUI,
+            "units/example/user.nix": MODULE_SIMPLE,
+            "hosts/example/units.nix": "[\n]\n",
         },
         "exit": 1,
         "rules": {"R5"},
     },
     {
-        "name": "R5：hasTag 的参数不是字面量",
+        "name": "R5：子系统没有被任何机器列出",
         "files": {
-            "inventory.nix": INVENTORY_WITH_GUI,
-            "modules/example.nix": """\
-{host, lib, ...}: let
-  tag = "gui";
-in {
-  config = lib.mkIf (host.hasTag tag) {
-    example.enable = true;
-  };
-}
-""",
+            "units/example/user.nix": MODULE_SIMPLE,
+            "env/demo/system/default.nix": MODULE_SIMPLE,
+            "hosts/example/units.nix": '[\n  "example"\n]\n',
         },
         "exit": 1,
         "rules": {"R5"},
     },
     {
-        "name": "R5：没有 inventory.nix 的片段树不校验标签",
+        "name": "R5：没有 units/ 的片段树不校验覆盖",
         "files": {
-            "modules/example.nix": MODULE_READING_GUI,
+            "env/demo/system/default.nix": MODULE_SIMPLE,
         },
         "exit": 0,
         "rules": set(),

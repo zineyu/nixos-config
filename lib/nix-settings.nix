@@ -1,4 +1,4 @@
-# 共享 Nix daemon 设置，被 `modules/nixos/common/nix.nix`、`packages.nix-conf`、
+# 共享 Nix daemon 设置，被 `env/base/nixos/nix.nix`、`packages.nix-conf`、
 # `checks.nix-conf` 共用。
 {
   substituters = [

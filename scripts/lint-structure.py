@@ -9,14 +9,15 @@
   R2  imports 不得引用 host metadata：门控写在模块体内，imports 保持无条件，
       这样每台主机都会求值每个模块，轴谓词的拼写错误在四台机上同时暴露。
       通过 let 变量间接引用也算——解析 let 绑定后再判断，不再只搜字面量。
-  R3  Machine File（hosts/*/home.nix）只允许 zine.* 赋值。上游 option 路径与
+  R3  Machine File（hosts/*/knobs.nix）只允许 zine.* 赋值。上游 option 路径与
       home.packages 是漂移的发源地：机器差异必须落在有类型、有默认值的 knob 上。
   R4  每个非 readOnly 的 mkOption 必须声明 default —— knob 必须有默认值，
       否则设备文件就成了唯一取值处，差异表达退化。
-  R5  标签是机器与模块之间的接口，两个方向都不许静默失效：模块读的标签必须有
-      host 拥有（否则是拼写错误，或为不存在的机器写了门），host 的标签必须有
-      模块读取（否则是拼写错误，或标签已无用途）。hasTag 的参数必须是字面量，
-      否则这条规则看不见它。
+  R5  unit 与子系统是机器与模块之间的接口，两个方向都不许静默失效：
+      hosts/*/units.nix 与 hosts/*/envs.nix 里的每个名字都必须存在（否则是拼写
+      错误），每个带模块文件的 units/*/ 与每个 env/<name>/{system,home,darwin}/
+      都必须被至少一台机器列出（否则是孤儿）。名字必须是字面量字符串，否则这条
+      规则看不见它。
 
 实现用 tree-sitter 的 Nix 语法树，不按行做字符串匹配：`imports` 绑定、`let`
 绑定、`mkOption` 调用、`binary_expression` 运算符都是语法节点，注释与字符串里的同形
@@ -25,8 +26,8 @@
 R2 的豁免写在 `imports` 那一行或它正上方：
 `# lint-allow-imports-gate: <理由>`。只有这一处绑定被豁免，文件其余部分照常检查。
 
-R5 只在 `inventory.nix` 在场时生效（它不在的目录树被当作片段，例如规则自测的
-样例）；在场时两侧都必须能静态解析出字符串字面量。
+R5 只在 `units/` 与 `hosts/` 都在场时生效（都不在的目录树被当作片段，例如
+规则自测的样例）；在场时两侧都必须能静态解析出字符串字面量。
 
 语法树由环境变量 NIX_TREE_SITTER_NIX 指向的 grammar 提供（devenv 与
 checks.x86_64-linux.lint 都会注入）。规则的自测在 scripts/test-lint-structure.py。
@@ -202,7 +203,7 @@ def nix_files(root: Path, *trees: str) -> list[Path]:
 
 def check_hostname_branches(root: Path) -> None:
     """R1：模块里不得出现按主机名分支。"""
-    for path in nix_files(root, "modules", "programs"):
+    for path in nix_files(root, "env", "units"):
         file = parse_file(path)
         for select in file.nodes("select_expression"):
             base = select.child_by_field_name("expression")
@@ -237,7 +238,7 @@ def check_hostname_branches(root: Path) -> None:
 
 def check_imports_are_unconditional(root: Path) -> None:
     """R2：imports 列表不得引用 host metadata（含经 let 变量的间接引用）。"""
-    for path in nix_files(root, "modules", "programs"):
+    for path in nix_files(root, "env", "units"):
         file = parse_file(path)
         scope = file.let_scope()
         for binding in file.nodes("binding"):
@@ -259,8 +260,8 @@ def check_imports_are_unconditional(root: Path) -> None:
 
 
 def check_machine_files(root: Path) -> None:
-    """R3：hosts/*/home.nix 只允许 zine.* 赋值。"""
-    for path in sorted((root / "hosts").glob("*/home.nix")):
+    """R3：hosts/*/knobs.nix 只允许 zine.* 赋值。"""
+    for path in sorted((root / "hosts").glob("*/knobs.nix")):
         file = parse_file(path)
         body = file.module_body()
         if body is None:
@@ -276,85 +277,98 @@ def check_machine_files(root: Path) -> None:
                 )
 
 
-def check_tag_coverage(root: Path) -> None:
-    """R5：模块读的标签与 host 声明的标签必须两侧都有人。"""
-    inventory = root / "inventory.nix"
-    if not inventory.is_file():
+def top_level_list(file: NixFile):
+    expr = file.root
+    if expr.type == "source_code":
+        expr = expr.child_by_field_name("expression")
+    while expr is not None and expr.type == "parenthesized_expression":
+        expr = expr.named_children[0] if expr.named_children else None
+    if expr is not None and expr.type == "list_expression":
+        return expr
+    return None
+
+
+def read_name_list(path: Path) -> list[tuple[str, int]]:
+    """机器文件里的名称列表：字面量字符串 → (名字, 行号)。"""
+    file = parse_file(path)
+    node = top_level_list(file)
+    if node is None:
+        fail(path, 1, "R5", "无法定位名称列表；文件应是一个字符串列表")
+        return []
+    names: list[tuple[str, int]] = []
+    for element in node.named_children:
+        if element.type != "string_expression":
+            fail(path, file.line(element), "R5", "名称不是字符串字面量，覆盖检查看不见它")
+            continue
+        names.append((file.text(element)[1:-1], file.line(element)))
+    return names
+
+
+def check_unit_coverage(root: Path) -> None:
+    """R5：机器列出的名字与 units/、env/ 两侧都必须有人。"""
+    units_dir = root / "units"
+    hosts_dir = root / "hosts"
+    if not units_dir.is_dir() or not hosts_dir.is_dir():
         return
 
-    declared: dict[str, list[tuple[str, int]]] = {}
-    file = parse_file(inventory)
-    body = file.module_body()
-    if body is None:
-        fail(inventory, 1, "R5", "无法定位 inventory.nix 的顶层 attrset")
-        return
-    for hostname, binding in file.bindings(body).items():
-        entry = binding.child_by_field_name("expression")
-        if entry is None or entry.type != "attrset_expression":
-            continue
-        tags_binding = file.bindings(entry).get("tags")
-        if tags_binding is None:
-            continue
-        tags = tags_binding.child_by_field_name("expression")
-        if tags is None or tags.type != "list_expression":
-            fail(inventory, file.line(tags_binding), "R5", "tags 不是字面量列表，无法校验标签")
-            continue
-        for element in tags.named_children:
-            if element.type != "string_expression":
-                fail(inventory, file.line(element), "R5", "tags 里有非字面量元素，无法校验标签")
-                continue
-            declared.setdefault(file.text(element)[1:-1], []).append(
-                (hostname, file.line(element))
-            )
+    layers = ("user.nix", "system.nix", "darwin.nix")
 
-    read: dict[str, list[tuple[str, int]]] = {}
-    for path in nix_files(root, "modules", "programs"):
-        source = parse_file(path)
-        for call in source.nodes("apply_expression"):
-            function = call.child_by_field_name("function")
-            if function is None or function.type != "select_expression":
-                continue
-            base = function.child_by_field_name("expression")
-            if base is None or base.type != "variable_expression":
-                continue
-            if source.text(base.child_by_field_name("name")) != "host":
-                continue
-            if source.text(function.child_by_field_name("attrpath")).split(".")[-1] != "hasTag":
-                continue
-            argument = call.child_by_field_name("argument")
-            if argument is None or argument.type != "string_expression":
+    def module_files(directory: Path) -> list[str]:
+        return [layer for layer in layers if (directory / layer).is_file()]
+
+    units = {p.name: p for p in units_dir.iterdir() if p.is_dir()}
+    listed: dict[str, list[tuple[Path, int]]] = {}
+    for path in sorted(hosts_dir.glob("*/units.nix")):
+        for name, line in read_name_list(path):
+            listed.setdefault(name, []).append((path, line))
+            directory = units.get(name)
+            if directory is None:
+                fail(path, line, "R5", f'unit "{name}" 不存在（units/{name}/）')
+            elif not module_files(directory):
                 fail(
                     path,
-                    source.line(call),
+                    line,
                     "R5",
-                    "hasTag 的参数不是字符串字面量，标签覆盖检查看不见它；直接写标签名",
+                    f'unit "{name}" 没有模块文件（{"、".join(layers)}）；只有配方的话不能列在这里',
                 )
-                continue
-            read.setdefault(source.text(argument)[1:-1], []).append(
-                (str(path.relative_to(root)), source.line(call))
+    for name, directory in sorted(units.items()):
+        if module_files(directory) and name not in listed:
+            fail(
+                directory,
+                1,
+                "R5",
+                f'unit "{name}" 没有被任何主机的 units.nix 列出；没有列出的 unit 不会生效',
             )
 
-    for tag, users in sorted(read.items()):
-        if tag in declared:
-            continue
-        for user, line in users:
+    env_dir = root / "env"
+    if not env_dir.is_dir():
+        return
+    subsystems = {
+        p.name: p
+        for p in env_dir.iterdir()
+        if p.is_dir()
+        and p.name != "base"
+        and any((p / layer / "default.nix").is_file() for layer in ("system", "home", "darwin"))
+    }
+    listed_envs: dict[str, list[tuple[Path, int]]] = {}
+    for path in sorted(hosts_dir.glob("*/envs.nix")):
+        for name, line in read_name_list(path):
+            listed_envs.setdefault(name, []).append((path, line))
+            if name not in subsystems:
+                fail(
+                    path,
+                    line,
+                    "R5",
+                    f'子系统 "{name}" 不存在（env/{name}/{{system,home}}/default.nix）',
+                )
+    for name, directory in sorted(subsystems.items()):
+        if name not in listed_envs:
             fail(
-                root / user,
-                line,
+                directory,
+                1,
                 "R5",
-                f'标签 "{tag}" 不属于任何 host；拼写错误，或这个门控的机器还不存在',
+                f'子系统 "{name}" 没有被任何主机的 envs.nix 列出；没有列出的子系统不会生效',
             )
-    for tag, owners in sorted(declared.items()):
-        if tag in read:
-            continue
-        line = owners[0][1]
-        names = ", ".join(name for name, _ in owners)
-        fail(
-            inventory,
-            line,
-            "R5",
-            f'标签 "{tag}"（{names}）没有任何模块读取；拼写错误，或这个标签已无用途',
-        )
 
 
 def is_mkoption(file: NixFile, call) -> bool:
@@ -372,7 +386,7 @@ def is_mkoption(file: NixFile, call) -> bool:
 
 def check_option_defaults(root: Path) -> None:
     """R4：非 readOnly 的 mkOption 必须有 default。"""
-    for path in nix_files(root, "modules", "programs"):
+    for path in nix_files(root, "env", "units"):
         file = parse_file(path)
         options = []
         for call in file.nodes("apply_expression"):
@@ -415,7 +429,7 @@ def main() -> int:
     check_imports_are_unconditional(ROOT)
     check_machine_files(ROOT)
     check_option_defaults(ROOT)
-    check_tag_coverage(ROOT)
+    check_unit_coverage(ROOT)
 
     if violations:
         print("结构 lint 失败：\n")
