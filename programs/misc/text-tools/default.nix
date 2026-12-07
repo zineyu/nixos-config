@@ -3,15 +3,12 @@
 {pkgs, ...}: {
   config = {
     home.packages = with pkgs; [
-      # 查找
       fd
       fzf
       ripgrep
-      # 浏览
       bat
       eza
       tree
-      # 结构化查询
       jless
       jq
       yq-go # 命令名是 yq

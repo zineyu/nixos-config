@@ -24,7 +24,6 @@ const TodoParams = Type.Object({
 	id: Type.Optional(Type.Number({ description: "Todo ID (for toggle)" })),
 });
 
-// /todos 命令的 TUI 组件
 class TodoListComponent {
 	private todos: Todo[];
 	private theme: Theme;

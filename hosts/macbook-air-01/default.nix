@@ -1,10 +1,6 @@
 {pkgs, ...}: let
   sharedNixSettings = import ../../lib/nix-settings.nix;
 in {
-  # nix-darwin host entry for macbook-air-01.
-
-  # Darwin 模块树由 modules/darwin/default.nix 广播，sops 恒启用，
-  # tailscale / sshd 走 host.profile.personal，mihomo 按 platform 自门控。
   system.primaryUser = "zine";
 
   users.knownUsers = ["zine"];
@@ -30,7 +26,6 @@ in {
   # configuration. This includes the Home Manager per-user profile in PATH.
   programs.fish.enable = true;
 
-  # nix-homebrew bootstraps Homebrew itself.
   nix-homebrew = {
     enable = true;
     user = "zine";
@@ -55,7 +50,5 @@ in {
     onActivation.cleanup = "none";
   };
 
-  # Used for backwards compatibility, please read the changelog before changing.
-  # $ darwin-rebuild changelog
   system.stateVersion = 6;
 }

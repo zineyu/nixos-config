@@ -1,4 +1,3 @@
-# mihomo（fake-IP TUN 代理）的系统级部分：nix-darwin（launchd LaunchDaemon）。
 # 配置与 NixOS 侧共用 ./config.yaml，代理凭据由 sops 注入。
 {
   config,
@@ -11,8 +10,7 @@
   # 配置文件已由仓库管理，用户不会再就地编辑它。
   stateDir = "/var/lib/mihomo";
 
-  # 代理凭据由 sops 解密（secrets/mihomo.yaml，binary 格式）；其余配置
-  # （DNS、fake-ip-filter、规则）与 NixOS 共用 ./config.yaml。
+  # 代理凭据由 sops 解密（secrets/mihomo.yaml，binary 格式）。
   proxiesFile = config.sops.secrets.mihomo_proxies.path;
 
   configFile = pkgs.writeText "mihomo-config.yaml" (

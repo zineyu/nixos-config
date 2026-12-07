@@ -119,12 +119,10 @@ export interface SubagentLoadout {
   agentDir: string | null;
 }
 
-/** Path of the loadout sidecar written next to a subagent session file. */
 export function loadoutSidecarPath(sessionFile: string): string {
   return `${sessionFile}.loadout.json`;
 }
 
-/** Persist a subagent's resolved sandbox loadout beside its session file. */
 export function writeSubagentLoadout(sessionFile: string, loadout: SubagentLoadout): void {
   try {
     writeFileSync(loadoutSidecarPath(sessionFile), JSON.stringify(loadout), "utf8");
@@ -134,7 +132,6 @@ export function writeSubagentLoadout(sessionFile: string, loadout: SubagentLoado
   }
 }
 
-/** Read a subagent's loadout snapshot, or null if absent/unparseable. */
 export function readSubagentLoadout(sessionFile: string): SubagentLoadout | null {
   try {
     const p = loadoutSidecarPath(sessionFile);
@@ -165,12 +162,10 @@ export interface NameRegistryEntry {
 
 export type NameRegistry = Record<string, NameRegistryEntry>;
 
-/** Path of the name registry for a given spawner session's artifact dir. */
 export function nameRegistryPath(artifactDir: string): string {
   return join(artifactDir, "subagent-registry.json");
 }
 
-/** Read a spawner session's name registry, or {} if absent/corrupt. */
 export function readNameRegistry(artifactDir: string): NameRegistry {
   try {
     const p = nameRegistryPath(artifactDir);
@@ -207,7 +202,6 @@ export function registerName(
   }
 }
 
-/** Resolve a name to its registry entry within a spawner session, or null. */
 export function resolveNameInRegistry(
   artifactDir: string,
   name: string,
@@ -338,7 +332,6 @@ function topLevelSignature(root: string): string {
   return parts.join("|");
 }
 
-/** Recursively index new/changed .jsonl files under dir into idx. */
 function indexDir(dir: string, idx: SessionIndex): void {
   let entries: import("node:fs").Dirent[];
   try {

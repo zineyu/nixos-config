@@ -6,7 +6,6 @@
     enable = true;
     settings = {
       animate.enabled = false;
-      # 只剩 edgebar 窗口时直接退出 nvim
       exit_when_last = true;
       bottom = [
         {

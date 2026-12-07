@@ -10,7 +10,6 @@
         scroll_down = "<C-d>";
         scroll_up = "<C-u>";
       };
-      # winbar 显示当前位置的符号面包屑
       symbol_in_winbar.enable = true;
     };
   };

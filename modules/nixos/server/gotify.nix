@@ -14,7 +14,6 @@ in {
     enable = true;
     environment = {
       GOTIFY_SERVER_PORT = port;
-      # 仅通过 nginx 反代对外，不直接监听公网
       GOTIFY_SERVER_LISTENADDR = "127.0.0.1";
     };
     environmentFiles = [config.sops.secrets.gotify.path];
@@ -25,7 +24,6 @@ in {
     forceSSL = true;
     locations."/" = {
       proxyPass = "http://127.0.0.1:${toString port}";
-      # /stream 的 WebSocket 需要 Upgrade 头
       proxyWebsockets = true;
     };
   };

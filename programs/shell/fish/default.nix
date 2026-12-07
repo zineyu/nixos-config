@@ -22,7 +22,6 @@
       };
 
       interactiveShellInit = ''
-        # fzf.fish
         set fzf_preview_dir_cmd eza --all -lh --group-directories-first --icons=auto
         fzf_configure_bindings --directory=\cf
 

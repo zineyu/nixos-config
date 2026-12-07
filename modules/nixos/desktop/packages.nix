@@ -1,7 +1,6 @@
-# 桌面系统级软件清单：声明安装哪些桌面软件/游戏平台，配置见同目录其他模块。
-{...}: {
+{
   programs = {
-    anime-game-launcher.enable = true; # Adds launcher and /etc/hosts rules
+    anime-game-launcher.enable = true;
     kdeconnect.enable = true;
   };
 }

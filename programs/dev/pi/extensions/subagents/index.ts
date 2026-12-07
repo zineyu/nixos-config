@@ -183,7 +183,6 @@ function getAgentConfigDir(): string {
 // `subagents` extension's `registerToolExtension` hook.
 const EXTRA_TOOL_EXTENSIONS = new Map<string, string>();
 
-/** Register (or re-register) a custom tool's backing extension file. */
 export function registerToolExtension(name: string, extensionPath: string): void {
   if (BUILTIN_TOOLS.has(name)) {
     throw new Error(`Cannot register custom tool "${name}": shadows a built-in pi tool`);
@@ -264,7 +263,6 @@ function parseOptionalBoolean(value: string | undefined): boolean | undefined {
   return value != null ? value === "true" : undefined;
 }
 
-/** Parse a comma-separated frontmatter value into a trimmed list (or undefined). */
 function parseCommaList(value: string | undefined): string[] | undefined {
   if (value == null) return undefined;
   const list = value.split(",").map((s) => s.trim()).filter(Boolean);
@@ -465,7 +463,6 @@ const ICON_YELLOW = "\x1b[38;2;214;181;94m";
 const ICON_RED = "\x1b[38;2;224;108;117m";
 const ICON_DIM = "\x1b[38;2;128;128;128m";
 
-/** Map a live status kind to a colored single-char icon for the widget. */
 function widgetIcon(kind: StatusSnapshot["kind"]): string {
   switch (kind) {
     case "active":
@@ -624,7 +621,6 @@ interface RunningSubagent {
   interactive: boolean;
 }
 
-/** All currently running subagents, keyed by id. */
 const runningSubagents = new Map<string, RunningSubagent>();
 
 // When this extension is loaded inside a subagent that itself spawns children
@@ -646,7 +642,6 @@ let latestPi: ExtensionAPI | null = null;
 /** Interval timer for widget re-renders. */
 let widgetInterval: ReturnType<typeof setInterval> | null = null;
 
-/** Interval timer for status transition checks. */
 let statusInterval: ReturnType<typeof setInterval> | null = null;
 
 function formatElapsedMMSS(startTime: number): string {

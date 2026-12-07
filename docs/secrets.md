@@ -11,23 +11,25 @@
 
 ## 当前状态
 
-- `.sops.yaml` 定义用户 `zine_desktop` 和 `aliyun-01` 的 age recipient：
-  - `secrets/gnupg.yaml`：仅本机桌面可解密。
-  - `secrets/atuin.yaml`：仅 `zine_desktop` 身份可解密，保存 `atuin_key`（tianxuan 与 macbook-air-01 共用）。
-  - `secrets/tianxuan.yaml`：仅本机桌面可解密（当前为空占位，预留给本机未来的 secret）。
-  - `secrets/macbook-air-01.yaml`：仅 `zine_desktop` 身份可解密（`tianxuan` 与 `macbook-air-01` 均持有该身份副本；当前为空占位）。
-  - `secrets/aliyun-01.yaml`：本机桌面与 `aliyun-01` 均可解密，保存服务 secret。
-  - `secrets/ssh-hosts.yaml`：仅本机桌面可解密。
-  - `secrets/tailscale.yaml`：本机桌面与 `aliyun-01` 均可解密，保存 tailnet 可复用 preauth key（`preauth_key`，repo 管理的 host 自动入网共用）。
-  - `secrets/mihomo.yaml`：仅本机桌面可解密，保存 mihomo 代理凭据（binary 格式，即 `proxies:` 文档），`tianxuan` 与 `macbook-air-01` 共用。
-  - `secrets/cachix.yaml`：仅本机桌面可解密，保存 `auth_token`（cachix 推送凭证），由 `just push-cachix` 在本地推送系统 closure 时使用。
-- `secrets/gnupg.yaml` 保存 GnuPG 私钥，由 `programs/misc/gnupg` 导入。
-- `secrets/atuin.yaml` 保存 atuin 加密密钥（`atuin_key`，XSalsa20Poly1305 密钥的 msgpack+base64 编码），仅 `zine_desktop` 身份可解密；由 `programs/terminal/atuin` 解密并软链到 `~/.local/share/atuin/key`（tianxuan 与 macbook-air-01 共用同一把密钥，同步历史互通）。
-- `secrets/aliyun-01.yaml` 保存 `luogo_checkin` 环境变量、Vaultwarden `ADMIN_TOKEN`、Gotify 初始管理员密码和 Headplane cookie 签名密钥（`headplane_cookie_secret`）。
-- `secrets/ssh-hosts.yaml` 保存 `aliyun-01` 的真实 SSH 地址，由 `programs/misc/ssh` 解密并渲染 SSH alias。
-- `aliyun-01` 使用 `/etc/ssh/ssh_host_ed25519_key` 解密系统 secret。
-- `secrets/mihomo.yaml` 以 sops **binary** 格式保存 mihomo 的 `proxies:` 文档，解密为 `/run/secrets/mihomo_proxies`，被当作 proxy-provider 文件消费。仓库里共用的 `modules/shared/mihomo/config.yaml` 只保留非敏感部分（DNS、`fake-ip-filter`、规则），`@proxies_file@` 由平台模块替换：macOS 直接指向 sops 路径并靠 `SAFE_PATHS` 授权；NixOS 把配置与凭据一并经 `LoadCredential` 挂到 `/run/credentials/mihomo.service`。更新代理：`sops secrets/mihomo.yaml`，再按主机执行 `sudo darwin-rebuild switch --flake .#macbook-air-01` 或 `sudo nixos-rebuild switch --flake .#tianxuan`。
-- `tianxuan` 与 `macbook-air-01` 的系统级 sops-nix 使用 `/var/lib/sops-nix/key.txt`。这是管理员 age identity 的 rootfs 副本，recipient 仍是 `zine_desktop`；系统激活早于用户 home 可用，因此不能依赖用户 home 中的 key。`/home/zine/.config/sops/age/keys.txt`（Mac 上为 `/Users/zine/.config/sops/age/keys.txt`）继续用于管理员操作和 Home Manager secret。
+`.sops.yaml` 里有两个 age recipient：`zine_desktop`（管理员，桌面持有）与 `aliyun-01`（由服务器 SSH host key 派生）。各文件的 recipient 与内容：
+
+| 文件 | recipient | 内容 |
+|---|---|---|
+| `secrets/gnupg.yaml` | `zine_desktop` | GnuPG 私钥，由 `programs/misc/gnupg` 导入 |
+| `secrets/atuin.yaml` | `zine_desktop` | `atuin_key`（历史同步密钥），由 `programs/terminal/atuin` 软链到 `~/.local/share/atuin/key`；`tianxuan` 与 `macbook-air-01` 共用同一把，历史互通 |
+| `secrets/aliyun-01.yaml` | `zine_desktop`、`aliyun-01` | `luogo_checkin` 环境变量、Vaultwarden `ADMIN_TOKEN`、Gotify 初始管理员密码、Headplane cookie 签名密钥（`headplane_cookie_secret`） |
+| `secrets/ssh-hosts.yaml` | `zine_desktop` | `aliyun-01` 的真实 SSH 地址，由 `programs/misc/ssh` 渲染成 SSH alias |
+| `secrets/tailscale.yaml` | `zine_desktop`、`aliyun-01` | tailnet 可复用 preauth key（`preauth_key`），repo 管理的 host 自动入网共用 |
+| `secrets/mihomo.yaml` | `zine_desktop` | mihomo 代理凭据（sops **binary** 格式，即 `proxies:` 文档），`tianxuan` 与 `macbook-air-01` 共用 |
+| `secrets/cachix.yaml` | `zine_desktop` | `auth_token`，`just push-cachix` 推送系统 closure 时使用 |
+| `secrets/tianxuan.yaml` | `zine_desktop` | 空占位，预留给本机未来的系统级 secret |
+| `secrets/macbook-air-01.yaml` | `zine_desktop` | 空占位 |
+
+`aliyun-01` 使用 `/etc/ssh/ssh_host_ed25519_key` 解密系统 secret。
+
+`secrets/mihomo.yaml` 解密为 `/run/secrets/mihomo_proxies`，被当作 proxy-provider 文件消费。仓库里共用的 `modules/shared/mihomo/config.yaml` 只保留非敏感部分（DNS、`fake-ip-filter`、规则），`@proxies_file@` 由平台模块替换：macOS 直接指向 sops 路径并靠 `SAFE_PATHS` 授权；NixOS 把配置与凭据一并经 `LoadCredential` 挂到 `/run/credentials/mihomo.service`。更新代理：`sops secrets/mihomo.yaml`，再按主机执行 `sudo darwin-rebuild switch --flake .#macbook-air-01` 或 `sudo nixos-rebuild switch --flake .#tianxuan`。
+
+`tianxuan` 与 `macbook-air-01` 的系统级 sops-nix 使用 `/var/lib/sops-nix/key.txt`。这是管理员 age identity 的 rootfs 副本，recipient 仍是 `zine_desktop`；系统激活早于用户 home 可用，因此不能依赖用户 home 中的 key。`/home/zine/.config/sops/age/keys.txt`（Mac 上为 `/Users/zine/.config/sops/age/keys.txt`）继续用于管理员操作和 Home Manager secret。
 
 ## GitHub Actions secrets
 
@@ -103,12 +105,13 @@ Overlay 网络已由 WireGuard 切换为自托管 Headscale tailnet。tailnet �
   ```
 
   手机在 Tailscale App 中将 control server 设为 `https://hs.zineyu.cn`，登录后同样在服务器上 `headscale nodes register` 批准。
+
 Headscale 自身的状态（`/var/lib/headscale` 的 SQLite 与 noise 私钥）**丢失会导致全网节点需要重新注册**，因此有每日状态快照（见 `modules/nixos/server/headscale.nix` 的 `headscale-backup` timer），恢复步骤见 `headscale.nix` 头部注释的 runbook。
+
 ## 新增一台 host
 
 1. 在 `inventory.nix` 注册 host 并创建对应的 host 模块。
-2. 在 `vars/default.nix` 创建同名 `hosts.<hostname>` 项（无条目时可先留空）。
-3. 获取目标机器的 age recipient。服务器通常使用 SSH host key：
+2. 获取目标机器的 age recipient。服务器通常使用 SSH host key：
 
    ```bash
    ssh-to-age -i /etc/ssh/ssh_host_ed25519_key.pub
@@ -116,16 +119,16 @@ Headscale 自身的状态（`/var/lib/headscale` 的 SQLite 与 noise 私钥）*
    just age-key <hostname>
    ```
 
-4. 在 `.sops.yaml` 添加 `secrets/<hostname>.yaml` creation rule，至少包含管理员 recipient，并为目标机器加入能够在激活时解密的 recipient。
-5. 创建并加密 `secrets/<hostname>.yaml`（无 secret 时可跳过）。不要提交明文文件。
-6. 在 host 配置中声明正确的系统级 sops-nix age key 来源（例如 `age.sshKeyPaths` 或受控的 `age.keyFile`）。
-7. 构建并部署新 host：
+3. 在 `.sops.yaml` 添加 `secrets/<hostname>.yaml` creation rule，至少包含管理员 recipient，并为目标机器加入能够在激活时解密的 recipient。
+4. 创建并加密 `secrets/<hostname>.yaml`（无 secret 时可跳过）。不要提交明文文件。
+5. 在 host 配置中声明正确的系统级 sops-nix age key 来源（例如 `age.sshKeyPaths` 或受控的 `age.keyFile`）。
+6. 构建并部署新 host：
 
    ```bash
    just build <hostname>
    ```
 
-8. 部署后用 preauth key 把新 host 登录进 tailnet（见「Tailnet（Headscale）」一节），用 `tailscale status`、`tailscale ping <peer>` 和 MagicDNS 主机名验证连通性。
+7. 部署后用 preauth key 把新 host 登录进 tailnet（见「Tailnet（Headscale）」一节），用 `tailscale status`、`tailscale ping <peer>` 和 MagicDNS 主机名验证连通性。
 
 ## 修改或轮换 SOPS recipient
 
@@ -159,4 +162,3 @@ Headscale 控制面使用 `hs.zineyu.cn`（TCP 443，复用 nginx）。仓库构
 
 - [sops-nix 文档](https://github.com/Mic92/sops-nix)
 - [Headscale 文档](https://headscale.net/stable/)
-- `docs/research/mic92-secret-management.md`

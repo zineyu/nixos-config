@@ -6,9 +6,8 @@ on:
     # 之后运行，以缓存最新 lock 与最新包
     - cron: "0 4 * * *"
   workflow_dispatch:
-  # 配置本身的改动也要触发：此前只有 schedule，inventory.nix 从 hosts/ 移到仓库根后
-  # CI 连续 5 天在 inventory job 上失败而无人察觉（那次改动没有任何提交触发它）。
-  # push 跑 inventory 求值 + lint + eval；整机闭包仍只在 schedule / dispatch 上构建。
+  # 配置本身的改动也要触发：push 跑 inventory 求值 + lint + eval；整机闭包仍只在
+  # schedule / dispatch 上构建。
   push:
     branches: [main]
     paths:
@@ -34,7 +33,6 @@ concurrency:
 
 jobs:
   # 矩阵从 inventory.nix 派生，而不是手写：新注册的主机自动进入 CI。
-  # 之前的静态列表漏掉了 work-hp-laptop，它从未被构建过。
   # inventory.nix 只含字面量，不依赖任何 flake 输入，因此可以直接求值。
   inventory:
     name: inventory
@@ -86,19 +84,12 @@ jobs:
       - name: Lint
         run: nix build .#checks.x86_64-linux.lint .#checks.x86_64-linux.nix-conf -L
 
-      # deploy-rs 的 deployChecks 只有一个 `nix flake check` 会求值它，而 update.yml 里
+      # deploy-rs 的 deployChecks 只有 `nix flake check` 会求值它，而 update.yml 里
       # 那次只在 flake.lock 变化时跑。这里只求值 deploy 节点与 checks：手改 deploy.nodes
       # 的结构错误（缺 profiles、hostname 拼错）因此立刻失败，成本仍是秒级。
       #
       # 不要用 `nix flake check --no-build`：它会把 packages.<host>（整台桌面机闭包）
-      # 一起求值，成本远大于本步骤的原意。历史上有第二个理由——dbx-desktop 曾用
-      # `cargoLock.lockFile = "${src}/Cargo.lock"`（fetchFromGitHub 的产物），求值期
-      # 需要 IFD（import-cargo-lock.nix 的 readFile），而 --no-build 是只读求值
-      # （不写 .drv、不构建），IFD 在全新 runner 上必然失败：
-      #   error: path '/nix/store/…-source.drv' is not valid
-      # 该配方已改成 useFetchCargoVendor + cargoHash（求值期不读 Cargo.lock），这个
-      # 障碍已不存在；保留定向求值是因为它只覆盖 deploy 节点（aliyun-01，无 gui）
-      # 与 checks，秒级失败，不依赖对整机闭包的完整求值。
+      # 一起求值，成本远大于本步骤的原意。
       - name: Check deploy nodes evaluate
         run: |
           set -euo pipefail

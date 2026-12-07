@@ -4,7 +4,6 @@
 # 这个文件保存的是"当前已经调好的一套默认值"，让新会话从它开始。
 # 选项参考见 https://docs.noctalia.dev/noctalia/configuration/
 {
-  # 剪贴板：历史由 Noctalia 自己记录（ext-data-control），不再用 cliphist。
   shell = {
     time_format = "{:%H:%M}";
     date_format = "%A, %x";
@@ -14,7 +13,6 @@
     clipboard_keep_from_closed_apps = true;
     clipboard_auto_paste = "auto";
 
-    # 在 Umbriel 的概览里直接打字就打开启动器。
     umbriel_overview_type_to_launch_enabled = true;
 
     # 原来由 niri-flake 提供的 polkit 认证代理；现在交给 Noctalia 自己。
@@ -211,6 +209,5 @@
     unit = "celsius";
   };
 
-  # auto 的主题模式靠这里的坐标算日出日落。
   location.auto_locate = true;
 }

@@ -42,7 +42,6 @@ in {
       enable = true;
       settings = {
         flavour = "macchiato";
-        # 为已装插件启用配色集成，统一视觉风格
         integrations = {
           alpha = true;
           blink_cmp = true;
@@ -84,19 +83,14 @@ in {
       ignorecase = true;
       smartcase = true;
 
-      # 持久化撤销历史：重开文件仍可撤销
       undofile = true;
       # :%s 替换时在底部窗口实时预览
       inccommand = "split";
-      # 光标距屏幕边缘保留上下文
       scrolloff = 8;
-      # 新 split 往右/下开
       splitbelow = true;
       splitright = true;
-      # 快捷键序列/光标事件响应更快
       timeoutlen = 300;
       updatetime = 250;
-      # 未保存退出时弹确认框而非报错
       confirm = true;
     };
   };

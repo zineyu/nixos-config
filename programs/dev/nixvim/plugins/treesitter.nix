@@ -66,7 +66,6 @@
         };
       };
 
-      # 屏幕顶部粘性显示当前所在的函数/类
       treesitter-context = {
         enable = true;
         settings.max_lines = 3;

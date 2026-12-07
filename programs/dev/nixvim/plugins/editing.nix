@@ -18,7 +18,6 @@
         # Alt+h/j/k/l 移动当前行或选区
         move = {};
         files = {
-          # 预览窗口
           windows = {
             preview = true;
             width_preview = 60;
@@ -35,16 +34,13 @@
       mockDevIcons = true;
     };
 
-    # TODO/FIXME/NOTE 高亮
     todo-comments = {
       enable = true;
       settings.signs = true;
     };
 
-    # 高亮光标下符号在文件中的其他引用
     illuminate.enable = true;
 
-    # 自动检测每个文件的缩进风格（2/4 空格、tab），覆盖全局默认值
     guess-indent.enable = true;
   };
 

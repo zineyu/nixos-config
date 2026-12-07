@@ -39,17 +39,17 @@ changing a gate instead of evaluating hosts one option at a time.
 | `hosts/<hostname>/default.nix` | Machine facts only: boot loader, kernel, timezone, secret wiring. Imports `hardware-configuration.nix`; never module trees. |
 | `hosts/<hostname>/home.nix` | Optional Machine File: `zine.*` knob assignments only. Most hosts have none; `userEnvironment = true` decides whether a User Environment exists. |
 | `modules/nixos/` | NixOS system modules: `common/` (baseline), `hardware/` (`nvidia.nix`), `platform/` (`wsl.nix`, `wsl-config.nix`), `desktop/` (the system half of the desktop, on `host.hasTag "gui"`), `server/` (on `host.form.server`). |
-| `modules/darwin/` | nix-darwin system modules: `nix.nix`, `nix-index.nix`, `sops.nix`. |
+| `modules/darwin/` | nix-darwin system modules: `nix.nix`, `nix-index.nix`, `sops.nix`, `kanata.nix`. |
 | `modules/home-manager/` | Home Manager modules: `common/` (state version) and `desktop/` (the user half of the desktop, on `gui` + `platform.linux`). |
-| `modules/shared/` | Cross-platform leaves: `sshd.nix`, `tailscale/{nixos,darwin}.nix`, `mihomo/{config.yaml,nixos,darwin}.nix`. |
+| `modules/shared/` | Cross-platform leaves: `sshd.nix`, `tailscale/{nixos,darwin}.nix`, `mihomo/{config.yaml,nixos,darwin}.nix`, `kanata/layers.kbd`. |
 | `programs/<category>/<name>/` | One self-contained program: `default.nix` and native config files. Categories: `shell`, `terminal`, `dev`, `gui`, `misc`. |
-| `programs/dev/pi/extensions/` | pi extensions, linked per directory into `~/.pi/agent/extensions/`. `pi-pstack` is the exception with generated content: edit `scripts/vendor.py` and re-run it instead of touching `pstack/`, which is upstream's tree with the pi names translated. |
+| `programs/dev/pi/extensions/` | pi extensions, linked per directory into `~/.pi/agent/extensions/`. `pi-pstack` is the exception with generated content: edit `programs/dev/pi/extensions/pi-pstack/scripts/vendor.py` and re-run it instead of touching `pstack/`, which is upstream's tree with the pi names translated. |
 | `pkgs/<name>/` | One custom package recipe: `package.nix` (attr `.#<name>`) plus an optional self-maintained `update.sh` beside it. The sole exception is the pi extension `pi-fff`, whose recipe shares its directory with the npm source tree it builds. |
 | `overlays/` | Overlay functions: `nixpaks.nix` (the `pkgs.nixpaks.*` overlay) plus its manifests in `nixpaks/` (`common.nix`, `qq.nix`, `wechat.nix`). |
 | `lib/` | Generic helpers (`mkSystem`, `scanPaths`, `nix-settings`, `host-axes`, `mkUpdateScript`). |
 | `vars/` | Shared identity only (`git`, `ssh`). Machine facts belong to the Host Inventory's `facts`. |
 | `secrets/` | sops-nix encrypted secrets (see `docs/secrets.md`). |
-| `scripts/` | Linters that enforce structure: `lint-skills.py`, `lint-structure.py` (AST-based difference axes) plus its self-test `test-lint-structure.py`. |
+| `scripts/` | Linters that enforce structure: `lint-skills.py`, `lint-structure.py` (AST-based difference axes) plus its self-test `test-lint-structure.py`; `update-flake.sh` is the `just update` body. |
 
 Composition is **broadcast-and-gate**: `lib/mkSystem.nix` imports
 every module tree for its platform; each module gates itself on
@@ -60,7 +60,7 @@ every host evaluates every module.
 
 Differences use orthogonal axes: **platform** (nixos/wsl/
 darwin), **form** (vm/pc/server), **profile** (work/personal) → inventory;
-**facts** (hardware: GPU, displays) → inventory's `facts`; **labels** (what the
+**facts** (hardware: GPU) → inventory's `facts`; **labels** (what the
 machine *is*) → `tags`, read with `host.hasTag "<tag>"`; **degree** (a
 value with a default) → a `zine.*` knob assigned by a Machine File.
 `scripts/lint-structure.py` enforces the rules (R1–R5, `just lint-structure`).

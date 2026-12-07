@@ -1,9 +1,3 @@
-# Host module for the `aliyun-01` machine（常驻服务器）。
-#
-# 服务器模块树由 form.server 门控，Docker 是每台 NixOS host 的基线，Tailscale 与
-# sshd 由 profile（personal）门控；本文件
-# 只写机器事实、服务参数、secret 接线与部署 workaround。该 host 没有
-# User Environment（未置 userEnvironment），因此没有 ./home.nix。
 {
   config,
   lib,
@@ -15,7 +9,6 @@
     ./hardware-configuration.nix
   ];
 
-  # 物理服务器使用最新 mainline 内核；内核/引导属于主机属性。
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
   # 系统级 secret 的默认密文文件属于机器接线：模块只声明 secret 名与权限，

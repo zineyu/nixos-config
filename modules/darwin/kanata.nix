@@ -2,12 +2,8 @@
 #
 # macOS 上 kanata 不能直接用 IOHIDEventTap 抓键盘，它通过
 # Karabiner-DriverKit-VirtualHIDDevice 驱动取得按键，且进程必须以 root 运行
-# （驱动的 IPC 只对 root 开放）。因此这里做四件事：
-#   1. 装 kanata 本体；
-#   2. 用 pkgs.kanata.passthru.darwinDriver 提供驱动，并把里面的 Manager 应用复制到
-#      /Applications —— 系统扩展不能从 Nix store 里激活；
-#   3. 常驻两个 LaunchDaemon：驱动 IPC 服务与 kanata 本体；
-#   4. 用 user agent 触发一次扩展激活。
+# （驱动的 IPC 只对 root 开放）。系统扩展不能从 Nix store 里激活，因此驱动里的
+# Manager 应用要复制到 /Applications 后再触发一次激活。
 #
 # 首次部署仍需手动完成两件事，无法脚本化：
 #   - 系统设置 → 通用 → 登录项与扩展 → 驱动扩展，打开

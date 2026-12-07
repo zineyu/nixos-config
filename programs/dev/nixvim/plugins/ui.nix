@@ -1,7 +1,6 @@
 {
   programs.nixvim = {
     opts = {
-      # 高亮当前行
       cursorline = true;
       # Neovim 0.11+ 全局浮窗圆角（补全菜单、hover、which-key 等均生效）
       winborder = "rounded";
@@ -34,7 +33,6 @@
         };
       };
 
-      # 彩虹括号
       rainbow-delimiters.enable = true;
 
       # 折叠增强：treesitter 提供折叠范围，折叠处显示行数预览
@@ -47,7 +45,6 @@
         '';
       };
 
-      # 启动页
       alpha = {
         enable = true;
         theme = "dashboard";
@@ -60,7 +57,6 @@
         settings.render = "virtual";
       };
 
-      # 高亮当前活动窗口的分隔线
       colorful-winsep.enable = true;
     };
   };

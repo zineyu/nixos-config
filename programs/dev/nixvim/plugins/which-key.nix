@@ -4,7 +4,6 @@
     settings = {
       # 弹窗风格：classic / modern / helix
       preset = "modern";
-      # 按键后多少毫秒弹出提示
       delay = 300;
       # 快捷键分组名（各插件 keymaps 里的 desc 会被自动收集，无需重复注册）
       spec = [

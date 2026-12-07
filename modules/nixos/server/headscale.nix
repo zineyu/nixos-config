@@ -70,7 +70,7 @@ in {
     };
   };
 
-  # tailnet 的唯一用户，幂等创建（用户已存在时跳过）。
+  # tailnet 的唯一用户，幂等创建。
   systemd.services.headscale-user-zine = {
     description = "Ensure headscale user 'zine' exists";
     after = ["headscale.service"];
@@ -86,7 +86,6 @@ in {
     '';
   };
 
-  # 状态快照：sqlite 在线备份 + noise 私钥（拉取侧的用户 timer 已移除）。
   systemd.services.headscale-backup = {
     description = "Snapshot headscale state (sqlite online backup + noise key)";
     after = ["headscale.service"];

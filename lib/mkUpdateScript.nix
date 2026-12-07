@@ -1,7 +1,4 @@
-# 生成基于 nix-update 的 `passthru.updateScript`（flake 属性、单平台）。
-#
-# 配方自己的 `src` 拉取、version 与 hash 改写都由 nix-update 完成，本 helper 只
-# 固化「必须从 flake 根目录运行」这一前提，并让简单配方共用同一个入口。
+# 生成基于 nix-update 的 `passthru.updateScript`。必须在 flake 根目录运行。
 {
   writeShellApplication,
   nix-update,

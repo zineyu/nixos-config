@@ -58,7 +58,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # pi 官方 flake（stable 分支），只取其中的 `packages.pi`。
+    # pi 官方 flake（stable 分支）。
     pi = {
       url = "github:earendil-works/pi/stable";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -144,12 +144,9 @@
           system,
           ...
         }: let
-          # 自定义包配方在 `pkgs/<name>/package.nix`，attr 名 = 目录名，
-          # 例如 pkgs/codegraph/package.nix → `codegraph`。
-          # 暴露为 flake packages，供 nix-update（update-pkgs.yml）、包目录内的
-          # update.sh（nix-update 依 meta.position 定位文件）与 `nix build .#<name>` 使用。
+          # 自定义包配方在 `pkgs/<name>/package.nix`，attr 名 = 目录名。
           # 唯一的例外是 pi 扩展 `pi-fff`：它的配方与 npm 源码树是同一个目录
-          # （`src = ./.`），搬走会把源码和配方拆开，因此随源码留在扩展目录下。
+          # （`src = ./.`），因此随源码留在扩展目录下。
           packageRoots = [
             ./pkgs
             ./programs/dev/pi/extensions
@@ -238,8 +235,6 @@
             })
             updatableRecipeNames;
         in {
-          # `nix run .#deploy -- .#<hostname>` 调用 deploy-rs CLI，
-          # 读取顶层 `deploy` 输出中的节点定义进行远程部署
           apps.deploy = {
             type = "app";
             program = pkgs.lib.getExe inputs.deploy-rs.packages.${system}.deploy-rs;

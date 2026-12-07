@@ -8,7 +8,6 @@
         keymap.preset = "super-tab";
 
         completion = {
-          # 补全函数/方法后自动补括号（与 nvim-autopairs 互补）
           accept.auto_brackets.enabled = true;
           documentation = {
             auto_show = true;
@@ -33,7 +32,6 @@
       };
     };
 
-    # snippet 引擎 + 常用片段集
     luasnip.enable = true;
     friendly-snippets.enable = true;
   };

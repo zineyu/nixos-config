@@ -1,27 +1,5 @@
-# Host Inventory（结构化主机注册表）。
-#
-# attr key 即 hostname。三条轴（platform / form / profile）之外还有三类信息：
-#   - system    构建平台（用哪条构建路径的 target，如 x86_64-linux）
-#   - platform  构建路径与运行平台：nixos / wsl / darwin
-#   - form      机器形态：vm / pc / server
-#   - profile   使用场景：work / personal
-#   - facts    机器**事实**：`gpu` 必填（缺失时 `mkHost` 在求值期 throw）。
-#   - tags      机器的**标签**：自由书写，说明这台机是什么（gui / docker / tailscale…）
-#   - userEnvironment    （可选）true 表示该 host 有 User Environment
-#   - homeStateVersion   （可选）Home Manager 兼容版本，默认 "26.05"
-#   - deploy             （可选）deploy-rs 远程部署元数据
-#
-# 这个文件是**唯一**的 host 差异来源：没有 import 列表，也没有"装哪些软件"的清单——
-# program 自己判断自己是否属于这台机。差异只走四条轴：标签 → tags，程度 → zine.* knob，
-# 硬件 → facts，平台/形态/场景 → platform / form / profile。模块判断 tag 一律用
-# host.hasTag "<tag>"，平台/形态/场景写 host.platform.<平台>、host.form.<形态>、
-# host.profile.<场景>；轴词表见 lib/host-axes.nix。
-#
-# 新增主机：
-#   1. 在此注册条目（远程主机补 deploy 段，并在 .sops.yaml 配置密钥）；
-#   2. 创建 hosts/<hostname>/default.nix，只写机器事实（引导器、硬件、系统服务参数）；
-#   3. 需要用户环境时置 userEnvironment = true，覆盖写在 hosts/<hostname>/home.nix
-#      （该文件可以不存在，也可以只写 zine.* knob）。
+# Host Inventory：hostname → 这台机器的差异。字段含义、轴与“新增主机”的流程见
+# AGENTS.md 与 GLOSSARY.md；主机名的唯一来源就是这里的 attr key。
 {
   tianxuan = {
     system = "x86_64-linux";
@@ -32,10 +10,8 @@
     userEnvironment = true;
 
     facts = {
-      # 双显卡（AMD APU + NVIDIA）；PRIME offload 的 PCI bus id 是硬件事实，由
-      # nvidia 模块读取。iGPU 的字段名跟 nixpkgs 选项走：这台是 AMD（Radeon 780M，
-      # 66:00.0 vendor 0x1002），写 amdgpuBusId；Intel iGPU 的机器才写 intelBusId，
-      # nixpkgs 靠这个字段决定 iGPU 走 amdgpu 还是 modesetting。
+      # 双显卡（AMD APU + NVIDIA）；bus id 的字段名跟 nixpkgs 选项走，
+      # 说明见 modules/nixos/hardware/nvidia.nix。
       gpu = {
         vendors = [
           "amd"
@@ -65,7 +41,6 @@
 
     tags = [
     ];
-    # 常驻服务器没有 User Environment（没有 hosts/aliyun-01/home.nix）。
     deploy = {
       enable = true;
       hostname = "aliyun-01";
