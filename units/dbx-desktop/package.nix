@@ -53,14 +53,14 @@ if stdenv.hostPlatform.isDarwin
 then
   stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "dbx-desktop";
-    version = "0.6.77-beta.20261201.1";
+    version = "0.6.78-beta.20261206.1";
     # 上游 release tag 与资产名中的版本可能不同（tag v0.6.65 对应资产
     # DBX_0.6.65-beta.20261103.1_arm64.app.tar.gz），故单独声明 tag。
-    releaseTag = "0.6.77";
+    releaseTag = "0.6.78";
 
     src = fetchurl {
       url = "https://github.com/t8y2/dbx/releases/download/v${finalAttrs.releaseTag}/DBX_${finalAttrs.version}_arm64.app.tar.gz";
-      hash = "sha256-5slJ0NipJm+CSlQM8icMs8fRCQvNPHLUEHBzAFmhjPg=";
+      hash = "sha256-o0aOzaIe+x40+FyG6yDtLFmf5V1i69EPvjRY7F/Ufgg=";
     };
 
     sourceRoot = ".";
@@ -89,14 +89,14 @@ then
 else
   rustPlatform.buildRustPackage (finalAttrs: {
     pname = "dbx-desktop";
-    version = "0.6.77-beta.20261201.1";
+    version = "0.6.78-beta.20261206.1";
 
     # 上游 release tag 对应的 commit；version/rev/hash 由本目录 update.sh 自动更新
     src = fetchFromGitHub {
       owner = "t8y2";
       repo = "dbx";
-      rev = "ab26781a58887bbcde31c4ca4fce6b98f7e9584e";
-      hash = "sha256-HwhxY16Dt2RY73AtvoA45ioPtUF4SS2c50hM2C5sGhY=";
+      rev = "70973975c39c33cc2a8757a8014c5c6168d899b5";
+      hash = "sha256-Y+6VL+08qMHSkr7nDmFxEUe2w3f6JsyW8felC9HbkcE=";
     };
 
     # 上游 packageManager 为 pnpm@10.34.x，其 package.json 里的 pnpm.overrides
@@ -110,7 +110,7 @@ else
       inherit (finalAttrs) pname version src;
       pnpm = pnpm_10;
       fetcherVersion = 4;
-      hash = "sha256-1brSXmpcb4ShGmn5vQxMloO+ebALa8ynPe4iKMcMBqA=";
+      hash = "sha256-hQyJQvIhZ7XsX4kOWvfbLbNJ0GM5IwMs338WRO6H1LM=";
     };
 
     # 上游 Cargo.lock 含 git 依赖（libsqlite3-hotbundle / mysql_common /
@@ -121,7 +121,7 @@ else
     # hash 失效时（本目录 update.sh 会自动重建）：
     #   nix build .#dbx-desktop.cargoDeps 2>&1 | grep 'got:'
     useFetchCargoVendor = true;
-    cargoHash = "sha256-K70EAbrMj8jZQfpI9YghVNB1b1NSLBC+7FQx2DyX8PA=";
+    cargoHash = "sha256-JhGqqoAdzn6hMLyo98pdZ7IEQzxKHcwVbABYVoCwVnw=";
 
     nativeBuildInputs = [
       nodejs_22
