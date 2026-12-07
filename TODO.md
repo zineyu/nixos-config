@@ -99,3 +99,13 @@
 - **怎么改**：用到哪个就从 `git show 5a8ff56:skills/<分类>/<name>/` 捞回来，按 pstack
   的扁平目录形态放进 `programs/dev/pi/extensions/pi-pstack/pstack/skills/`（并在
   `scripts/vendor.py` 里排除它，避免下次 vendor 冲掉），或作为 `skills.patch` 单独维护。
+
+## 桌面上的 pinentry 依赖合成器导入 WAYLAND_DISPLAY
+
+- **为什么**：`programs/misc/gnupg` 在 `gui` 标签的 host 上把 pinentry 换成 Qt 版，它
+  需要 `WAYLAND_DISPLAY` 出现在 gpg-agent（systemd user 服务）的环境里。WSL 上由该模块
+  写死 `wayland-0`，桌面上只能靠合成器自己 `systemctl --user import-environment`；
+  Umbriel 是否已导入，改这条时手上只有 WSL 机器，没法验证。
+- **怎么改**：在 tianxuan 上跑 `systemctl --user show-environment | grep WAYLAND_DISPLAY`。
+  若缺失，在 Umbriel 的会话启动里补 import-environment，或让 `programs.umbriel` 的模块
+  负责导入。

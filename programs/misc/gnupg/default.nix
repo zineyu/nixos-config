@@ -17,6 +17,17 @@
     then lib.escapeShellArgs config.systemd.user.services.sops-nix.Service.ExecStart
     else lib.escapeShellArg config.launchd.agents.sops-nix.config.Program;
 
+  # 图形化 pinentry 需要 DISPLAY 或 WAYLAND_DISPLAY 指向一个活着的合成器。WSL 的这两个
+  # 变量由 WSLg 注入登录 shell，从 SSH 进来或 Windows 侧关掉 WSLg 时 agent 的环境里没有
+  # 它们；此时 exec GUI 版只会失败，gpg 的签名与解密会整体不可用。分派脚本按运行时环境
+  # 选择：有端点就用 Qt 弹窗，没有就退回终端提示。
+  pinentryDispatch = pkgs.writeShellScriptBin "pinentry" ''
+    if [ -n "''${WAYLAND_DISPLAY:-}''${DISPLAY:-}" ]; then
+      exec ${pkgs.pinentry-qt}/bin/pinentry-qt "$@"
+    fi
+    exec ${pkgs.pinentry-curses}/bin/pinentry "$@"
+  '';
+
   importGnuPGPrivateKey = pkgs.writeShellScript "import-gnupg-private-key" ''
       set -eu
 
@@ -107,13 +118,25 @@ in {
       maxCacheTtl = 2592000;
       maxCacheTtlSsh = 2592000;
       sshKeys = [authKeygrip];
-      # 仓库里没有 gnome-keyring/Gcr，gnome3 版只会退化成 curses 并打一行
-      # “No Gcr System Prompter available” 告警；直接选 curses，配合下面登记的
-      # startup tty 就能在终端里输入口令。
+      # darwin 用系统钥匙串弹窗。Linux 桌面与 WSL 走图形化：gnome3 版要 gnome-keyring
+      # 提供 Gcr prompter（仓库里没有，选了只会退化成 curses 并打一行
+      # “No Gcr System Prompter available” 告警），所以桌面用 Qt 版，niri/Wayland 下原生。
+      # WSL 经 WSLg 显示，端点是否可达由 pinentryDispatch 在运行时判断。
+      # 其余 Linux（服务器）保持 curses，配合下面登记的 startup tty 在终端里输入口令。
       pinentry.package =
-        if pkgs.stdenv.hostPlatform.isDarwin
+        if host.platform.darwin
         then pkgs.pinentry_mac
+        else if host.hasTag "gui" || host.platform.wsl
+        then pinentryDispatch
         else pkgs.pinentry-curses;
+    };
+
+    # WSLg 把 Wayland/X11 端点以固定名字暴露给 WSL（wayland-0 / :0），但这两个变量只
+    # 注入登录 shell：systemd --user 那个 manager 的环境里没有它们，于是 agent 里起的
+    # pinentry 找不到显示。桌面上不能这样写死，那里 WAYLAND_DISPLAY 由合成器分配。
+    systemd.user.sessionVariables = lib.mkIf host.platform.wsl {
+      WAYLAND_DISPLAY = "wayland-0";
+      DISPLAY = ":0";
     };
 
     # gpg-agent 的 ssh 通道拿不到调用方的终端，签名前把 curses pinentry 当成
