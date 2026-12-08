@@ -10,12 +10,10 @@
 # Windows 二进制，只能在构建阶段当编译器用，不能拿来解析依赖。
 {
   lib,
+  pkgs,
   pkgsCross,
   rustPlatform,
   fetchFromGitHub,
-  writeShellApplication,
-  nix-update,
-  git,
 }: let
   crossPkgs = pkgsCross.mingw-msvcrt-x86_64;
 in
@@ -45,16 +43,10 @@ in
 
     # lock 由配方自带，故开启 --generate-lockfile：版本变化时 nix-update 用新源码
     # 重生 ./Cargo.lock（依赖集合变了会让 vendor 目录与 lock 对不上）。
-    passthru.updateScript =
-      import ../../lib/mkUpdateScript.nix
-      {
-        inherit writeShellApplication nix-update git lib;
-      }
-      {
-        name = "update-win32yank";
-        attr = "win32yank";
-        generateLockfile = true;
-      };
+    passthru.updateScript = import ../../lib/mkUpdateScript.nix pkgs {
+      attr = "win32yank";
+      generateLockfile = true;
+    };
 
     meta = {
       description = "Command-line access to the Windows clipboard (for WSL)";

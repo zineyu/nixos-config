@@ -1,10 +1,8 @@
 {
   lib,
+  pkgs,
   rustPlatform,
   fetchFromGitHub,
-  writeShellApplication,
-  nix-update,
-  git,
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "jj-bond";
@@ -19,16 +17,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-RNORw0xN3NByg2XrYQdvyMDd6QC3s8nc+YZYUYzLob8=";
 
-  passthru.updateScript =
-    import ../../lib/mkUpdateScript.nix
-    {
-      inherit writeShellApplication nix-update git lib;
-    }
-    {
-      name = "update-jj-bond";
-      attr = "jj-bond";
-      verifyCargoVendor = true;
-    };
+  passthru.updateScript = import ../../lib/mkUpdateScript.nix pkgs {
+    attr = "jj-bond";
+    verifyCargoVendor = true;
+  };
 
   meta = {
     description = "Jujutsu TUI";

@@ -8,10 +8,8 @@
 {
   buildGoModule,
   fetchFromGitHub,
-  git,
   lib,
-  nix-update,
-  writeShellApplication,
+  pkgs,
 }: let
   version = "unstable-2025-12-18";
 in
@@ -28,16 +26,10 @@ in
 
     vendorHash = "sha256-9q451BDi0QCa0+YZLa3m2ITlWV/gCqQTf24qlqZnOFQ=";
 
-    passthru.updateScript =
-      import ../../lib/mkUpdateScript.nix
-      {
-        inherit writeShellApplication nix-update git lib;
-      }
-      {
-        name = "update-luogo-checkin";
-        attr = "luogo-checkin";
-        extraArgs = ["--version=unstable"];
-      };
+    passthru.updateScript = import ../../lib/mkUpdateScript.nix pkgs {
+      attr = "luogo-checkin";
+      extraArgs = ["--version=unstable"];
+    };
 
     meta = {
       description = "Automated Luogu daily check-in";

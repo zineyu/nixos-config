@@ -1,5 +1,5 @@
 {
-  lib,
+  extraLibs,
   pkgs,
   ...
 }: {
@@ -7,25 +7,16 @@
   config = {
     home.packages = [pkgs.imv];
 
-    xdg.mimeApps = {
-      enable = true;
-
-      defaultApplications = {
-        "image/png" = lib.mkDefault "imv.desktop";
-        "image/jpeg" = lib.mkDefault "imv.desktop";
-        "image/gif" = lib.mkDefault "imv.desktop";
-        "image/webp" = lib.mkDefault "imv.desktop";
-        "image/bmp" = lib.mkDefault "imv.desktop";
-        "image/tiff" = lib.mkDefault "imv.desktop";
-      };
-      associations.added = {
-        "image/png" = lib.mkDefault "imv.desktop";
-        "image/jpeg" = lib.mkDefault "imv.desktop";
-        "image/gif" = lib.mkDefault "imv.desktop";
-        "image/webp" = lib.mkDefault "imv.desktop";
-        "image/bmp" = lib.mkDefault "imv.desktop";
-        "image/tiff" = lib.mkDefault "imv.desktop";
-      };
+    xdg.mimeApps = extraLibs.mimeDefaults {
+      app = "imv.desktop";
+      types = [
+        "image/png"
+        "image/jpeg"
+        "image/gif"
+        "image/webp"
+        "image/bmp"
+        "image/tiff"
+      ];
     };
   };
 }

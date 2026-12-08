@@ -1,12 +1,10 @@
 {
   lib,
+  pkgs,
   stdenvNoCC,
   fetchFromGitHub,
   resvg,
   clickgen,
-  writeShellApplication,
-  nix-update,
-  git,
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "breezex-cursor";
@@ -77,15 +75,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  passthru.updateScript =
-    import ../../lib/mkUpdateScript.nix
-    {
-      inherit writeShellApplication nix-update git lib;
-    }
-    {
-      name = "update-breezex-cursor";
-      attr = "breezex-cursor";
-    };
+  passthru.updateScript = import ../../lib/mkUpdateScript.nix pkgs {
+    attr = "breezex-cursor";
+  };
 
   meta = {
     description = "Extended KDE cursor theme";

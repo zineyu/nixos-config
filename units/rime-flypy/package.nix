@@ -1,10 +1,8 @@
 {
   lib,
+  pkgs,
   stdenvNoCC,
   fetchFromGitHub,
-  writeShellApplication,
-  nix-update,
-  git,
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "rime-flypy";
@@ -29,15 +27,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  passthru.updateScript =
-    import ../../lib/mkUpdateScript.nix
-    {
-      inherit writeShellApplication nix-update git lib;
-    }
-    {
-      name = "update-rime-flypy";
-      attr = "rime-flypy";
-    };
+  passthru.updateScript = import ../../lib/mkUpdateScript.nix pkgs {
+    attr = "rime-flypy";
+  };
 
   meta = {
     description = "小鹤音形 Rime 挂接 (flypy schema for Rime)";

@@ -1,5 +1,5 @@
 {
-  lib,
+  extraLibs,
   pkgs,
   ...
 }: {
@@ -7,15 +7,9 @@
   config = {
     home.packages = [pkgs.kdePackages.dolphin];
 
-    xdg.mimeApps = {
-      enable = true;
-
-      defaultApplications = {
-        "inode/directory" = lib.mkDefault "org.kde.dolphin.desktop";
-      };
-      associations.added = {
-        "inode/directory" = lib.mkDefault "org.kde.dolphin.desktop";
-      };
+    xdg.mimeApps = extraLibs.mimeDefaults {
+      app = "org.kde.dolphin.desktop";
+      types = ["inode/directory"];
     };
   };
 }

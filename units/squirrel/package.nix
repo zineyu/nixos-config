@@ -1,13 +1,11 @@
 {
   lib,
+  pkgs,
   stdenvNoCC,
   fetchurl,
   xar,
   cpio,
   gzip,
-  writeShellApplication,
-  nix-update,
-  git,
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "squirrel";
@@ -59,15 +57,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # Preserve the valid ad-hoc signature produced above.
   dontFixup = true;
 
-  passthru.updateScript =
-    import ../../lib/mkUpdateScript.nix
-    {
-      inherit writeShellApplication nix-update git lib;
-    }
-    {
-      name = "update-squirrel";
-      attr = "squirrel";
-    };
+  passthru.updateScript = import ../../lib/mkUpdateScript.nix pkgs {
+    attr = "squirrel";
+  };
 
   meta = {
     description = "Rime input method for macOS";

@@ -120,3 +120,21 @@
 - **怎么改**：二选一并写进 `GLOSSARY.md`。一是删掉两条轴，inventory 只留 `platform` 与
   `facts`；二是给它们一个真实消费者，例如 `deploy.nodes` 按 `form = "server"` 过滤，
   或 CI 矩阵按 `profile` 决定是否构建整机闭包。
+
+## units/zen-browser 声明了 mimeApps 却没开 enable
+
+- **为什么**：`units/zen-browser/user.nix` 写 `xdg.mimeApps.defaultApplications` 与
+  `associations.added`，但不设 `xdg.mimeApps.enable`，要靠另外五个 unit（dolphin / imv /
+  mpv / qbittorrent / zathura）里的 `enable = true` 才写出 `mimeapps.list`。
+  work-hp-laptop 与 macbook-air-01 只列 zen-browser、没有那五个 unit，这两台机上「浏览器
+  是默认程序」的声明不落地。
+- **怎么改**：把那段换成 `xdg.mimeApps = extraLibs.mimeDefaults {app = defaultBrowser; types = browserMimeTypes;};`
+  （helper 自带 `enable = true`），或在 zen-browser 里显式补 `xdg.mimeApps.enable = true`。
+
+## lint-structure.py 的 R1 文案指向已不存在的 host.hasTag
+
+- **为什么**：`scripts/lint-structure.py` 的文件头与 R1 报错都写「差异应写成
+  `host.hasTag "<tag>"`」，但 `lib/host-axes.nix` 里 `tags` 轴已经删掉，只剩
+  `platform` / `form` / `profile` 与 `facts`。文案把人指向一个求值期报 attribute missing 的写法。
+- **怎么改**：改 R1 的提示与 docstring，只留 `host.platform` / `host.form` / `host.profile`
+  / `host.facts`；`scripts/test-lint-structure.py` 里若有断言该文案，一并改。

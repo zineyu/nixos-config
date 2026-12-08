@@ -1,12 +1,10 @@
 # 生成基于 nix-update 的 `passthru.updateScript`。必须在 flake 根目录运行。
-{
-  writeShellApplication,
-  nix-update,
-  git,
-  lib,
-}: {
-  # updateScript 的名字，只影响 `nix run` 的报错信息。
-  name,
+#
+# 依赖从 pkgs 取：配方只写
+#   passthru.updateScript = import ../../lib/mkUpdateScript.nix pkgs {attr = "jj-bond";};
+# 不再重复 `inherit writeShellApplication nix-update git lib`，脚本名由 attr 推导成
+# `update-<attr>`。这个文件加参数时只改这里，不改每个配方。
+pkgs: {
   # flake 属性名（= 配方所在目录名），传给 `nix-update --flake`。
   attr,
   # 配方用 fetchCargoVendor（声明 `cargoHash`）时打开：nix-update 用
@@ -22,18 +20,19 @@
   # `--version=unstable`（版本号由提交日期推导）。
   extraArgs ? [],
 }:
-writeShellApplication {
-  inherit name;
+pkgs.writeShellApplication {
+  name = "update-${attr}";
   runtimeInputs = [
-    nix-update
-    git
+    pkgs.nix-update
+    pkgs.git
   ];
   # 需在 flake 根目录运行：nix-update 以 cwd 为 import path。
   text = let
+    inherit (pkgs) lib;
     updateArgs = ["--flake"] ++ extraArgs ++ lib.optional generateLockfile "--generate-lockfile";
   in
     ''
-      nix-update ${lib.escapeShellArgs updateArgs} ${attr} "$@"
+      nix-update ${lib.escapeShellArgs updateArgs} ${lib.escapeShellArg attr} "$@"
     ''
     + lib.optionalString verifyCargoVendor ''
       # cargoHash 校验：hash 未随上游 Cargo.lock 更新时在此失败。

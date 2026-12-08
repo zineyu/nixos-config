@@ -1,5 +1,5 @@
 {
-  lib,
+  extraLibs,
   pkgs,
   ...
 }: {
@@ -7,15 +7,9 @@
   config = {
     home.packages = [pkgs.zathura];
 
-    xdg.mimeApps = {
-      enable = true;
-
-      defaultApplications = {
-        "application/pdf" = lib.mkDefault "org.pwmt.zathura.desktop";
-      };
-      associations.added = {
-        "application/pdf" = lib.mkDefault "org.pwmt.zathura.desktop";
-      };
+    xdg.mimeApps = extraLibs.mimeDefaults {
+      app = "org.pwmt.zathura.desktop";
+      types = ["application/pdf"];
     };
   };
 }
