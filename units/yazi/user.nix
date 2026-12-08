@@ -8,10 +8,10 @@
   };
 in {
   config = {
+    # settings 和 keymap 不再写：yazi 自己是唯一来源，抄进来的默认值只会随
+    # nixpkgs 升级变成过期快照。只有 theme 里那一项 syntect_theme 是自己加的。
     programs.yazi = {
       enable = true;
-      settings = import ./settings.nix;
-      keymap = import ./keymap.nix;
       theme = import ./theme.nix;
     };
 
