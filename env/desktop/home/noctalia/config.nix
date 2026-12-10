@@ -71,7 +71,7 @@
     background_opacity = 0.8;
     font_scale = 0.95;
     margin_ends = "0%";
-    concave_edge_corners = true;
+    concave_edge_corners = false;
 
     start = [
       "launcher"

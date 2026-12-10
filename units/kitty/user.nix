@@ -31,7 +31,7 @@ in {
         {
           cursor_shape = "beam";
           cursor_trail = 1;
-          background_opacity = 0.88;
+          background_opacity = 0.93;
           window_margin_width = 5;
           confirm_os_window_close = 0;
           shell = "${config.programs.fish.package}/bin/fish";

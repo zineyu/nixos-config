@@ -21,6 +21,8 @@ in {
     autoEnable = true;
     flavor = "macchiato";
     accent = "blue";
+    # Plymouth 改用 adi1090x-plymouth-themes（rings），见 hosts/tianxuan/system.nix。
+    plymouth.enable = false;
   };
 
   stylix = {
