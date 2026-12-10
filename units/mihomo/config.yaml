@@ -158,13 +158,15 @@ proxy-groups:
     proxies:
       - bytevirt-auto
       - DIRECT
-  # 两个节点的传输层不同：Hysteria2 走 UDP，VLESS + Reality 走 TCP。
-  # 本机实测 UDP 吞吐是 TCP 的 2 到 7 倍，因此 fallback 组把 Hysteria2
-  # 排在 provider 文件的前面；它探活失败时自动改用 VLESS。
+  # 三个节点走三条不同路径：Hysteria2 走 UDP 直连，VLESS + Reality 走 TCP
+  # 直连，bytevirt-cdn 经 Cloudflare 回源。url-test 按探测延迟自动选择，
+  # 直连路径被干扰时能自动落到 CDN 节点，恢复后也会自己切回来。
   - name: bytevirt-auto
-    type: fallback
+    type: url-test
     url: https://www.gstatic.com/generate_204
     interval: 300
+    tolerance: 50
+    lazy: false
     use:
       - nodes
 redir-port: 7892

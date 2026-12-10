@@ -7,7 +7,7 @@
   shell = {
     time_format = "{:%H:%M}";
     date_format = "%A, %x";
-    font_family = "Noto Sans CJK SC";
+    font_family = "Inter";
     password_style = "random";
     clipboard_enabled = true;
     clipboard_keep_from_closed_apps = true;
@@ -74,10 +74,10 @@
   bar.main = {
     position = "top";
     thickness = 34;
-    background_opacity = 1.0;
+    background_opacity = 0.8;
     font_scale = 0.95;
     margin_ends = "0%";
-    concave_edge_corners = false;
+    concave_edge_corners = true;
 
     start = [
       "launcher"
@@ -108,7 +108,7 @@
   lockscreen = {
     enabled = true;
     lock_before_suspend = true;
-    blurred_desktop = false;
+    blurred_desktop = true;
     tint_intensity = 0.27;
   };
 
@@ -173,7 +173,7 @@
         background = false;
         background_opacity = 0.0;
         color = "on_hover";
-        shadow = false;
+        shadow = true;
       };
     };
   };

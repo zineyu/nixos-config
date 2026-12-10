@@ -11,8 +11,16 @@ in {
       rime-data
       rime-ice
       rime-flypy
+      catppuccin-fcitx5
       qt6Packages.fcitx5-configtool
       kdePackages.fcitx5-qt
     ];
+    fcitx5.settings.addons.classicui.globalSection = {
+      Theme = "catppuccin-macchiato-blue";
+      DarkTheme = "catppuccin-macchiato-blue";
+      UseDarkTheme = "True";
+      Font = "Inter 11";
+      PerScreenDPI = "True";
+    };
   };
 }
