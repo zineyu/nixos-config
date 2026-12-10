@@ -1,4 +1,8 @@
-{pkgs, ...}: let
+{
+  lib,
+  pkgs,
+  ...
+}: let
   breezex-cursor = pkgs.callPackage ../breezex-cursor/package.nix {};
 in {
   # XCursor 主题只对 Linux 图形会话有意义：macOS 的指针由系统管，Home Manager 的
@@ -9,12 +13,12 @@ in {
     home.packages = [breezex-cursor];
 
     home.pointerCursor = {
-      enable = true;
-      name = "BreezeX-Light";
-      package = breezex-cursor;
-      size = 24;
-      x11.enable = true;
-      gtk.enable = true;
+      enable = lib.mkDefault true;
+      name = lib.mkDefault "BreezeX-Light";
+      package = lib.mkDefault breezex-cursor;
+      size = lib.mkDefault 24;
+      x11.enable = lib.mkDefault true;
+      gtk.enable = lib.mkDefault true;
     };
   };
 }

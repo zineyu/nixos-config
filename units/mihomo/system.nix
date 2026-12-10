@@ -22,7 +22,8 @@ in {
   config = {
     sops.secrets.mihomo_proxies = {
       sopsFile = ../../secrets/mihomo.yaml;
-      format = "binary";
+      format = "yaml";
+      key = "data";
       # provider 文件在 LoadCredential 阶段读取，secret 轮换后必须重启服务。
       restartUnits = ["mihomo.service"];
     };

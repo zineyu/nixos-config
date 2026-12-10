@@ -1,4 +1,9 @@
-{pkgs, ...}: let
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
   # Catppuccin Macchiato syntax theme for yazi previews, referenced by
   # syntect_theme in theme.nix. Source: catppuccin/bat.
   catppuccin-macchiato-tmTheme = pkgs.fetchurl {
@@ -12,9 +17,11 @@ in {
     # nixpkgs 升级变成过期快照。只有 theme 里那一项 syntect_theme 是自己加的。
     programs.yazi = {
       enable = true;
-      theme = import ./theme.nix;
+      theme = lib.mkIf (!(config.catppuccin.yazi.enable or false)) (import ./theme.nix {inherit lib;});
     };
 
-    xdg.configFile."yazi/Catppuccin-macchiato.tmTheme".source = catppuccin-macchiato-tmTheme;
+    xdg.configFile."yazi/Catppuccin-macchiato.tmTheme" = lib.mkIf (!(config.catppuccin.yazi.enable or false)) {
+      source = catppuccin-macchiato-tmTheme;
+    };
   };
 }

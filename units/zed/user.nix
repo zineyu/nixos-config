@@ -1,4 +1,4 @@
-{...}: {
+{lib, ...}: {
   config = {
     programs.zed-editor = {
       enable = true;
@@ -53,9 +53,9 @@
           opencode.type = "registry";
         };
 
-        ui_font_family = ".ZedSans";
+        ui_font_family = lib.mkDefault ".ZedSans";
         restore_on_startup = "none";
-        buffer_font_family = "Maple Mono NF CN";
+        buffer_font_family = lib.mkDefault "Maple Mono NF CN";
         buffer_font_fallbacks = ["Hack Nerd Font Mono"];
         relative_line_numbers = "enabled";
         buffer_font_features = {
@@ -65,15 +65,15 @@
         };
         minimap.show = "auto";
         inlay_hints.enabled = true;
-        icon_theme = {
+        icon_theme = lib.mkDefault {
           mode = "light";
           light = "Material Icon Theme";
           dark = "Material Icon Theme";
         };
         vim_mode = true;
-        ui_font_size = 16;
-        buffer_font_size = 16;
-        theme = {
+        ui_font_size = lib.mkDefault 16;
+        buffer_font_size = lib.mkDefault 16;
+        theme = lib.mkDefault {
           mode = "dark";
           light = "One Light";
           dark = "One Dark Pro";

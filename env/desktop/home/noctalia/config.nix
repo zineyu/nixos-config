@@ -47,15 +47,9 @@
     };
   };
 
-  # 配色从壁纸生成（对应原来 DMS 的 matugen tonal-spot 动态主题），并把结果写成
-  # Umbriel 的 noctalia.toml：合成器的边框、概览、标签栏颜色跟着壁纸变。
-  # mode = auto 按 [location] 的日出日落切换明暗。
+  # theme.mode / source / custom 配色由 Stylix（catppuccin-macchiato）自动注入，
+  # 这里只保留内建 umbriel 模板，让合成器边框与焦点环继续跟随 Noctalia 配色。
   theme = {
-    mode = "auto";
-    source = "wallpaper";
-    wallpaper_scheme = "m3-tonal-spot";
-    community_palette = "Tokyo Night Storm";
-
     templates.builtin_ids = ["umbriel"];
   };
 

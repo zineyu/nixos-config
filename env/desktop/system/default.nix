@@ -15,5 +15,6 @@
     ./nixpak.nix
     ./packages.nix
     ./steam.nix
+    ./stylix.nix
   ];
 }

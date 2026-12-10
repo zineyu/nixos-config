@@ -12,20 +12,13 @@
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
   boot.consoleLogLevel = 3;
-  boot.initrd.verbose = false;
   boot.kernelParams = [
     "quiet"
     "rd.udev.log_level=3"
     "rd.systemd.show_status=auto"
   ];
 
-  boot.plymouth = {
-    enable = true;
-    theme = "catppuccin-macchiato";
-    themePackages = [
-      (pkgs.catppuccin-plymouth.override {variant = "macchiato";})
-    ];
-  };
+  boot.plymouth.enable = true;
 
   boot.loader.efi.canTouchEfiVariables = true;
   boot.loader.grub = {
@@ -33,7 +26,6 @@
     efiSupport = true;
     device = "nodev";
     configurationLimit = 20;
-    theme = pkgs.catppuccin-grub.override {flavor = "macchiato";};
   };
 
   # Caps Lock 的 tap-hold 重映射由 units/kanata/system.nix 统一处理

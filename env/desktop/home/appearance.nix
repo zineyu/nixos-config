@@ -1,40 +1,39 @@
-# 桌面外观统一：GTK 主题、Papirus 图标、全局光标与暗色偏好。
-#
-# 由 env/desktop/home/default.nix 的 scanPaths 自动导入。
-{pkgs, ...}: let
-  breezex-cursor = pkgs.callPackage ../../../units/breezex-cursor/package.nix {};
-in {
-  home.pointerCursor = {
-    package = breezex-cursor;
-    name = "BreezeX-Light";
-    size = 24;
-    gtk.enable = true;
-    x11.enable = true;
-  };
+# Home Manager 侧外观联动：catppuccin/nix 原生支持的项目优先交给 catppuccin，
+# 不支持的项目（Noctalia、Zen Browser、Qt、dconf 等）由 Stylix 自动配色。
+{inputs, ...}: {
+  imports = [inputs.catppuccin.homeModules.catppuccin];
 
-  gtk = {
+  catppuccin = {
     enable = true;
+    autoEnable = true;
+    flavor = "macchiato";
+    accent = "blue";
 
-    theme = {
-      package = pkgs.adw-gtk3;
-      name = "adw-gtk3-dark";
-    };
-
-    iconTheme = {
-      package = pkgs.papirus-icon-theme;
-      name = "Papirus-Dark";
-    };
-
-    font = {
-      name = "Inter";
-      size = 10;
-    };
-
-    gtk3.extraConfig.gtk-application-prefer-dark-theme = 1;
-    gtk4.extraConfig.gtk-application-prefer-dark-theme = 1;
+    # 光标保留 BreezeX-Light（由 Stylix 统一配置）。
+    cursors.enable = false;
+    # Thunderbird 未在 Nix 中声明 profile，关闭 catppuccin.thunderbird 避免断言失败。
+    thunderbird.enable = false;
   };
 
-  dconf.settings."org/gnome/desktop/interface" = {
-    color-scheme = "prefer-dark";
+  # 以下 target 已由 catppuccin/nix 原生接管，关闭对应的 Stylix target 以避免冲突。
+  stylix.targets = {
+    bat.enable = false;
+    btop.enable = false;
+    fcitx5.enable = false;
+    fish.enable = false;
+    fzf.enable = false;
+    gtk.enable = false;
+    kitty.enable = false;
+    lazygit.enable = false;
+    mpv.enable = false;
+    starship.enable = false;
+    vscode.enable = false;
+    yazi.enable = false;
+    zathura.enable = false;
+    zed.enable = false;
+    zellij.enable = false;
+
+    # 为 Zen Browser 指定默认 profile 以消除 Stylix 警告。
+    zen-browser.profileNames = ["f03mub95.Default (release)"];
   };
 }

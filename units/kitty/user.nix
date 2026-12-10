@@ -25,7 +25,7 @@ in {
         size = cfg.fontSize;
       };
 
-      themeFile = "Catppuccin-Macchiato";
+      themeFile = lib.mkDefault "Catppuccin-Macchiato";
 
       settings =
         {
