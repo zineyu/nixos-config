@@ -27,6 +27,7 @@
   "jj-bond"
   "just"
   "lazygit"
+  "media-tools"
   "nh"
   "nixvim"
   "pi"

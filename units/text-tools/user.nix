@@ -12,6 +12,7 @@
       jless
       jq
       yq-go # 命令名是 yq
+      duckdb
     ];
   };
 }

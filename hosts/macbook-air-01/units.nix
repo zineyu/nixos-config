@@ -30,6 +30,7 @@
   "kitty"
   "lazygit"
   "localsend"
+  "media-tools"
   "mihomo"
   "nh"
   "nixvim"

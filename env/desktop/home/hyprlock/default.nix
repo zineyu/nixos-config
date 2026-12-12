@@ -70,9 +70,6 @@ in {
           position = "0, 260";
           halign = "center";
           valign = "center";
-          shadow_passes = 2;
-          shadow_size = 3;
-          shadow_color = "rgb(17, 17, 27)";
         }
         # 时钟
         {
@@ -84,23 +81,17 @@ in {
           position = "0, 170";
           halign = "center";
           valign = "center";
-          shadow_passes = 2;
-          shadow_size = 4;
-          shadow_color = "rgb(17, 17, 27)";
         }
         # 用户名
         {
           monitor = "";
-          text = ''<span foreground="##$accentAlpha">󰌾</span>  $USER'';
+          text = ''<span foreground="##$accentAlpha"></span>  $USER'';
           color = "$subtext1";
           font_size = 15;
           font_family = "Inter";
           position = "0, -15";
           halign = "center";
           valign = "center";
-          shadow_passes = 1;
-          shadow_size = 2;
-          shadow_color = "rgb(17, 17, 27)";
         }
         # 底部状态（键盘布局 + 电池）
         {
@@ -112,9 +103,6 @@ in {
           position = "0, 32";
           halign = "center";
           valign = "bottom";
-          shadow_passes = 1;
-          shadow_size = 2;
-          shadow_color = "rgb(17, 17, 27)";
         }
       ];
 
@@ -140,9 +128,6 @@ in {
           position = "0, -70";
           halign = "center";
           valign = "center";
-          shadow_passes = 2;
-          shadow_size = 4;
-          shadow_color = "rgb(17, 17, 27)";
         }
       ];
     };

@@ -38,6 +38,7 @@
   "kitty"
   "lazygit"
   "localsend"
+  "media-tools"
   "mihomo"
   "mpv"
   "nh"

@@ -7,6 +7,7 @@
       hugo
       imagemagick
       pandoc
+      d2
     ];
   };
 }
