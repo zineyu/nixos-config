@@ -20,7 +20,7 @@ in {
     enable = true;
     autoEnable = true;
     flavor = "mocha";
-    accent = "blue";
+    accent = "lavender";
     # Plymouth 改用 adi1090x-plymouth-themes（rings），见 hosts/tianxuan/system.nix。
     plymouth.enable = false;
   };
