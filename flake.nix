@@ -1,5 +1,5 @@
 {
-  description = "Home Manager configuration for zine";
+  description = "NixOS, nix-darwin, and Home Manager configuration for zine";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

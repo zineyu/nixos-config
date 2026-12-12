@@ -1,5 +1,5 @@
 # 平台无关的 Home Manager 基础层：兼容版本与用户级服务。
-# 由 env/home/default.nix 广播，lib/mkSystem.nix 接入每个用户环境。
+# 由 lib/mkSystem.nix 直接接入每个用户环境。
 {extraLibs, ...}: {
   imports = extraLibs.scanPaths ./.;
 }

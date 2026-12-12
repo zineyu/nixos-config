@@ -1,30 +1,5 @@
-{pkgs, ...}: let
-  sharedNixSettings = import ../../lib/nix-settings.nix;
-in {
-  system.primaryUser = "zine";
-
-  users.knownUsers = ["zine"];
-
-  users.users.zine = {
-    name = "zine";
-    uid = 501;
-    home = "/Users/zine";
-    shell = pkgs.fish;
-  };
-
-  nix.settings =
-    sharedNixSettings
-    // {
-      trusted-users = ["zine"];
-    };
-
-  nixpkgs.config.allowUnfree = true;
-
+{pkgs, ...}: {
   fonts.packages = [pkgs.maple-mono.NF-CN];
-
-  # Let nix-darwin initialise its full environment before fish loads user
-  # configuration. This includes the Home Manager per-user profile in PATH.
-  programs.fish.enable = true;
 
   nix-homebrew = {
     enable = true;

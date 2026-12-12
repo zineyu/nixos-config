@@ -29,7 +29,7 @@
 
   # 子系统（desktop / server / wsl）同样列出即启用：hosts/<hostname>/envs.nix 是一个
   # 名称列表，按 env/<name>/<layer>/default.nix 取文件。基线（env/base）不在列表里，
-  # 由 env/nixos、env/home、env/darwin 三个入口广播。
+  # 由 mkSystem / mkDarwinSystem / mkHomeManagerModule 直接广播。
   envFiles = hostname: layer: let
     file = ../hosts/${hostname}/envs.nix;
   in
@@ -76,7 +76,7 @@
 
   # NixOS 与 nix-darwin 共享的 Home Manager 集成配置。
   #
-  # 列出即启用：env/home 只含基线，其余由 hosts/<hostname>/envs.nix 与 units.nix
+  # 列出即启用：env/base/home 只含基线，其余由 hosts/<hostname>/envs.nix 与 units.nix
   # 决定，host metadata 只提供内容需要的平台与硬件事实。
   #
   # 一台机器的一切都在 hosts/<hostname>/ 之下：system.nix 是系统事实，
@@ -100,7 +100,7 @@
     home-manager.sharedModules =
       [
         inputs.sops-nix.homeManagerModules.sops
-        ../env/home
+        ../env/base/home
       ]
       ++ envFiles hostname "home"
       ++ unitFiles hostname "user.nix";
@@ -137,8 +137,8 @@ in {
           # 主机名是 Host Inventory 的 attr key，不属于机器事实：在这里设一次，
           # hosts/<hostname>/system.nix 不再重复写 networking.hostName。
           {networking.hostName = hostname;}
-          # env/nixos 只无条件导入基线；子系统由 envs.nix 决定。
-          ../env/nixos
+          # env/base/nixos 只无条件导入基线；子系统由 envs.nix 决定。
+          ../env/base/nixos
         ]
         # 主机事实（system.nix 必有，hardware.nix 按需）。
         ++ hostFiles hostname
@@ -167,8 +167,8 @@ in {
           (mkHomeManagerModule hostname host)
           # 同 mkSystem：主机名只有 inventory.nix 一处来源。
           {networking.hostName = hostname;}
-          # env/darwin 只有基线；Darwin 目前没有子系统。
-          ../env/darwin
+          # env/base/darwin 只有基线；Darwin 目前没有子系统。
+          ../env/base/darwin
         ]
         ++ hostFiles hostname
         ++ unitFiles hostname "darwin.nix";

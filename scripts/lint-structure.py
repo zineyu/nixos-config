@@ -4,7 +4,7 @@
 与 alejandra / deadnix / statix 的分工：那三个管语法与死代码，这个管**结构**——
 每条规则对应的都是"差异被写到了错误的轴上"的具体失误。
 
-  R1  模块不得按主机名分支（host.name / hostname ==），一律走 host.hasTag /
+  R1  模块不得按主机名分支（host.name / hostname ==），一律走
       host.platform / host.form / host.profile / host.facts。
   R2  imports 不得引用 host metadata：门控写在模块体内，imports 保持无条件，
       这样每台主机都会求值每个模块，轴谓词的拼写错误在四台机上同时暴露。
