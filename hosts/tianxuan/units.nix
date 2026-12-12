@@ -32,7 +32,7 @@
   "jj"
   "jj-bond"
   "just"
-  "kanata"
+  "keyd"
   "kitty"
   "lazygit"
   "localsend"

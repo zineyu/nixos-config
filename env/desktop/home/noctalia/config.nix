@@ -100,16 +100,15 @@
   widget.media.hide_when_no_media = true;
 
   lockscreen = {
-    enabled = true;
-    lock_before_suspend = true;
+    enabled = false;
+    lock_before_suspend = false;
     blurred_desktop = true;
     tint_intensity = 0.27;
   };
 
-  # 锁屏上用 Noctalia 的登录框 + 时钟两个部件；位置是在设置里拖出来的，单位是
-  # eDP-2 的逻辑像素。
+  # 改用独立的 hyprlock + hypridle，关闭 Noctalia 内置锁屏部件。
   lockscreen_widgets = {
-    enabled = true;
+    enabled = false;
     widget_order = [
       "lockscreen-login-box@eDP-2"
       "lockscreen-widget-0000000000000001"
@@ -172,14 +171,15 @@
     };
   };
 
+  # 空闲锁屏与熄屏统一交由 hypridle 管理，避免与 hyprlock 冲突。
   idle.behavior = {
     lock = {
-      enabled = true;
+      enabled = false;
       timeout = 300;
       action = "lock";
     };
     screen-off = {
-      enabled = true;
+      enabled = false;
       timeout = 600;
       action = "screen_off";
     };

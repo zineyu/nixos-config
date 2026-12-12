@@ -1,4 +1,9 @@
-{pkgs, ...}: let
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
   breezex-cursor = pkgs.callPackage ../../../units/breezex-cursor/package.nix {};
   sddm-astronaut =
     (pkgs.sddm-astronaut.override {
@@ -24,21 +29,29 @@
 in {
   services.libinput.enable = true;
 
-  # 登录界面：SDDM（Wayland 后端）+ sddm-astronaut-theme。
-  services.displayManager.sddm = {
-    enable = true;
-    package = pkgs.kdePackages.sddm;
-    wayland.enable = true;
-    theme = "sddm-astronaut-theme";
-    extraPackages = with pkgs; [
-      kdePackages.qtmultimedia
-      kdePackages.qtsvg
-      kdePackages.qtvirtualkeyboard
-      sddm-astronaut
-    ];
-    settings.Theme = {
-      CursorTheme = "BreezeX-Light";
-      CursorSize = 24;
+  # 登录界面：开启自动登录直接进入 Umbriel，再由 noctalia-autolock 立即锁屏；
+  # 保留 SDDM（Wayland 后端）作为注销或锁屏失败退出会话时的兜底登录界面。
+  services.displayManager = {
+    defaultSession = "umbriel";
+    autoLogin = {
+      enable = true;
+      user = "zine";
+    };
+    sddm = {
+      enable = true;
+      package = pkgs.kdePackages.sddm;
+      wayland.enable = true;
+      theme = "sddm-astronaut-theme";
+      extraPackages = with pkgs; [
+        kdePackages.qtmultimedia
+        kdePackages.qtsvg
+        kdePackages.qtvirtualkeyboard
+        sddm-astronaut
+      ];
+      settings.Theme = {
+        CursorTheme = "BreezeX-Light";
+        CursorSize = 24;
+      };
     };
   };
 
@@ -61,6 +74,32 @@ in {
     systemd = {
       enable = true;
       target = "umbriel-session.target";
+    };
+  };
+
+  # 启用系统级 hyprlock 支持（提供 /etc/pam.d/hyprlock 认证规则）。
+  programs.hyprlock.enable = true;
+
+  # 自动登录进桌面后立即通过 hyprlock 锁屏；若锁屏启动失败或异常退出则停止会话
+  # （SDDM 默认 Relogin=false，会安全退回登录界面而不会死循环）。
+  systemd.user.services.hyprlock-autolock = {
+    description = "Lock session with hyprlock immediately after auto-login";
+    after = ["umbriel.service"];
+    partOf = ["umbriel-session.target"];
+    wantedBy = ["umbriel-session.target"];
+    restartIfChanged = false;
+    serviceConfig = {
+      Type = "simple";
+      Restart = "no";
+      ExecStart = lib.getExe (pkgs.writeShellApplication {
+        name = "hyprlock-autolock";
+        text = ''
+          if ! ${lib.getExe config.programs.hyprlock.package}; then
+            ${pkgs.systemd}/bin/systemctl --user stop umbriel-session.target
+            exit 1
+          fi
+        '';
+      });
     };
   };
 

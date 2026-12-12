@@ -23,6 +23,7 @@
     fish.enable = false;
     fzf.enable = false;
     gtk.enable = false;
+    hyprlock.enable = false;
     kitty.enable = false;
     lazygit.enable = false;
     mpv.enable = false;
