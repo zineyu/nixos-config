@@ -1,5 +1,4 @@
 {
-  config,
   lib,
   pkgs,
   vars,
@@ -17,16 +16,6 @@
     defaultSopsFile = ../../secrets/aliyun-01.yaml;
     defaultSopsFormat = "yaml";
     age.sshKeyPaths = ["/etc/ssh/ssh_host_ed25519_key"];
-    secrets.luogo_checkin = {
-      owner = "luogo_checkin";
-      group = "luogo_checkin";
-      mode = "0400";
-    };
-  };
-
-  services.luogo_checkin = {
-    enable = true;
-    environmentFile = config.sops.secrets.luogo_checkin.path;
   };
 
   # Workaround for https://github.com/NixOS/nix/issues/8502

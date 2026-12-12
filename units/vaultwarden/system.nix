@@ -23,6 +23,18 @@ in {
     };
   };
 
+  services.nginx.virtualHosts.${domain}.enableACME = true;
+
+  services.postgresql = {
+    ensureDatabases = ["vaultwarden"];
+    ensureUsers = [
+      {
+        name = "vaultwarden";
+        ensureDBOwnership = true;
+      }
+    ];
+  };
+
   systemd.services.vaultwarden = {
     after = ["postgresql.target"];
     requires = ["postgresql.target"];

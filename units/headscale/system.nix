@@ -9,6 +9,11 @@
   baseDomain = "ts.zineyu.cn";
   port = 8085;
 in {
+  imports = [./headplane.nix];
+
+  # Headscale 内嵌 STUN（NAT 打洞用）
+  networking.firewall.allowedUDPPorts = [3478];
+
   # Headscale 自托管控制面。
   #
   # 节点接入采用双重授权模型：

@@ -3,5 +3,5 @@
 # 成立的前提是 mkSystem（lib/mkSystem.nix）始终把 Home Manager 作为 NixOS
 # 模块集成并启用 useGlobalPkgs；若将来独立使用 Home Manager 需同步迁移该 overlay。
 {inputs, ...}: {
-  nixpkgs.overlays = [(import ../../../overlays/nixpaks.nix {inherit inputs;})];
+  nixpkgs.overlays = [(import ../../overlays/nixpaks.nix {inherit inputs;})];
 }

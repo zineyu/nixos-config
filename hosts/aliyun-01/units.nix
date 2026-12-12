@@ -5,6 +5,11 @@
 # 不存在就跳过。配方（package.nix）不是模块，由引用它的模块按路径调用，
 # 不出现在这个列表里。
 [
+  "atuin"
+  "gotify"
+  "headscale"
+  "luogo-checkin"
   "sshd"
   "tailscale"
+  "vaultwarden"
 ]

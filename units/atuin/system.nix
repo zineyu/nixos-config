@@ -2,7 +2,7 @@
   domain = "atuin.zineyu.cn";
   port = 8888;
 in {
-  # 数据库复用 postgresql.nix 声明的实例（unix socket + peer 认证），
+  # 数据库复用 env/server/system/postgresql.nix 声明的实例（unix socket + peer 认证），
   # database.createLocally 默认会追加 atuin 用户与数据库。
   services.atuin = {
     enable = true;
