@@ -26,6 +26,7 @@
     hyprlock.enable = false;
     kitty.enable = false;
     lazygit.enable = false;
+    # mpv 由 uosc 写自己的配色（units/mpv），stylix 和 catppuccin 都不接管。
     mpv.enable = false;
     starship.enable = false;
     vscode.enable = false;
