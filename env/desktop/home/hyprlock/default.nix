@@ -83,7 +83,7 @@ in {
             color = "$subtext1";
             font_size = scale 20;
             font_family = "Inter";
-            position = "0, 260";
+            position = "0, ${toString (scale 260)}";
             halign = "center";
             valign = "center";
           }
@@ -94,7 +94,7 @@ in {
             color = "$text";
             font_size = scale 108;
             font_family = "Inter Bold";
-            position = "0, 170";
+            position = "0, ${toString (scale 170)}";
             halign = "center";
             valign = "center";
           }
@@ -105,7 +105,7 @@ in {
             color = "$subtext1";
             font_size = scale 15;
             font_family = "Inter";
-            position = "0, -15";
+            position = "0, ${toString (scale (-15))}";
             halign = "center";
             valign = "center";
           }
@@ -116,7 +116,7 @@ in {
             color = "$subtext0";
             font_size = scale 13;
             font_family = "Maple Mono NF CN";
-            position = "0, 32";
+            position = "0, ${toString (scale 32)}";
             halign = "center";
             valign = "bottom";
           }
@@ -125,7 +125,7 @@ in {
         input-field = [
           {
             monitor = "";
-            size = "320, 48";
+            size = "${toString (scale 320)}, ${toString (scale 48)}";
             rounding = 12;
             outline_thickness = 2;
             dots_size = 0.24;
@@ -141,7 +141,7 @@ in {
             fail_color = "$red";
             capslock_color = "$yellow";
             fail_text = "<i>$FAIL <b>($ATTEMPTS)</b></i>";
-            position = "0, -70";
+            position = "0, ${toString (scale (-70))}";
             halign = "center";
             valign = "center";
           }
