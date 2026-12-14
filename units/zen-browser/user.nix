@@ -43,12 +43,13 @@
     };
   };
 
-  stableZenUnwrapped = let
+  zenUnwrapped = let
     sources = builtins.fromJSON (builtins.readFile "${inputs.zen-browser}/sources.json");
     system = pkgs.stdenv.hostPlatform.system;
   in
     pkgs.callPackage "${inputs.zen-browser}/package.nix" {
       name = "stable";
+      # beta 变体是有意选择；包名与 desktop 文件沿用 stable。
       variant = sources.variants.beta.${system};
       applicationName = "Zen Browser";
       icon = "zen-browser";
@@ -81,7 +82,7 @@ in {
       programs.zen-browser = {
         enable = true;
         setAsDefaultBrowser = false;
-        unwrappedPackage = stableZenUnwrapped;
+        unwrappedPackage = zenUnwrapped;
         policies = zenPolicies;
 
         profiles."f03mub95.Default (release)" = {
