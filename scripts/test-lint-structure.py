@@ -35,11 +35,11 @@ CASES = [
   lib,
   ...
 }: let
-  gui = host.hasTag "gui";
+  linux = host.platform.linux;
 in {
   imports = [./leaf.nix];
 
-  config = lib.mkIf gui {
+  config = lib.mkIf linux {
     example.enable = true;
   };
 
@@ -86,7 +86,7 @@ in {
         "files": {
             "units/example/user.nix": """\
 {host, lib, ...}: {
-  imports = lib.optionals (host.hasTag "gui") [./leaf.nix];
+  imports = lib.optionals (host.platform.linux) [./leaf.nix];
 }
 """
         },
@@ -98,9 +98,9 @@ in {
         "files": {
             "units/example/user.nix": """\
 {host, lib, ...}: let
-  gui = host.hasTag "gui";
+  linux = host.platform.linux;
 in {
-  imports = lib.optionals gui [./leaf.nix];
+  imports = lib.optionals linux [./leaf.nix];
 }
 """
         },
@@ -113,7 +113,7 @@ in {
             "units/example/user.nix": """\
 {host, lib, ...}: {
   # lint-allow-imports-gate: 第三方模块的 option 无法在模块体内关闭。
-  imports = lib.optionals (host.hasTag "gui") [./leaf.nix];
+  imports = lib.optionals (host.platform.linux) [./leaf.nix];
 }
 """
         },
@@ -127,7 +127,7 @@ in {
 {host, lib, ...}:
 # lint-allow-imports-gate: 这条注释离 imports 太远。
 {
-  imports = lib.optionals (host.hasTag "gui") [./leaf.nix];
+  imports = lib.optionals (host.platform.linux) [./leaf.nix];
 }
 """
         },

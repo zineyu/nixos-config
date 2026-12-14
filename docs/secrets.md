@@ -106,7 +106,7 @@ Overlay 网络已由 WireGuard 切换为自托管 Headscale tailnet。tailnet �
 
   手机在 Tailscale App 中将 control server 设为 `https://hs.zineyu.cn`，登录后同样在服务器上 `headscale nodes register` 批准。
 
-Headscale 自身的状态（`/var/lib/headscale` 的 SQLite 与 noise 私钥）**丢失会导致全网节点需要重新注册**，因此有每日状态快照（见 `env/server/headscale.nix` 的 `headscale-backup` timer），恢复步骤见 `headscale.nix` 头部注释的 runbook。
+Headscale 自身的状态（`/var/lib/headscale` 的 SQLite 与 noise 私钥）**丢失会导致全网节点需要重新注册**，因此有每日状态快照（见 `units/headscale/system.nix` 的 `headscale-backup` timer），恢复步骤见该文件头部注释的 runbook。
 
 ## 新增一台 host
 

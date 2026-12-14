@@ -107,9 +107,9 @@ one file and needs nothing from siblings is a Unit, not a subsystem.
 _Avoid_: DE, platform config, host layer, module tree.
 
 **Base Layer**:
-`env/base/`, the ungated baseline per module system: `nixos/` (docker, i18n, nix, packages,
-users), `home/` (the state version, `programs.home-manager.enable`), `darwin/` (nix,
-nix-index, sops). `lib/mkSystem.nix` adds `env/base/home` to every User Environment and
+`env/base/`, the ungated baseline per module system: `nixos/` (docker, i18n, nix, nix-index,
+packages, users), `home/` (the state version, `programs.home-manager.enable`), `darwin/` (nix,
+nix-index, sops, users). `lib/mkSystem.nix` adds `env/base/home` to every User Environment and
 `env/base/nixos` / `env/base/darwin` to every system. It is the one thing a host never lists.
 _Avoid_: common home, shared user layer, `modules/home`.
 

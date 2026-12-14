@@ -217,7 +217,7 @@ def check_hostname_branches(root: Path) -> None:
                     path,
                     file.line(select),
                     "R1",
-                    "模块按主机名分支；差异应写成 host.hasTag \"<tag>\"（描述）、host.{platform,form,profile}（轴）或 zine.* knob（程度）",
+                    "模块按主机名分支；差异应写成 host.{platform,form,profile}（轴）、host.facts（硬件事实）或 zine.* knob（程度）",
                 )
         for binary in file.nodes("binary_expression"):
             operator = file.text(binary.child_by_field_name("operator"))
@@ -232,7 +232,7 @@ def check_hostname_branches(root: Path) -> None:
                         path,
                         file.line(binary),
                         "R1",
-                        "模块按主机名分支；差异应写成 host.hasTag \"<tag>\"、host.{platform,form,profile} 或 zine.* knob",
+                        "模块按主机名分支；差异应写成 host.{platform,form,profile}、host.facts 或 zine.* knob",
                     )
 
 
@@ -273,7 +273,7 @@ def check_machine_files(root: Path) -> None:
                     path,
                     file.line(binding),
                     "R3",
-                    f"Machine File 写了 `{name}`；只允许 zine.* knob（软件归属看 host 的标签，参数走 knob）",
+                    f"Machine File 写了 `{name}`；只允许 zine.* knob（软件归属写在 hosts/<hostname>/units.nix，参数走 knob）",
                 )
 
 

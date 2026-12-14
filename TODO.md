@@ -68,11 +68,11 @@
   `units/kitty` 链进配置目录的 `dank-tabs.conf`/`dank-theme.conf` 没有被
   `include`，且配色与 `themeFile = "Catppuccin-Macchiato"` 冲突；要不要启用它们取决
   于想用哪套配色，不是纯清理。
-  `units/codegraph/update.sh` 维护 4 个平台的 hash，但 CI 只验证 x86_64-linux，
-  darwin 与 arm64 的坏 hash 会静默合入。
+  `units/codegraph/update.sh` 维护 4 个平台的 hash，CI 的构建矩阵只有
+  x86_64-linux 与 aarch64-darwin，另外两个平台的坏 hash 会静默合入。
 - **怎么改**：kitty 二选一（删掉两个文件，或在 `settings` 里 `include` 并换掉 themeFile）；
-  codegraph 给 darwin-arm64 加一条 CI 构建（macos runner），或把 `meta.platforms` 收窄
-  到实际验证的两个平台。
+  codegraph 把 `meta.platforms` 收窄到 CI 实际验证的 x86_64-linux 与 aarch64-darwin，
+  或给 x86_64-darwin、aarch64-linux 补构建。
 
 ## pi-pstack：statechart 的自测语料没有依赖
 
@@ -126,15 +126,7 @@
 - **为什么**：`units/zen-browser/user.nix` 写 `xdg.mimeApps.defaultApplications` 与
   `associations.added`，但不设 `xdg.mimeApps.enable`，要靠另外五个 unit（dolphin / imv /
   mpv / qbittorrent / zathura）里的 `enable = true` 才写出 `mimeapps.list`。
-  work-hp-laptop 与 macbook-air-01 只列 zen-browser、没有那五个 unit，这两台机上「浏览器
-  是默认程序」的声明不落地。
+  现在只有 macbook-air-01 列 zen-browser，而 macOS 上 `xdg.mimeApps` 不生效；将来有
+  Linux 主机只列 zen-browser 时「浏览器是默认程序」的声明不会落地。
 - **怎么改**：把那段换成 `xdg.mimeApps = extraLibs.mimeDefaults {app = defaultBrowser; types = browserMimeTypes;};`
   （helper 自带 `enable = true`），或在 zen-browser 里显式补 `xdg.mimeApps.enable = true`。
-
-## lint-structure.py 的 R1 文案指向已不存在的 host.hasTag
-
-- **为什么**：`scripts/lint-structure.py` 的文件头与 R1 报错都写「差异应写成
-  `host.hasTag "<tag>"`」，但 `lib/host-axes.nix` 里 `tags` 轴已经删掉，只剩
-  `platform` / `form` / `profile` 与 `facts`。文案把人指向一个求值期报 attribute missing 的写法。
-- **怎么改**：改 R1 的提示与 docstring，只留 `host.platform` / `host.form` / `host.profile`
-  / `host.facts`；`scripts/test-lint-structure.py` 里若有断言该文案，一并改。
