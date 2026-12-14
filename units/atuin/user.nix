@@ -12,7 +12,6 @@
       enable = true;
       enableFishIntegration = true;
       settings = {
-        # 自托管同步服务器（aliyun-01，见 units/atuin-server/system.nix）
         sync_address = "https://atuin.zineyu.cn";
         filter_mode = "session";
         keymap_mode = "vim-insert";

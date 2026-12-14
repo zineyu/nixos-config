@@ -18,7 +18,6 @@ in
       imagemagick
       resvg
     ];
-    # 只拉一张固定 hash 的 NixOS 徽标 SVG，没有可追踪的上游版本。
     passthru.noUpstream = true;
   } ''
     themeDir="$out/share/plymouth/themes/${themeName}"
