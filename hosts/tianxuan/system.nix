@@ -19,7 +19,7 @@
     enable = true;
     theme = "nixos-macchiato";
     themePackages = [
-      (pkgs.callPackage ./plymouth-theme.nix {})
+      (pkgs.callPackage ../../units/plymouth-theme/package.nix {})
     ];
   };
 
