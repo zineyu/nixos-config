@@ -43,8 +43,8 @@ written in that host's own directory, never inferred from metadata.
 | `inventory.nix` | Host Inventory: `system`, `platform` (nixos/wsl/darwin), `form` (vm/pc/server), `profile` (work/personal), `facts` (required: `gpu`), `userEnvironment`, optional `homeStateVersion`, optional `deploy`. Metadata only; it no longer selects software. |
 | `hosts/<hostname>/units.nix` | The units this host runs, by name. Listed = enabled. |
 | `hosts/<hostname>/envs.nix` | Optional: the subsystems this host opts into (`desktop`, `server`, `wsl`). Absent means none. |
-| `hosts/<hostname>/system.nix` | Machine facts only: boot loader, kernel, timezone, secret wiring. Imports `hardware.nix` when the platform generated one; never module trees. |
-| `hosts/<hostname>/hardware.nix` | Optional: the `nixos-generate-config` output. Present only where the platform produces one. |
+| `hosts/<hostname>/system.nix` | Machine facts only: boot loader, kernel, timezone, secret wiring. Never module trees. |
+| `hosts/<hostname>/hardware.nix` | Optional: the `nixos-generate-config` output, picked up automatically by `lib/mkSystem.nix`. Present only where the platform produces one. |
 | `hosts/<hostname>/knobs.nix` | Optional Machine File: `zine.*` knob assignments only. Most hosts have none. |
 | `env/base/{nixos,home,darwin}/` | The broadcast baseline per module system: NixOS baseline, Home Manager baseline (state version), Darwin baseline. Every host of that platform gets it. |
 | `env/<name>/{system,home}/default.nix` | An Env Subsystem: a host-level bundle whose leaves share options (`desktop`, `server`, `wsl`). Opt-in through `hosts/<hostname>/envs.nix`. |

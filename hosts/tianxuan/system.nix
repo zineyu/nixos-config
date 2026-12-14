@@ -1,8 +1,4 @@
 {pkgs, ...}: {
-  imports = [
-    ./hardware.nix
-  ];
-
   time.timeZone = "Asia/Shanghai";
 
   # System activation runs before /home is mounted, so keep the system copy
