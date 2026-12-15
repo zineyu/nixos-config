@@ -25,6 +25,9 @@
   ];
   system.stateVersion = "26.11";
 
+  # 公网服务器：允许非 Tailscale 网段经密钥登录（仍禁用密码，见 units/sshd/system.nix）。
+  zine.services.sshd.tailscaleOnly = false;
+
   # Workaround: dbus-broker (system and user) reloads/restarts during deploy-rs
   # activation break the D-Bus bus and cause the deployment to fail. Ignore all
   # unit changes at switch time; the bus will be updated on the next reboot.
