@@ -17,8 +17,10 @@
     then lib.escapeShellArgs config.systemd.user.services.sops-nix.Service.ExecStart
     else lib.escapeShellArg config.launchd.agents.sops-nix.config.Program;
 
+  pinentryW32 = pkgs.callPackage ../pinentry-w32/package.nix {};
+
   # 图形化 pinentry 需要 DISPLAY 或 WAYLAND_DISPLAY 指向一个活着的合成器。即使变量非空，
-  # 端点也可能已不可达（例如 WSLg 崩溃残留死 socket、合成器已退出或 SSH 继承了过期变量），
+  # 端点也可能已不可达（例如合成器已退出或 SSH 继承了过期变量），
   # 此时直接 exec GUI 版只会崩溃并导致签名与解密整体不可用。分派脚本先用无害的 BYE 探测
   # pinentry-qt 能否初始化显示，失败则回退到终端 curses。
   pinentryDispatch = pkgs.writeShellScriptBin "pinentry" ''
@@ -121,14 +123,16 @@ in {
       maxCacheTtl = 2592000;
       maxCacheTtlSsh = 2592000;
       sshKeys = [authKeygrip];
-      # darwin 用系统钥匙串弹窗。Linux 桌面与 WSL 走图形化：gnome3 版要 gnome-keyring
-      # 提供 Gcr prompter（仓库里没有，选了只会退化成 curses 并打一行
-      # “No Gcr System Prompter available” 告警），所以桌面用 Qt 版，niri/Wayland 下原生。
-      # WSL 经 WSLg 显示，端点是否可达由 pinentryDispatch 在运行时判断。
-      # 其余 Linux（服务器）保持 curses，配合下面登记的 startup tty 在终端里输入口令。
+      # darwin 用系统钥匙串弹窗。WSL 走交叉编译的 Windows 原生 pinentry-w32.exe
+      # （通过 WSL interop 直接拉起），不依赖 WSLg。Linux 桌面走 Qt 版（niri/Wayland
+      # 下原生，gnome3 版要 gnome-keyring 提供的 Gcr prompter，仓库里没有），
+      # 端点是否可达由 pinentryDispatch 在运行时判断；其余 Linux（服务器）自动回退到
+      # curses，配合下面登记的 startup tty 在终端里输入口令。
       pinentry.package =
         if host.platform.darwin
         then pkgs.pinentry_mac
+        else if host.platform.wsl
+        then pinentryW32
         else if host.platform.linux
         then pinentryDispatch
         else pkgs.pinentry-curses;
@@ -139,37 +143,21 @@ in {
     # jj git push 就停在 Permission denied (publickey)）。下面在可能用到 agent 的
     # 命令执行前，把当前终端登记成 agent 的 startup tty，口令提示才会落在该终端；
     # 缓存有效期内不再询问。
-    xdg.configFile = lib.mkIf host.platform.linux (
-      {
-        "fish/conf.d/gpg-agent-tty.fish".text = ''
-          function __gpg_agent_update_tty --on-event fish_preexec
-              string match -qr '^\s*(git|jj|ssh|scp|sftp|rsync|gpg)\b' -- $argv[1]; or return
+    xdg.configFile = lib.mkIf host.platform.linux {
+      "fish/conf.d/gpg-agent-tty.fish".text = ''
+        function __gpg_agent_update_tty --on-event fish_preexec
+            string match -qr '^\s*(git|jj|ssh|scp|sftp|rsync|gpg)\b' -- $argv[1]; or return
 
-              set -l ttyname (command tty 2>/dev/null)
-              test "$ttyname" != "not a tty" -a -n "$ttyname"; or set ttyname $GPG_TTY
-              test -n "$ttyname"; or return
-              test "$ttyname" != "not a tty"; or return
+            set -l ttyname (command tty 2>/dev/null)
+            test "$ttyname" != "not a tty" -a -n "$ttyname"; or set ttyname $GPG_TTY
+            test -n "$ttyname"; or return
+            test "$ttyname" != "not a tty"; or return
 
-              set -gx GPG_TTY $ttyname
-              command gpg-connect-agent UPDATESTARTUPTTY /bye >/dev/null 2>&1
-          end
-        '';
-      }
-      # WSLg 把 Wayland/X11 端点注入登录 shell，但不导入 systemd --user；仅在交互 shell
-      # 里实际存在非空变量时按需导入，避免静态写死导致未开 WSLg 或 SSH 会话误判。
-      // lib.optionalAttrs host.platform.wsl {
-        "fish/conf.d/wsl-display.fish".text = ''
-          if status is-interactive
-              set -l display_vars
-              test -n "$WAYLAND_DISPLAY"; and set -a display_vars WAYLAND_DISPLAY
-              test -n "$DISPLAY"; and set -a display_vars DISPLAY
-              if test (count $display_vars) -gt 0
-                  ${systemctl} --user import-environment $display_vars >/dev/null 2>&1
-              end
-          end
-        '';
-      }
-    );
+            set -gx GPG_TTY $ttyname
+            command gpg-connect-agent UPDATESTARTUPTTY /bye >/dev/null 2>&1
+        end
+      '';
+    };
 
     programs.ssh = {
       enableDefaultConfig = false;
