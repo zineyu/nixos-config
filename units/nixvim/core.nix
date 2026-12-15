@@ -43,7 +43,6 @@ in {
       settings = {
         flavour = "macchiato";
         integrations = {
-          alpha = true;
           blink_cmp = true;
           bufferline = true;
           gitsigns = true;
@@ -56,6 +55,7 @@ in {
           notify = true;
           rainbow_delimiters = true;
           render_markdown = true;
+          snacks.enabled = true;
           telescope.enabled = true;
           treesitter = true;
           treesitter_context = true;
