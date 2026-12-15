@@ -94,10 +94,6 @@ table:
 update:
     ./scripts/update-flake.sh
 
-# Deploy a remote host via deploy-rs
-deploy host:
-    nix run .#deploy -- .#{{host}}
-
 # Build a host's system closure and push it to the zineyu cachix cache.
 # Reads the auth token from sops-encrypted secrets/cachix.yaml; create it once
 # with `just cachix-token` (content: `auth_token: <token>`).

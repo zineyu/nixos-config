@@ -33,11 +33,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    deploy-rs = {
-      url = "github:serokell/deploy-rs";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     # 预构建的 nix-index 数据库（每周更新）：comma 与 command-not-found 都从这里取库。
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
@@ -102,7 +97,6 @@
 
         nixosHosts = inputs.nixpkgs.lib.filterAttrs (_: isNixosHost) hosts;
         darwinHosts = inputs.nixpkgs.lib.filterAttrs (_: isDarwinHost) hosts;
-        deployHosts = inputs.nixpkgs.lib.filterAttrs (_: host: host.deploy.enable or false) hosts;
 
         nixosConfigurations = inputs.nixpkgs.lib.mapAttrs mkSystem nixosHosts;
         darwinConfigurations = inputs.nixpkgs.lib.mapAttrs mkDarwinSystem darwinHosts;
@@ -127,8 +121,8 @@
 
         # CI 的单点构建目标（build.yml 的一条腿跑一次 nix-fast-build）：本系统的
         # 整机闭包、自定义包、checks 与 formatter 全在里面，比逐个 `nix build .#<host>`
-        # 多覆盖 checks 与自定义包。三个 check 不进去：deploy-rs 的两个包的是整机
-        # 闭包的包装，lint 已在独立的 lint job 里构建过（两条腿都再建一遍没收益）。
+        # 多覆盖 checks 与自定义包。`lint` 不进去：已在独立的 lint job 里构建过
+        # （两条腿都再建一遍没收益）。
         # 开发环境也不在里面：devenv.nix 不属于 flake 输出（见文件末尾的 NOTE）。
         imports = [
           ({self, ...}: {
@@ -139,8 +133,6 @@
               // lib.mapAttrs' (name: drv: lib.nameValuePair "check-${name}" drv) (
                 builtins.removeAttrs self.checks.${system} [
                   "lint"
-                  "deploy-activate"
-                  "deploy-schema"
                 ]
               )
               // {
@@ -243,12 +235,6 @@
             })
             updatableRecipeNames;
         in {
-          apps.deploy = {
-            type = "app";
-            program = pkgs.lib.getExe inputs.deploy-rs.packages.${system}.deploy-rs;
-            meta.description = "Deploy remote hosts via deploy-rs";
-          };
-
           formatter = pkgs.writeShellApplication {
             name = "alejandra-tree";
             runtimeInputs = [
@@ -271,67 +257,60 @@
             '';
           };
 
-          # deploy-rs 的 deploy output 不是标准 flake output，nix flake check 无法
-          # 识别；将其 deployChecks 合并进 checks，让 deploy profile 在 CI 中得到验证。
-          # activation path 固定为 x86_64-linux，因此仅在该系统上生成 checks。
-          checks =
-            pkgs.lib.optionalAttrs (system == "x86_64-linux") (
-              inputs.deploy-rs.lib.${system}.deployChecks inputs.self.deploy
-            )
-            // {
-              # Host Inventory 的校验只有一处：lib/mkSystem.nix 的 mkHost（缺
-              # platform / form / profile / facts.gpu 直接 throw）。这个 check 不做别
-              # 的事，只逼那次求值发生，让缺字段在秒级的 lint job 里失败，而不是等
-              # 某台机构建到一半。
-              host-metadata = pkgs.runCommand "host-metadata" {
-                metadata = builtins.deepSeq (pkgs.lib.mapAttrs mkHost hosts) "ok";
-              } "touch $out";
+          checks = {
+            # Host Inventory 的校验只有一处：lib/mkSystem.nix 的 mkHost（缺
+            # platform / form / profile / facts.gpu 直接 throw）。这个 check 不做别
+            # 的事，只逼那次求值发生，让缺字段在秒级的 lint job 里失败，而不是等
+            # 某台机构建到一半。
+            host-metadata = pkgs.runCommand "host-metadata" {
+              metadata = builtins.deepSeq (pkgs.lib.mapAttrs mkHost hosts) "ok";
+            } "touch $out";
 
-              update-scripts =
-                if recipesWithoutUpdateScript != []
-                then throw "配方缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " recipesWithoutUpdateScript}（确属无上游可更新的配方请加 passthru.noUpstream = true）"
-                else pkgs.writeText "update-scripts.json" (builtins.toJSON updatableRecipes);
+            update-scripts =
+              if recipesWithoutUpdateScript != []
+              then throw "配方缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " recipesWithoutUpdateScript}（确属无上游可更新的配方请加 passthru.noUpstream = true）"
+              else pkgs.writeText "update-scripts.json" (builtins.toJSON updatableRecipes);
 
-              # 生成的 nix.conf 只有被构建时才会暴露格式错误（字段名拼错、取值非法），
-              # 求值期发现不了。`nix flake check` 与 lint job 都会构建这个 check。
-              nix-conf =
-                pkgs.runCommand "nix-conf" {}
-                ''
-                  test -s ${nixConf}
-                  grep -q "^extra-substituters" ${nixConf}
-                  grep -q "^extra-trusted-public-keys" ${nixConf}
-                  grep -q "^extra-experimental-features" ${nixConf}
-                  touch $out
-                '';
+            # 生成的 nix.conf 只有被构建时才会暴露格式错误（字段名拼错、取值非法），
+            # 求值期发现不了。`nix flake check` 与 lint job 都会构建这个 check。
+            nix-conf =
+              pkgs.runCommand "nix-conf" {}
+              ''
+                test -s ${nixConf}
+                grep -q "^extra-substituters" ${nixConf}
+                grep -q "^extra-trusted-public-keys" ${nixConf}
+                grep -q "^extra-experimental-features" ${nixConf}
+                touch $out
+              '';
 
-              lint =
-                pkgs.runCommand "lint"
-                {
-                  nativeBuildInputs = [
-                    pkgs.alejandra
-                    pkgs.deadnix
-                    pkgs.statix
-                    (pkgs.python3.withPackages (ps: [ps.tree-sitter]))
-                  ];
-                  NIX_TREE_SITTER_NIX = "${pkgs.tree-sitter.withPlugins (ps: [ps.tree-sitter-nix])}/nix.so";
-                }
-                ''
-                  cd ${inputs.self}
-                  echo "Checking Nix formatting..."
-                  find . -type f -name '*.nix' -print0 | xargs -0 alejandra --check
-                  echo "Checking for dead Nix code..."
-                  deadnix --fail .
-                  echo "Running statix..."
-                  statix check .
-                  echo "Linting the vendored pstack skills..."
-                  python3 scripts/lint-skills.py --root units/pi/extensions/pi-pstack/pstack/skills --flat
-                  echo "Testing the structure lint..."
-                  python3 scripts/test-lint-structure.py
-                  echo "Linting difference axes..."
-                  python3 scripts/lint-structure.py
-                  touch $out
-                '';
-            };
+            lint =
+              pkgs.runCommand "lint"
+              {
+                nativeBuildInputs = [
+                  pkgs.alejandra
+                  pkgs.deadnix
+                  pkgs.statix
+                  (pkgs.python3.withPackages (ps: [ps.tree-sitter]))
+                ];
+                NIX_TREE_SITTER_NIX = "${pkgs.tree-sitter.withPlugins (ps: [ps.tree-sitter-nix])}/nix.so";
+              }
+              ''
+                cd ${inputs.self}
+                echo "Checking Nix formatting..."
+                find . -type f -name '*.nix' -print0 | xargs -0 alejandra --check
+                echo "Checking for dead Nix code..."
+                deadnix --fail .
+                echo "Running statix..."
+                statix check .
+                echo "Linting the vendored pstack skills..."
+                python3 scripts/lint-skills.py --root units/pi/extensions/pi-pstack/pstack/skills --flat
+                echo "Testing the structure lint..."
+                python3 scripts/test-lint-structure.py
+                echo "Linting difference axes..."
+                python3 scripts/lint-structure.py
+                touch $out
+              '';
+          };
 
           packages =
             pkgs.lib.filterAttrs (hostname: _: hosts.${hostname}.system == system) hostSystems
@@ -352,21 +331,6 @@
 
         flake = {
           inherit nixosConfigurations darwinConfigurations;
-
-          # 由 host inventory 中 deploy.enable = true 的条目生成 deploy-rs nodes，
-          # 新增远程主机只需在 inventory.nix 中补充 deploy 元数据。
-          deploy.nodes =
-            inputs.nixpkgs.lib.mapAttrs (hostname: host: {
-              inherit (host.deploy) hostname sshUser;
-              profiles.system = {
-                user = "root";
-                fastConnection = true;
-                path =
-                  inputs.deploy-rs.lib.${host.system}.activate.nixos
-                  inputs.self.nixosConfigurations.${hostname};
-              };
-            })
-            deployHosts;
         };
       }
     );

@@ -9,14 +9,13 @@
 ```bash
 nixos-rebuild build --flake .#<host>     # 只构建，不应用
 sudo nixos-rebuild switch --flake .#<host>  # 应用（修改系统状态）
-just deploy aliyun-01                    # 远程主机经 deploy-rs 部署
 nix fmt                                  # alejandra 格式化
-nix flake check --print-build-logs        # 格式、死代码、结构 lint、求值、deploy 检查
+nix flake check --print-build-logs        # 格式、死代码、结构 lint、求值检查
 ```
 
 ## 开发环境
 
-`devenv shell` 进入开发环境，定义在 `devenv.nix`。它提供 `alejandra`、`deadnix`、`statix`、`sops`、`ssh-to-age`、`just`、`deploy-rs`、`cachix`，以及带 tree-sitter 语法的 python（结构 lint 用）。装了 direnv 的话可以自建 `.envrc`（内容 `use devenv`）后 `direnv allow`，该文件不提交。
+`devenv shell` 进入开发环境，定义在 `devenv.nix`。它提供 `alejandra`、`deadnix`、`statix`、`sops`、`ssh-to-age`、`just`、`cachix`，以及带 tree-sitter 语法的 python（结构 lint 用）。装了 direnv 的话可以自建 `.envrc`（内容 `use devenv`）后 `direnv allow`，该文件不提交。
 
 ## 结构
 

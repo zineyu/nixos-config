@@ -12,10 +12,9 @@ nix build .#<host>                       # build a host without activating
 nixos-rebuild build --flake .#<host>     # NixOS host
 nix build .#darwinConfigurations.<host>.system   # nix-darwin host
 nix fmt                                  # format every .nix file
-nix flake check --print-build-logs       # lint + eval + deploy checks
+nix flake check --print-build-logs       # lint + eval checks
 nix-fast-build --flake .#cacheable.<system>  # build everything CI caches for one system
 just lint-skills                         # pi-pstack skill tree lint
-just deploy <host>                       # deploy-rs to a remote host
 ```
 
 The dev environment is `devenv.nix` (enter with `devenv shell`). Do not add a
@@ -40,7 +39,7 @@ written in that host's own directory, never inferred from metadata.
 
 | Path | Role |
 |---|---|
-| `inventory.nix` | Host Inventory: `system`, `platform` (nixos/wsl/darwin), `form` (vm/pc/server), `profile` (work/personal), `facts` (required: `gpu`), `userEnvironment`, optional `homeStateVersion`, optional `deploy`. Metadata only; it no longer selects software. |
+| `inventory.nix` | Host Inventory: `system`, `platform` (nixos/wsl/darwin), `form` (vm/pc/server), `profile` (work/personal), `facts` (required: `gpu`), `userEnvironment`, optional `homeStateVersion`. Metadata only; it no longer selects software. |
 | `hosts/<hostname>/units.nix` | The units this host runs, by name. Listed = enabled. |
 | `hosts/<hostname>/envs.nix` | Optional: the subsystems this host opts into (`desktop`, `server`, `wsl`). Absent means none. |
 | `hosts/<hostname>/system.nix` | Machine facts only: boot loader, kernel, timezone, secret wiring. Never module trees. |

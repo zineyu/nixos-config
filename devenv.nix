@@ -1,8 +1,4 @@
-{
-  pkgs,
-  inputs,
-  ...
-}: {
+{pkgs, ...}: {
   languages.nix.enable = true;
 
   # On Darwin the nixpkgs apple-sdk setup hook points DEVELOPER_DIR at the
@@ -64,6 +60,5 @@
     ssh-to-age
     just
     (python3.withPackages (ps: [ps.tree-sitter]))
-    inputs.deploy-rs.packages.${stdenv.hostPlatform.system}.deploy-rs
   ];
 }

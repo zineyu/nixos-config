@@ -34,12 +34,6 @@
     facts = {
       gpu.vendors = [];
     };
-
-    deploy = {
-      enable = true;
-      hostname = "aliyun-01";
-      sshUser = "root";
-    };
   };
 
   macbook-air-01 = {
