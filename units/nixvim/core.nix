@@ -5,7 +5,7 @@
   ...
 }: let
   # WSL：WSLg 的剪贴板通道（wl-copy）在 Windows 侧时常失效，改为直接调用 Windows 程序
-  # win32yank.exe 读写宿主剪贴板。配方在 units/win32yank/，产物是交叉编译出的
+  # win32yank.exe 读写宿主剪贴板。包定义在 units/win32yank/，产物是交叉编译出的
   # Windows PE，由 WSL interop 直接执行。
   wslClipboard = pkgs.callPackage ../win32yank/package.nix {};
   clipboardExe = "${wslClipboard}/bin/win32yank.exe";

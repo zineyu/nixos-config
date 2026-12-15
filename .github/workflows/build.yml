@@ -92,7 +92,7 @@ jobs:
 
       # 不要用 `nix flake check --no-build`：它会把 packages.<host>（整台桌面机闭包）
       # 一起求值，成本远大于本步骤的原意。这里只求值 checks（host-metadata /
-      # update-scripts 等），秒级暴露元数据与配方定义错误。
+      # update-scripts 等），秒级暴露元数据与包定义错误。
       - name: Check checks evaluate
         run: |
           set -euo pipefail

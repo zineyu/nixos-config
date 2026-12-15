@@ -9,7 +9,7 @@
   R2  imports 不得引用 host metadata：门控写在模块体内，imports 保持无条件，
       这样每台主机都会求值每个模块，轴谓词的拼写错误在四台机上同时暴露。
       通过 let 变量间接引用也算——解析 let 绑定后再判断，不再只搜字面量。
-  R3  Machine File（hosts/*/knobs.nix）只允许 zine.* 赋值。上游 option 路径与
+  R3  hosts/*/knobs.nix 只允许 zine.* 赋值。上游 option 路径与
       home.packages 是漂移的发源地：机器差异必须落在有类型、有默认值的 knob 上。
   R4  每个非 readOnly 的 mkOption 必须声明 default —— knob 必须有默认值，
       否则设备文件就成了唯一取值处，差异表达退化。
@@ -265,7 +265,7 @@ def check_machine_files(root: Path) -> None:
         file = parse_file(path)
         body = file.module_body()
         if body is None:
-            fail(path, 1, "R3", "无法定位 Machine File 的模块体；文件应是一个返回 attrset 的模块")
+            fail(path, 1, "R3", "无法定位 knobs.nix 的模块体；文件应是一个返回 attrset 的模块")
             continue
         for name, binding in file.bindings(body).items():
             if name != "zine" and not name.startswith("zine."):
@@ -273,7 +273,7 @@ def check_machine_files(root: Path) -> None:
                     path,
                     file.line(binding),
                     "R3",
-                    f"Machine File 写了 `{name}`；只允许 zine.* knob（软件归属写在 hosts/<hostname>/units.nix，参数走 knob）",
+                    f"knobs.nix 写了 `{name}`；只允许 zine.* option（软件归属写在 hosts/<hostname>/units.nix，参数走 zine.* option）",
                 )
 
 
@@ -329,7 +329,7 @@ def check_unit_coverage(root: Path) -> None:
                     path,
                     line,
                     "R5",
-                    f'unit "{name}" 没有模块文件（{"、".join(layers)}）；只有配方的话不能列在这里',
+                    f'unit "{name}" 没有模块文件（{"、".join(layers)}）；只有 package.nix 的话不能列在这里',
                 )
     for name, directory in sorted(units.items()):
         if module_files(directory) and name not in listed:

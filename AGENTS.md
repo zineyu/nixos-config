@@ -2,8 +2,8 @@
 
 Operating notes for coding agents working in this repository. Read
 `GLOSSARY.md` (project context, example dialogue and the canonical terms — Host,
-Unit, Env Subsystem, Package Recipe, Machine File, Host Inventory, User
-Environment) before changing structure.
+Unit, Env Subsystem, Package Definition, Host Inventory, Home Manager Configuration)
+before changing structure.
 
 ## Build and check
 
@@ -44,13 +44,13 @@ written in that host's own directory, never inferred from metadata.
 | `hosts/<hostname>/envs.nix` | Optional: the subsystems this host opts into (`desktop`, `server`, `wsl`). Absent means none. |
 | `hosts/<hostname>/system.nix` | Machine facts only: boot loader, kernel, timezone, secret wiring. Never module trees. |
 | `hosts/<hostname>/hardware.nix` | Optional: the `nixos-generate-config` output, picked up automatically by `lib/mkSystem.nix`. Present only where the platform produces one. |
-| `hosts/<hostname>/knobs.nix` | Optional Machine File: `zine.*` knob assignments only. Most hosts have none. |
+| `hosts/<hostname>/knobs.nix` | Optional host overrides: `zine.*` module option assignments only. Most hosts have none. |
 | `env/base/{nixos,home,darwin}/` | The broadcast baseline per module system: NixOS baseline, Home Manager baseline (state version), Darwin baseline. Every host of that platform gets it. |
 | `env/<name>/{system,home}/default.nix` | An Env Subsystem: a host-level bundle whose leaves share options (`desktop`, `server`, `wsl`). Opt-in through `hosts/<hostname>/envs.nix`. |
-| `units/<name>/` | One concept, one directory. Files name the layer: `user.nix` (Home Manager), `system.nix` (NixOS), `darwin.nix` (nix-darwin), `package.nix` (Package Recipe). Native config files sit beside them. |
+| `units/<name>/` | One concept, one directory. Files name the layer: `user.nix` (Home Manager), `system.nix` (NixOS), `darwin.nix` (nix-darwin), `package.nix` (Package Definition). Native config files sit beside them. |
 | `units/pi/extensions/` | pi extensions, linked per directory into `~/.pi/agent/extensions/`. `pi-pstack` is the exception with generated content: edit `units/pi/extensions/pi-pstack/scripts/vendor.py` and re-run it instead of touching `pstack/`, which is upstream's tree with the pi names translated. |
 | `overlays/` | Overlay functions: `nixpaks.nix` (the `pkgs.nixpaks.*` overlay) plus its manifests in `nixpaks/` (`common.nix`, `qq.nix`, `wechat.nix`). |
-| `lib/` | Generic helpers (`mkSystem`, `scanPaths`, `units.nix`, `nix-settings`, `host-axes`, `mkUpdateScript`, `mime-defaults`). |
+| `lib/` | Generic helpers (`mkSystem`, `packages`, `scanPaths`, `units.nix`, `nix-settings`, `host-axes`, `mkUpdateScript`, `mime-defaults`). |
 | `vars/` | Shared identity only (`git`, `ssh`). Machine facts belong to the Host Inventory's `facts`. |
 | `secrets/` | sops-nix encrypted secrets (see `docs/secrets.md`). |
 | `scripts/` | Linters that enforce structure: `lint-skills.py`, `lint-structure.py` (AST-based) plus its self-test `test-lint-structure.py`; `update-flake.sh` is the `just update` body. |
@@ -79,28 +79,28 @@ missing `platform` / `form` / `profile` / `facts.gpu`, and
 - **Grouped unit**: one `user.nix` may install several packages at once when they
   share one purpose and one gate, e.g. `units/text-tools/user.nix`. The unit is the
   reason the packages are installed together, not the package. A single package that
-  needs its own config or knob keeps its own directory.
-- **New device difference**: a value with a default becomes a `zine.*` knob with a
+  needs its own config or option keeps its own directory.
+- **New device difference**: a value with a default becomes a `zine.*` module option with a
   default in the module that owns it, assigned from `hosts/<hostname>/knobs.nix`.
-  Hardware differences live in `facts`, not in knobs. Never branch on `host.name`.
-- **New package recipe**: create `units/<name>/package.nix` and call it by path from
+  Hardware differences live in `facts`, not in `zine.*` options. Never branch on `host.name`.
+- **New package definition**: create `units/<name>/package.nix` and call it by path from
   the module that installs it (`./package.nix` from the same unit,
   `../<other>/package.nix` from a sibling); the flake exposes it as `.#<name>`
   (attr = directory name) for `nix build` and `nix-update`. A self-maintained
-  `update.sh` sits beside it. Every recipe carries `passthru.updateScript`, or
+  `update.sh` sits beside it. Every package definition carries `passthru.updateScript`, or
   `passthru.noUpstream = true` when it has no upstream to follow: the
   `update-pkgs.yml` package list is derived from the flake
-  (`checks.update-scripts`), so a recipe with neither fails a check instead of
-  quietly stopping its updates. A recipe that only builds on some systems
+  (`checks.update-scripts`), so a package with neither fails a check instead of
+  quietly stopping its updates. A package that only builds on some systems
   declares that in `meta.platforms`: the flake's `packages` output drops it
-  everywhere else, and `update-pkgs.yml` runs one leg per system.
+  everywhere else, and `update-pkgs.yml` only builds it where supported.
 - **New host**: add an entry to `inventory.nix` with `platform`, `form`,
   `profile` and `facts` (`gpu` is required), then create
   `hosts/<hostname>/system.nix` with machine wiring only, plus `hardware.nix` when
   the installer generated one. Add `hosts/<hostname>/units.nix` with what it runs,
   `hosts/<hostname>/envs.nix` when it needs a subsystem, and `knobs.nix` only if it
-  has a degree difference. Set `userEnvironment = true` when it needs a User
-  Environment.
+  has a degree difference. Set `userEnvironment = true` when it needs a Home Manager
+  Configuration.
 - **New Env Subsystem**: a bundle whose leaves share options (they cannot
   deactivate themselves one by one) goes in `env/<name>/{system,home}/default.nix`,
   and every host that wants it lists the name in `envs.nix`. A capability that fits

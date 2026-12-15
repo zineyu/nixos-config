@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   discover:
-    name: Discover recipes
+    name: Discover packages
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           nix eval --raw .#checks.x86_64-linux.update-scripts.drvPath
-          json=$(nix eval --json .#recipeMatrix)
+          json=$(nix eval --json .#packageMatrix)
           echo "update=$(jq -c '{include: .update}' <<<"$json")" >> "$GITHUB_OUTPUT"
           echo "verify=$(jq -c '{include: .verify}' <<<"$json")" >> "$GITHUB_OUTPUT"
           jq '.' <<<"$json"
@@ -218,7 +218,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           rm -rf _artifacts
           git add -A
-          git commit -m "chore: auto-update custom package recipes ($APPLIED)" \
+          git commit -m "chore: auto-update custom packages ($APPLIED)" \
             -m "$(git diff --cached --stat | tail -1)"
 
       - name: Push

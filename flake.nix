@@ -110,13 +110,13 @@
               else throw "Unsupported host platform '${host.platform}' for '${hostname}'"
           )
           hosts;
-        # flake 求值/构建的系统词表；checks.update-scripts 也读它，让"配方能在
+        # flake 求值/构建的系统词表；checks.update-scripts 也读它，让"包能在
         # 哪些系统上更新"和 packages 输出用同一份列表。
         systemNames = [
           "x86_64-linux"
           "aarch64-darwin"
         ];
-        recipes = import ./lib/recipes.nix {
+        customPackages = import ./lib/packages.nix {
           inherit inputs systemNames;
         };
       in {
@@ -166,7 +166,7 @@
               extra-experimental-features = shared.experimental-features;
             };
 
-          customPkgs = recipes.callAll pkgs;
+          customPkgs = customPackages.callAll pkgs;
         in {
           formatter = pkgs.writeShellApplication {
             name = "alejandra-tree";
@@ -200,9 +200,9 @@
             } "touch $out";
 
             update-scripts =
-              if recipes.recipesWithoutUpdateScript != []
-              then throw "配方缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " recipes.recipesWithoutUpdateScript}（确属无上游可更新的配方请加 passthru.noUpstream = true）"
-              else pkgs.writeText "update-scripts.json" (builtins.toJSON recipes.recipeMatrix);
+              if customPackages.packagesWithoutUpdateScript != []
+              then throw "包定义缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " customPackages.packagesWithoutUpdateScript}（确属无上游可更新的包请加 passthru.noUpstream = true）"
+              else pkgs.writeText "update-scripts.json" (builtins.toJSON customPackages.packageMatrix);
 
             # 生成的 nix.conf 只有被构建时才会暴露格式错误（字段名拼错、取值非法），
             # 求值期发现不了。`nix flake check` 与 lint job 都会构建这个 check。
@@ -250,9 +250,9 @@
             // {
               nix-conf = nixConf;
             }
-            # 只暴露当前系统能构建的配方。nixpkgs 对 meta.platforms 不含当前系统的包在
+            # 只暴露当前系统能构建的包定义。nixpkgs 对 meta.platforms 不含当前系统的包在
             # 求 drvPath 时就 throw，而 `nix flake check` 会遍历每个
-            # packages.<system>.<name>，所以不过滤会让仅 darwin 的配方（squirrel）
+            # packages.<system>.<name>，所以不过滤会让仅 darwin 的包（squirrel）
             # 在 ubuntu runner 上把检查打红。
             // pkgs.lib.filterAttrs (
               _: pkg: pkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform pkg
@@ -264,7 +264,7 @@
 
         flake = {
           inherit nixosConfigurations darwinConfigurations;
-          inherit (recipes) recipeMatrix;
+          inherit (customPackages) packageMatrix;
         };
       }
     );

@@ -10,7 +10,7 @@
     then "macos-latest"
     else "ubuntu-latest";
 
-  recipeEntries = builtins.listToAttrs (
+  packageEntries = builtins.listToAttrs (
     map (file: let
       dirPath = builtins.dirOf file;
       name = builtins.baseNameOf dirPath;
@@ -27,31 +27,31 @@
 
   pkgsFor = lib.genAttrs systemNames (systemName: import inputs.nixpkgs {system = systemName;});
 
-  recipesBySystem = lib.genAttrs systemNames (
+  packagesBySystem = lib.genAttrs systemNames (
     systemName:
-      lib.mapAttrs (_: entry: pkgsFor.${systemName}.callPackage entry.file {}) recipeEntries
+      lib.mapAttrs (_: entry: pkgsFor.${systemName}.callPackage entry.file {}) packageEntries
   );
 
-  recipeInfo =
+  packageInfo =
     lib.mapAttrs (name: entry: let
       supportedSystems =
         builtins.filter (
           systemName:
             lib.meta.availableOn
             pkgsFor.${systemName}.stdenv.hostPlatform
-            recipesBySystem.${systemName}.${name}
+            packagesBySystem.${systemName}.${name}
         )
         systemNames;
 
       updatableSystems =
         builtins.filter (
-          systemName: recipesBySystem.${systemName}.${name} ? updateScript
+          systemName: packagesBySystem.${systemName}.${name} ? updateScript
         )
         supportedSystems;
 
       noUpstream =
         builtins.any (
-          systemName: recipesBySystem.${systemName}.${name}.passthru.noUpstream or false
+          systemName: packagesBySystem.${systemName}.${name}.passthru.noUpstream or false
         )
         supportedSystems;
 
@@ -63,25 +63,25 @@
       inherit (entry) dir;
       inherit supportedSystems updateSystem noUpstream;
     })
-    recipeEntries;
+    packageEntries;
 
-  recipesWithoutUpdateScript =
+  packagesWithoutUpdateScript =
     builtins.filter (
       name: let
-        info = recipeInfo.${name};
+        info = packageInfo.${name};
       in
         info.supportedSystems != [] && info.updateSystem == null && !info.noUpstream
     )
-    (lib.attrNames recipeInfo);
+    (lib.attrNames packageInfo);
 
   updatableNames =
-    builtins.filter (name: recipeInfo.${name}.updateSystem != null)
-    (lib.attrNames recipeInfo);
+    builtins.filter (name: packageInfo.${name}.updateSystem != null)
+    (lib.attrNames packageInfo);
 
-  recipeMatrix = {
+  packageMatrix = {
     update =
       map (name: let
-        info = recipeInfo.${name};
+        info = packageInfo.${name};
       in {
         inherit name;
         inherit (info) dir;
@@ -93,7 +93,7 @@
     verify =
       lib.concatMap (
         name: let
-          info = recipeInfo.${name};
+          info = packageInfo.${name};
         in
           map (systemName: {
             inherit name;
@@ -106,8 +106,8 @@
       updatableNames;
   };
 in {
-  inherit recipeMatrix recipesWithoutUpdateScript;
+  inherit packageMatrix packagesWithoutUpdateScript;
 
   callAll = pkgs:
-    lib.mapAttrs (_: entry: pkgs.callPackage entry.file {}) recipeEntries;
+    lib.mapAttrs (_: entry: pkgs.callPackage entry.file {}) packageEntries;
 }

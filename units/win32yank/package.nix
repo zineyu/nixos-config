@@ -4,7 +4,7 @@
 # x86_64-pc-windows-gnu 的 PE 可执行文件，产物由 WSL interop 直接执行
 # （`/nix/store/…/bin/win32yank.exe`）。
 #
-# 上游没有提交 Cargo.lock，而沙箱内 `cargo build` 不能联网解析版本，所以 lock 随配方
+# 上游没有提交 Cargo.lock，而沙箱内 `cargo build` 不能联网解析版本，所以 lock 随 package.nix
 # 一起维护：./Cargo.lock 就是 `cargo generate-lockfile` 的产物，升级版本需要重新生成。
 # 依赖由原生 pkgs 的 importCargoLock 取来（与目标平台无关）；交叉 pkgs 里的 cargo 是
 # Windows 二进制，只能在构建阶段当编译器用，不能拿来解析依赖。
@@ -41,7 +41,7 @@ in
     # Windows 目标无法在 Linux 上运行，`cargo test` 没有意义。
     doCheck = false;
 
-    # lock 由配方自带，故开启 --generate-lockfile：版本变化时 nix-update 用新源码
+    # lock 随 package.nix 维护，故开启 --generate-lockfile：版本变化时 nix-update 用新源码
     # 重生 ./Cargo.lock（依赖集合变了会让 vendor 目录与 lock 对不上）。
     passthru.updateScript = import ../../lib/mkUpdateScript.nix pkgs {
       attr = "win32yank";

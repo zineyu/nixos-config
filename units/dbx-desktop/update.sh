@@ -15,8 +15,8 @@
 set -euo pipefail
 
 REPO_ROOT=$(git rev-parse --show-toplevel)
-# 包配方 package.nix 与更新脚本共置；脚本运行时自身位于 /nix/store，
-# 因此用 git 索引按目录名唯一定位配方文件。
+# 包定义 package.nix 与更新脚本共置；脚本运行时自身位于 /nix/store，
+# 因此用 git 索引按目录名唯一定位 package.nix。
 FILE_REL=$(git ls-files --full-name -- '*dbx-desktop/package.nix')
 if [[ -z "$FILE_REL" || "$(wc -l <<<"$FILE_REL")" -ne 1 ]]; then
   echo "error: 无法唯一定位 dbx-desktop 的 package.nix（git ls-files 结果: ${FILE_REL:-空}）" >&2

@@ -27,9 +27,9 @@ _Avoid_: broadcast-and-gate, opt-in tree, feature flag, plugin architecture.
 **Host Inventory**:
 The structured mapping in `inventory.nix` (repo root) from hostname to machine
 metadata: `system`, `platform`, `form`, `profile`, `facts` (required), `userEnvironment`,
-optional `homeStateVersion`, optional `deploy`. It describes what a machine *is*; it does
+optional `homeStateVersion`. It describes what a machine *is*; it does
 not select software. `flake.nix` consumes it to build one system per host (WSL uses the
-NixOS build path), derive the CI matrix and generate deploy-rs nodes.
+NixOS build path) and derive the CI matrix.
 _Avoid_: host registry, hosts file, list.
 
 **Host Metadata**:
@@ -61,38 +61,40 @@ _Avoid_: host data, hardware vars, properties, attributes.
 A single machine configuration, represented by `hosts/<hostname>/`: `units.nix` (what it
 runs), optional `envs.nix` (which subsystems it opts into), `system.nix` (system facts),
 optional `hardware.nix` produced by the platform installer, and optional `knobs.nix` for
-User Environment overrides. It carries no labels, because software selection is the file
+Home Manager option overrides. It carries no labels, because software selection is the file
 itself.
 _Avoid_: machine, device, node.
 
-**User Environment**:
+**Home Manager Configuration**:
 The Home Manager configuration of the single user `zine`. `lib/mkSystem.nix` wires the
 Base Layer, the `home` layer of every listed subsystem and every listed unit's `user.nix`
 into `home-manager.users.zine` for every host whose Host Inventory entry sets
 `userEnvironment = true`, importing that host's `hosts/<hostname>/knobs.nix` when it
-exists. Absence of the User Environment is declared in metadata; absence of a Machine File
-means "no degree difference on this host".
-_Avoid_: user entry, profile, `users/<username>/`.
+exists. Absence of the Home Manager Configuration is declared in metadata; absence of
+`knobs.nix` means "no per-host option overrides on this host".
+_Avoid_: user entry, profile, `users/<username>/`, User Environment.
 
-**Machine File**:
-`hosts/<hostname>/knobs.nix`. The Machine File assigns `zine.*` Knobs only — a font size, a
+**Host Overrides (`knobs.nix`)**:
+`hosts/<hostname>/knobs.nix`. It assigns `zine.*` module options only — a font size, a
 layout choice — because those are the differences that can be neither derived nor shared.
 Whether a unit belongs to a host follows from `units.nix`; hardware differences live in
-Facts. The file is optional: hosts without a degree difference have none.
-What makes the User Environment exist is `userEnvironment = true`, not the file's presence.
-_Avoid_: host file, organization file, home module, switch table.
+Facts. The file is optional: hosts without a per-host option override have none.
+What makes the Home Manager Configuration exist is `userEnvironment = true`, not the file's
+presence.
+_Avoid_: host file, organization file, home module, switch table, Machine File.
 
-**Knob**:
-A typed option declared by the module that owns the setting, always with a default —
-`zine.programs.kitty.fontSize`, `zine.<area>.<name>`. It is the only place a *degree*
-difference between devices may live: a Machine File assigns knobs, and nothing else. Adding a
-knob is justified only once a second device needs a different value.
-_Avoid_: parameter, override, tweak, setting.
+**Module Option (`zine.*`)**:
+A typed option declared via `lib.mkOption` by the module that owns the setting, always
+with a default — `zine.programs.kitty.fontSize`, `zine.<area>.<name>`. It is the only
+place a *degree* difference between devices may live: `hosts/<hostname>/knobs.nix`
+assigns `zine.*` options, and nothing else. Adding a new option is justified only once a
+second device needs a different value.
+_Avoid_: parameter, override, tweak, setting, knob.
 
 **Unit**:
 A self-contained directory `units/<name>/`, one per concept, whatever layers that concept
 touches. The filenames say where each part is evaluated: `user.nix` (Home Manager),
-`system.nix` (NixOS), `darwin.nix` (nix-darwin), `package.nix` (Package Recipe). A unit that
+`system.nix` (NixOS), `darwin.nix` (nix-darwin), `package.nix` (Package Definition). A unit that
 exists on two platforms has two system files in the same directory; one that spans both
 layers has `user.nix` beside `system.nix`. A unit exists on a host only when that host's
 `units.nix` names it, and the file bodies are unconditional: the list is the switch.
@@ -109,7 +111,7 @@ _Avoid_: DE, platform config, host layer, module tree.
 **Base Layer**:
 `env/base/`, the ungated baseline per module system: `nixos/` (docker, i18n, nix, nix-index,
 packages, users), `home/` (the state version, `programs.home-manager.enable`), `darwin/` (nix,
-nix-index, sops, users). `lib/mkSystem.nix` adds `env/base/home` to every User Environment and
+nix-index, sops, users). `lib/mkSystem.nix` adds `env/base/home` to every Home Manager Configuration and
 `env/base/nixos` / `env/base/darwin` to every system. It is the one thing a host never lists.
 _Avoid_: common home, shared user layer, `modules/home`.
 
@@ -122,13 +124,13 @@ A host opts in by naming `"desktop"` in its `envs.nix`; the system half pulls in
 modules that cannot deactivate themselves, which is why the bundle is all-or-nothing.
 _Avoid_: DE, WM config, desktop stack.
 
-**Package Recipe**:
+**Package Definition**:
 `units/<name>/package.nix`, called by path from the module that installs the package. The
 flake exposes it as `.#<name>` (attribute = directory name), which is also the name
-`nix-update --flake <name>` uses; a self-maintained `update.sh` sits beside it. A recipe
-with no upstream to follow declares `passthru.noUpstream = true` instead of carrying an
-`updateScript`.
-_Avoid_: custom package, pkgs entry, derivation file.
+`nix-update --flake <name>` uses; a self-maintained `update.sh` sits beside it. A package
+definition with no upstream to follow declares `passthru.noUpstream = true` instead of
+carrying an `updateScript`.
+_Avoid_: package recipe, pkgs entry, derivation file.
 
 **Skill Tree**:
 `units/pi/extensions/pi-pstack/pstack/skills/<name>/SKILL.md`, generated by
@@ -151,15 +153,15 @@ _Avoid_: command, skill catalog, prompt template.
 >
 > **Explorer**: The kitty font is too big on this machine. Where do I change it?
 >
-> **Maintainer**: In that host's Machine File, one line:
-> `zine.programs.kitty.fontSize = 12.0;` in `hosts/<hostname>/knobs.nix`. The knob, its type
-> and its default live in `units/kitty/user.nix`; the Machine File only assigns it. Degree
+> **Maintainer**: In `hosts/<hostname>/knobs.nix`, one line:
+> `zine.programs.kitty.fontSize = 12.0;`. The `zine.*` module option, its type
+> and its default live in `units/kitty/user.nix`; `knobs.nix` only assigns it. Degree
 > differences never reach into upstream option paths, and `scripts/lint-structure.py` rejects
 > them if they do.
 >
 > **Explorer**: Where does a user-level systemd timer go?
 >
-> **Maintainer**: `env/base/home/`, which every User Environment already gets. If only some
+> **Maintainer**: `env/base/home/`, which every Home Manager Configuration already gets. If only some
 > hosts need it, it is a Unit instead, and those hosts list it.
 >
 > **Explorer**: How do I turn Docker off on one host?
@@ -170,7 +172,7 @@ _Avoid_: command, skill catalog, prompt template.
 > **Explorer**: Two hosts list the same unit. Do they share its config?
 >
 > **Maintainer**: The unit file is shared; the assignment is not. Anything that differs per
-> host is either a Fact (hardware), a Knob assigned in the Machine File (degree), or the
+> host is either a Fact (hardware), a `zine.*` Module Option assigned in `knobs.nix` (degree), or the
 > module's own reading of `host.platform` (content). If two hosts need genuinely different
 > content with no shared truth, they need two units.
 >
@@ -186,7 +188,7 @@ _Avoid_: command, skill catalog, prompt template.
 > `hosts/<hostname>/system.nix` is NixOS or nix-darwin and holds the machine's boot and
 > hardware wiring; `hosts/<hostname>/knobs.nix` is Home Manager and holds only `zine.*`
 > knob overrides — usually nothing, because most hosts have no degree difference. Software
-> selection is `units.nix`, and `userEnvironment = true` decides whether a User Environment
+> selection is `units.nix`, and `userEnvironment = true` decides whether a Home Manager Configuration
 > exists at all.
 
 ## Composition map

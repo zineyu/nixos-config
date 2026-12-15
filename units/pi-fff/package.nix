@@ -28,7 +28,7 @@ buildNpmPackage {
   nodejs = nodejs_22;
 
   # 版本随 pi 的扩展 API 手改，没有可自动追的上游源码：
-  # flake 的 checks.update-scripts 因此跳过它（其他配方都必须有 updateScript）。
+  # flake 的 checks.update-scripts 因此跳过它（其他自定义包都必须有 updateScript）。
   passthru.noUpstream = true;
 
   nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [autoPatchelfHook];
