@@ -5,7 +5,7 @@
 每条规则对应的都是"差异被写到了错误的轴上"的具体失误。
 
   R1  模块不得按主机名分支（host.name / hostname ==），一律走
-      host.platform / host.form / host.profile / host.facts。
+      host.platform / host.facts。
   R2  imports 不得引用 host metadata：门控写在模块体内，imports 保持无条件，
       这样每台主机都会求值每个模块，轴谓词的拼写错误在四台机上同时暴露。
       通过 let 变量间接引用也算——解析 let 绑定后再判断，不再只搜字面量。
@@ -217,7 +217,7 @@ def check_hostname_branches(root: Path) -> None:
                     path,
                     file.line(select),
                     "R1",
-                    "模块按主机名分支；差异应写成 host.{platform,form,profile}（轴）、host.facts（硬件事实）或 zine.* knob（程度）",
+                    "模块按主机名分支；差异应写成 host.platform（平台）、host.facts（硬件事实）或 zine.* option（程度）",
                 )
         for binary in file.nodes("binary_expression"):
             operator = file.text(binary.child_by_field_name("operator"))
@@ -232,7 +232,7 @@ def check_hostname_branches(root: Path) -> None:
                         path,
                         file.line(binary),
                         "R1",
-                        "模块按主机名分支；差异应写成 host.{platform,form,profile}、host.facts 或 zine.* knob",
+                        "模块按主机名分支；差异应写成 host.platform、host.facts 或 zine.* option",
                     )
 
 

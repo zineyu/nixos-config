@@ -39,7 +39,7 @@ written in that host's own directory, never inferred from metadata.
 
 | Path | Role |
 |---|---|
-| `inventory.nix` | Host Inventory: `system`, `platform` (nixos/wsl/darwin), `form` (vm/pc/server), `profile` (work/personal), `facts` (required: `gpu`), `userEnvironment`, optional `homeStateVersion`. Metadata only; it no longer selects software. |
+| `inventory.nix` | Host Inventory: `system`, `platform` (nixos/wsl/darwin), `facts` (required: `gpu`), `userEnvironment`, optional `homeStateVersion`. Metadata only; it no longer selects software. |
 | `hosts/<hostname>/units.nix` | The units this host runs, by name. Listed = enabled. |
 | `hosts/<hostname>/envs.nix` | Optional: the subsystems this host opts into (`desktop`, `server`, `wsl`). Absent means none. |
 | `hosts/<hostname>/system.nix` | Machine facts only: boot loader, kernel, timezone, secret wiring. Never module trees. |
@@ -50,7 +50,7 @@ written in that host's own directory, never inferred from metadata.
 | `units/<name>/` | One concept, one directory. Files name the layer: `user.nix` (Home Manager), `system.nix` (NixOS), `darwin.nix` (nix-darwin), `package.nix` (Package Definition). Native config files sit beside them. |
 | `units/pi/extensions/` | pi extensions, linked per directory into `~/.pi/agent/extensions/`. `pi-pstack` is the exception with generated content: edit `units/pi/extensions/pi-pstack/scripts/vendor.py` and re-run it instead of touching `pstack/`, which is upstream's tree with the pi names translated. |
 | `overlays/` | Overlay functions: `nixpaks.nix` (the `pkgs.nixpaks.*` overlay) plus its manifests in `nixpaks/` (`common.nix`, `qq.nix`, `wechat.nix`). |
-| `lib/` | Generic helpers (`mkSystem`, `packages`, `scanPaths`, `units.nix`, `nix-settings`, `host-axes`, `mkUpdateScript`, `mime-defaults`). |
+| `lib/` | Generic helpers (`mkSystem`, `packages`, `scanPaths`, `units.nix`, `nix-settings`, `mkUpdateScript`, `mime-defaults`). |
 | `vars/` | Shared identity only (`git`, `ssh`). Machine facts belong to the Host Inventory's `facts`. |
 | `secrets/` | sops-nix encrypted secrets (see `docs/secrets.md`). |
 | `scripts/` | Linters that enforce structure: `lint-skills.py`, `lint-structure.py` (AST-based) plus its self-test `test-lint-structure.py`; `update-flake.sh` is the `just update` body. |
@@ -62,12 +62,12 @@ each resolved to the layer file that exists (`user.nix`, `system.nix`,
 `darwin.nix`). Nothing is discovered by scanning, so a unit or subsystem that no
 host lists is inert, and `scripts/lint-structure.py` R5 fails on it.
 
-`platform`, `form` and `profile` stay in the inventory as machine metadata and
-feed hardware facts and CI matrices; they no longer enable software.
+`platform` stays in the inventory as machine metadata and
+feeds `host.platform` and CI build paths; it no longer enables software.
 
 `scripts/lint-structure.py` enforces the rules (R1–R5, `just lint-structure`).
 Inventory completeness is not a lint rule: `mkHost` in `lib/mkSystem.nix` throws on a
-missing `platform` / `form` / `profile` / `facts.gpu`, and
+missing `platform` / `facts.gpu`, and
 `checks.x86_64-linux.host-metadata` forces that evaluation in CI.
 
 ## Rules for changes
@@ -94,8 +94,8 @@ missing `platform` / `form` / `profile` / `facts.gpu`, and
   quietly stopping its updates. A package that only builds on some systems
   declares that in `meta.platforms`: the flake's `packages` output drops it
   everywhere else, and `update-pkgs.yml` only builds it where supported.
-- **New host**: add an entry to `inventory.nix` with `platform`, `form`,
-  `profile` and `facts` (`gpu` is required), then create
+- **New host**: add an entry to `inventory.nix` with `system`, `platform`
+  and `facts` (`gpu` is required), then create
   `hosts/<hostname>/system.nix` with machine wiring only, plus `hardware.nix` when
   the installer generated one. Add `hosts/<hostname>/units.nix` with what it runs,
   `hosts/<hostname>/envs.nix` when it needs a subsystem, and `knobs.nix` only if it

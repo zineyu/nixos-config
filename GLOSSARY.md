@@ -26,7 +26,7 @@ _Avoid_: broadcast-and-gate, opt-in tree, feature flag, plugin architecture.
 
 **Host Inventory**:
 The structured mapping in `inventory.nix` (repo root) from hostname to machine
-metadata: `system`, `platform`, `form`, `profile`, `facts` (required), `userEnvironment`,
+metadata: `system`, `platform`, `facts` (required), `userEnvironment`,
 optional `homeStateVersion`. It describes what a machine *is*; it does
 not select software. `flake.nix` consumes it to build one system per host (WSL uses the
 NixOS build path) and derive the CI matrix.
@@ -34,20 +34,10 @@ _Avoid_: host registry, hosts file, list.
 
 **Host Metadata**:
 The typed projection of a Host Inventory entry, delivered to every module as the `host`
-specialArg: `host.platform`, `host.form` and `host.profile` (each an Axis with a `name`
-and one boolean per vocabulary value), and `host.facts`, the machine's hardware Fact
-sheet. Modules read it for content that differs by platform or hardware, never to decide
-whether they exist.
+specialArg: `host.platform` (`nixos` / `wsl` / `darwin`, plus `linux`), and `host.facts`,
+the machine's hardware Fact sheet. Modules read it for content that differs by platform or
+hardware, never to decide whether they exist.
 _Avoid_: host config, host vars, machine profile.
-
-**Axis**:
-One of `platform` (`nixos` / `wsl` / `darwin`), `form` (`vm` / `pc` / `server`) or
-`profile` (`work` / `personal`). The vocabulary lives in `lib/host-axes.nix`; each axis
-projects to `{ name = "<value>"; <value> = <bool>; }`, total over its vocabulary, so a module
-writes `host.platform.wsl` rather than comparing strings. `platform.linux` is a convenience
-predicate for `nixos` or `wsl`. Axes are declared top-level in the Host Inventory and
-describe the machine; they do not enable software.
-_Avoid_: kind, host type, dimension.
 
 **Fact**:
 A machine value that comes from the world instead of from a preference, stored in the Host
@@ -195,7 +185,7 @@ _Avoid_: command, skill catalog, prompt template.
 
 ```mermaid
 graph TD
-    Inv["inventory.nix<br/>platform + form + profile<br/>facts + userEnvironment"] --> Mk["lib/mkSystem.nix<br/>specialArgs.host<br/>axes + facts"]
+    Inv["inventory.nix<br/>platform + facts<br/>userEnvironment"] --> Mk["lib/mkSystem.nix<br/>specialArgs.host<br/>platform + facts"]
     Host["hosts/&lt;host&gt;/<br/>units.nix + envs.nix"] --> Mk
     Mk --> Base["env/base/{nixos,darwin}: always"]
     Mk --> Envs["env/&lt;name&gt;/{system,home}<br/>named in envs.nix"]

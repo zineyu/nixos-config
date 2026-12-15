@@ -4,7 +4,6 @@
 }: let
   lib = inputs.nixpkgs.lib;
   extraLibs = import ../lib {inherit lib;};
-  hostAxes = import ../lib/host-axes.nix;
 
   # 启用哪些 unit 由机器文件决定，列出即启用：hosts/<hostname>/units.nix 是一个
   # 名称列表，这里按名字取它在本层存在的文件（user.nix / system.nix / darwin.nix）。
@@ -42,20 +41,16 @@
 
   # Host Inventory 的条目 → 注入每个模块的 host metadata。
   #
-  # Host Metadata 有四个视图，职责正交：
   #   platform —— 值的字符串 + 布尔：nixos / wsl / darwin（linux 为 nixos ∪ wsl）。
-  #   form     —— 值的字符串 + 布尔：vm / pc / server。
-  #   profile  —— 值的字符串 + 布尔：work / personal。
   #   facts    —— 值，回答"这台机的硬件是什么"；`facts.gpu` 由 inventory 必填。
   #
-  # 装什么软件不在这四个视图里：它由 hosts/<hostname>/units.nix 与 envs.nix 列出，
+  # 装什么软件不在这里：它由 hosts/<hostname>/units.nix 与 envs.nix 列出，
   # 见 lib/mkSystem.nix 的 unitFiles / envFiles。
   mkHost = hostname: host: let
     inventoryFacts = host.facts or (throw "host `${hostname}`: inventory 缺少 facts 段（facts.gpu 必填）");
     platformValue =
       host.platform or (throw "host `${hostname}`: inventory 缺少 platform（nixos / wsl / darwin）");
-    formValue = host.form or (throw "host `${hostname}`: inventory 缺少 form（vm / pc / server）");
-    profileValue = host.profile or (throw "host `${hostname}`: inventory 缺少 profile（work / personal）");
+    validPlatforms = ["nixos" "wsl" "darwin"];
   in {
     name = hostname;
     inherit (host) system;
@@ -67,11 +62,16 @@
     userEnvironment = host.userEnvironment or false;
     homeStateVersion = host.homeStateVersion or "26.05";
 
-    # 三条轴都投影成“name + 全词表布尔”。模块写 host.form.pc，不写
-    # host.form.name == "pc"：布尔拼错会在求值期报 attribute missing。
-    platform = hostAxes.platform platformValue;
-    form = hostAxes.form formValue;
-    profile = hostAxes.profile profileValue;
+    platform =
+      if !(builtins.elem platformValue validPlatforms)
+      then throw "host `${hostname}`: platform = \"${platformValue}\" 不在 ${builtins.toJSON validPlatforms} 内"
+      else {
+        name = platformValue;
+        nixos = platformValue == "nixos";
+        wsl = platformValue == "wsl";
+        darwin = platformValue == "darwin";
+        linux = builtins.elem platformValue ["nixos" "wsl"];
+      };
   };
 
   # NixOS 与 nix-darwin 共享的 Home Manager 集成配置。

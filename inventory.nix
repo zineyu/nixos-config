@@ -4,8 +4,6 @@
   tianxuan = {
     system = "x86_64-linux";
     platform = "nixos";
-    form = "pc";
-    profile = "personal";
     homeStateVersion = "26.05";
     userEnvironment = true;
 
@@ -28,8 +26,6 @@
   aliyun-01 = {
     system = "x86_64-linux";
     platform = "nixos";
-    form = "server";
-    profile = "personal";
 
     facts = {
       gpu.vendors = [];
@@ -39,8 +35,6 @@
   macbook-air-01 = {
     system = "aarch64-darwin";
     platform = "darwin";
-    form = "pc";
-    profile = "personal";
     homeStateVersion = "26.05";
     userEnvironment = true;
 
@@ -52,8 +46,6 @@
   work-hp-laptop = {
     system = "x86_64-linux";
     platform = "wsl";
-    form = "pc";
-    profile = "work";
     homeStateVersion = "26.05";
     userEnvironment = true;
 
