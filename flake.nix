@@ -116,6 +116,9 @@
           "x86_64-linux"
           "aarch64-darwin"
         ];
+        recipes = import ./lib/recipes.nix {
+          inherit inputs systemNames;
+        };
       in {
         systems = systemNames;
 
@@ -146,10 +149,6 @@
           system,
           ...
         }: let
-          # 自定义包配方在 `units/<name>/package.nix`，attr 名 = 目录名。
-          # 配方与模块同目录：一个 unit 一个目录，自己的源码树也留在那里
-          # （如 pi-fff 的 `src = ./.`）。
-          packageRoots = [./units];
           # 共享的 Nix daemon 设置：既作为 packages.nix-conf 供 `nix.conf` 分发，
           # 也作为 checks.nix-conf 的输入，让"求值通过但文件写坏"在 CI 里失败。
           nixConf = let
@@ -167,73 +166,7 @@
               extra-experimental-features = shared.experimental-features;
             };
 
-          recipeFiles = builtins.listToAttrs (
-            map (file: {
-              name = builtins.baseNameOf (builtins.dirOf file);
-              value = file;
-            }) (builtins.filter (path: builtins.baseNameOf path == "package.nix") (
-              pkgs.lib.concatMap pkgs.lib.filesystem.listFilesRecursive packageRoots
-            ))
-          );
-
-          # 一个配方就是一条命令改一个文件，而 nix-update 用 builtins.currentSystem
-          # 查 `packages.<system>.<name>`：runner 只能更新自己系统里的配方。因此每个
-          # 配方按 systemNames 的顺序取第一个能构建它的系统，两条腿（update-pkgs.yml
-          # 的 matrix）算出的归属必须一致，否则同一个文件会被两台 runner 同时改。
-          # 为此这里用各系统自己的包集判断，而不是当前 runner 的包集。
-          pkgsFor = pkgs.lib.genAttrs systemNames (systemName: import inputs.nixpkgs {system = systemName;});
-          buildsOn = name: systemName: let
-            systemPkgs = pkgsFor.${systemName};
-          in
-            pkgs.lib.meta.availableOn
-            systemPkgs.stdenv.hostPlatform
-            (systemPkgs.callPackage recipeFiles.${name} {});
-          recipeSystem = name: let
-            available = builtins.filter (buildsOn name) systemNames;
-          in
-            if available == []
-            then null
-            else builtins.head available;
-
-          # 归属系统的包集里那个配方：平台分支的配方（dbx-desktop 的 darwin 分支不讲
-          # updateScript）在另一个系统上看会得出不同结论，所以判断“能不能自动更新”
-          # 统一用归属系统，两条腿的结论才一致。
-          updatableRecipe = name: let
-            systemName = recipeSystem name;
-          in
-            if systemName == null
-            then customPkgs.${name}
-            else pkgsFor.${systemName}.callPackage recipeFiles.${name} {};
-
-          customPkgs = builtins.listToAttrs (
-            map (name: {
-              inherit name;
-              value = pkgs.callPackage recipeFiles.${name} {};
-            }) (pkgs.lib.attrNames recipeFiles)
-          );
-
-          updatableRecipeNames =
-            builtins.filter (
-              name: recipeSystem name != null && (updatableRecipe name) ? updateScript
-            )
-            (pkgs.lib.attrNames recipeFiles);
-
-          # 没有上游可更新的配方在自己身上声明 `passthru.noUpstream = true`，
-          # 这份文件不再维护名单。
-          recipesWithoutUpdateScript =
-            builtins.filter (
-              name:
-                !(updatableRecipe name ? updateScript)
-                && !((updatableRecipe name).passthru.noUpstream or false)
-            )
-            (pkgs.lib.attrNames customPkgs);
-
-          updatableRecipes =
-            map (name: {
-              inherit name;
-              system = recipeSystem name;
-            })
-            updatableRecipeNames;
+          customPkgs = recipes.callAll pkgs;
         in {
           formatter = pkgs.writeShellApplication {
             name = "alejandra-tree";
@@ -245,7 +178,7 @@
               if [ "$#" -eq 0 ]; then
                 mapfile -d "" files < <(
                   find . \
-                    \( -path ./.git -o -path ./.jj -o -path ./result \) -prune \
+                    \( -path ./.git -o -path ./.jj -o -path ./.devenv -o -path ./.direnv -o -path ./result \) -prune \
                     -o -type f -name '*.nix' -print0
                 )
                 if [ "''${#files[@]}" -gt 0 ]; then
@@ -267,9 +200,9 @@
             } "touch $out";
 
             update-scripts =
-              if recipesWithoutUpdateScript != []
-              then throw "配方缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " recipesWithoutUpdateScript}（确属无上游可更新的配方请加 passthru.noUpstream = true）"
-              else pkgs.writeText "update-scripts.json" (builtins.toJSON updatableRecipes);
+              if recipes.recipesWithoutUpdateScript != []
+              then throw "配方缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " recipes.recipesWithoutUpdateScript}（确属无上游可更新的配方请加 passthru.noUpstream = true）"
+              else pkgs.writeText "update-scripts.json" (builtins.toJSON recipes.recipeMatrix);
 
             # 生成的 nix.conf 只有被构建时才会暴露格式错误（字段名拼错、取值非法），
             # 求值期发现不了。`nix flake check` 与 lint job 都会构建这个 check。
@@ -331,6 +264,7 @@
 
         flake = {
           inherit nixosConfigurations darwinConfigurations;
+          inherit (recipes) recipeMatrix;
         };
       }
     );

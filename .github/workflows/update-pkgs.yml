@@ -16,206 +16,236 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  discover:
+    name: Discover recipes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      update: ${{ steps.matrix.outputs.update }}
+      verify: ${{ steps.matrix.outputs.verify }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/nix-setup
+
+      - name: Derive per-package update and verify matrices
+        id: matrix
+        run: |
+          set -euo pipefail
+          nix eval --raw .#checks.x86_64-linux.update-scripts.drvPath
+          json=$(nix eval --json .#recipeMatrix)
+          echo "update=$(jq -c '{include: .update}' <<<"$json")" >> "$GITHUB_OUTPUT"
+          echo "verify=$(jq -c '{include: .verify}' <<<"$json")" >> "$GITHUB_OUTPUT"
+          jq '.' <<<"$json"
+
   update:
-    name: update (${{ matrix.system }})
-    runs-on: ${{ matrix.runner }}
-    # 一条腿一个系统：nix-update 用 builtins.currentSystem 查
-    # `packages.<system>.<name>`，跨系统查不到，所以每台 runner 只更新分给自己的
-    # 配方。归属由 flake 的 checks.update-scripts 按配方给出（packages 输出按
-    # meta.platforms 过滤，归属取 systemNames 里第一个能构建它的系统），两条腿看见
-    # 的是同一份答案，同一个配方不会被跑两次。仅 darwin 的 squirrel 因此由 macos
-    # runner 更新，不会因为主 runner 是 ubuntu 而停更。
+    name: update ${{ matrix.name }}
+    needs: discover
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - system: x86_64-linux
-            runner: ubuntu-latest
-          - system: aarch64-darwin
-            runner: macos-latest
-    # 构建验证要编译 dbx-desktop 这类 Tauri/Rust 包：2026-11-02 那次在本 runner 上
-    # 用了 49 分钟，本地 16 线程从零编译 0.6.76 用了 78 分钟；再加上 FOD 重建的
-    # 10-15 分钟，60 分钟不够用（超时会把本轮更新整个丢掉，包停在旧版本）。
-    timeout-minutes: 120
+      matrix: ${{ fromJSON(needs.discover.outputs.update) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/free-disk
+        if: runner.os == 'Linux'
+
+      - uses: ./.github/actions/nix-setup
+        with:
+          cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: Run updateScript for ${{ matrix.name }}
+        id: run_update
+        env:
+          PKG_NAME: ${{ matrix.name }}
+          PKG_DIR: ${{ matrix.dir }}
+        run: |
+          set -uo pipefail
+          mkdir -p artifacts
+          if ! nix run ".#${PKG_NAME}.updateScript"; then
+            echo "::error::${PKG_NAME} updateScript 执行失败"
+            printf '%s\n' "updateScript failed" > artifacts/fail.txt
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git add -N -- "$PKG_DIR"
+          if ! git diff --quiet -- "$PKG_DIR"; then
+            git diff --binary -- "$PKG_DIR" > "artifacts/${PKG_NAME}.patch"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload patch artifact
+        if: steps.run_update.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patch-${{ matrix.name }}
+          path: artifacts/${{ matrix.name }}.patch
+          if-no-files-found: error
+
+      - name: Upload failure marker
+        if: steps.run_update.outputs.failed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fail-${{ matrix.name }}
+          path: artifacts/fail.txt
+          if-no-files-found: error
+
+      - name: Fail job if updateScript failed
+        if: steps.run_update.outputs.failed == 'true'
+        run: exit 1
+
+  verify:
+    name: verify ${{ matrix.name }} (${{ matrix.system }})
+    needs: [discover, update]
+    if: always() && needs.discover.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.discover.outputs.verify) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for patch artifact
+        uses: actions/download-artifact@v4
+        with:
+          pattern: patch-${{ matrix.name }}
+          path: _artifacts
+
+      - name: Apply patch if present
+        id: patch
+        env:
+          PKG_NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          patch_file="_artifacts/patch-${PKG_NAME}/${PKG_NAME}.patch"
+          if [ -f "$patch_file" ]; then
+            git apply "$patch_file"
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: ./.github/actions/free-disk
+        if: steps.patch.outputs.present == 'true' && runner.os == 'Linux'
+
+      - uses: ./.github/actions/nix-setup
+        if: steps.patch.outputs.present == 'true'
+        with:
+          cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: Build ${{ matrix.name }} (${{ matrix.system }})
+        id: build
+        if: steps.patch.outputs.present == 'true'
+        env:
+          PKG_NAME: ${{ matrix.name }}
+          PKG_SYS: ${{ matrix.system }}
+        run: |
+          set -uo pipefail
+          mkdir -p _fail
+          if ! nix build ".#${PKG_NAME}" -L --no-link; then
+            echo "::error::${PKG_NAME} 在 ${PKG_SYS} 上构建失败"
+            printf '%s\n' "${PKG_SYS}" > _fail/fail.txt
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload failure marker
+        if: steps.build.outputs.failed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fail-${{ matrix.name }}-${{ matrix.system }}
+          path: _fail/fail.txt
+          if-no-files-found: error
+
+      - name: Fail job if build failed
+        if: steps.build.outputs.failed == 'true'
+        run: exit 1
+
+  commit:
+    name: Commit verified updates
+    needs: [discover, update, verify]
+    if: always() && needs.discover.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       GOTIFY_TOKEN: ${{ secrets.GOTIFY_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
-      # 构建验证会编译 dbx-desktop 这类 Rust 包，同样需要额外的磁盘与交换空间。
-      # macOS runner 的磁盘布局不同，这个 action 只在 Linux 上跑。
-      - uses: ./.github/actions/free-disk
-        if: runner.os == 'Linux'
-
-      # 更新后的包会重新构建；登录 cache 后这些路径在当天 build.yml 与本地
-      # rebuild 时直接命中，不会重编一遍。
-      - uses: ./.github/actions/nix-setup
+      - name: Download all update and failure artifacts
+        uses: actions/download-artifact@v4
         with:
-          cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          path: _artifacts
 
-      - name: Derive the package list (checks.update-scripts)
-        id: packages
+      - name: Apply verified patches and collect blocked packages
+        id: apply
         env:
-          SYSTEM: ${{ matrix.system }}
+          UPDATE_MATRIX: ${{ needs.discover.outputs.update }}
         run: |
           set -euo pipefail
-          out=$(nix build ".#checks.$SYSTEM.update-scripts" --no-link --print-out-paths)
-          json=$(cat "$out")
-          updatable=$(jq -r --arg sys "$SYSTEM" \
-            '.[] | select(.system == $sys) | .name' <<<"$json" | paste -sd' ' -)
-          others=$(jq -r --arg sys "$SYSTEM" \
-            '.[] | select(.system != $sys) | .name' <<<"$json" | paste -sd' ' -)
-          echo "updatable=$updatable" >> "$GITHUB_OUTPUT"
-          echo "others=$others" >> "$GITHUB_OUTPUT"
-          echo "本 runner（$SYSTEM）更新: $updatable"
-          if [[ -n "${others// /}" ]]; then
-            details=$(jq -r --arg sys "$SYSTEM" \
-              '.[] | select(.system != $sys) | "\(.name) [\(.system)]"' <<<"$json" | paste -sd' ' -)
-            echo "::notice::由其它 runner 的腿更新: $details"
-          fi
-
-      - name: Run passthru.updateScript for each custom package
-        id: update_scripts
-        env:
-          UPDATABLE: ${{ steps.packages.outputs.updatable }}
-        run: |
-          set -uo pipefail
-          failed=""
-          for pkg in $UPDATABLE; do
-            echo "=== $pkg ==="
-            if ! nix run ".#$pkg.updateScript"; then
-              echo "::error::$pkg 更新失败，已跳过（package.nix 的半成品改动会被回退）"
-              failed="$failed $pkg"
-            fi
-          done
-          echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
-
-      - name: Build updated packages (${{ matrix.system }})
-        id: verify
-        env:
-          FAILED_SCRIPTS: ${{ steps.update_scripts.outputs.failed }}
-          OTHERS: ${{ steps.packages.outputs.others }}
-          SYSTEM: ${{ matrix.system }}
-        run: |
-          set -euo pipefail
-          failed=""
-          belongs_to_other_leg() {
-            [[ " $OTHERS " == *" $1 "* ]]
-          }
-          # updateScript 中途失败会留下半更新的配方（部分 hash 已改、部分没改），
-          # 不可信：直接回退，避免提交不完整的更新（也可能碰巧仍可构建）。
-          for pkg in ${FAILED_SCRIPTS}; do
-            # lock 也要回退（win32yank 的 updateScript 会重生它）；
-            # 没有 Cargo.lock 的包上第二条命令报错，由 || true 吃掉。
-            git checkout -- "*${pkg}/package.nix" 2>/dev/null || true
-            git checkout -- "*${pkg}/Cargo.lock" 2>/dev/null || true
-          done
-          while IFS= read -r file; do
-            pkg=${file%/package.nix}
-            pkg=${pkg##*/}
-            echo "=== build $pkg ==="
-            # 只在另一条腿里更新的配方不该由本腿验证；它出现在 git 变更里
-            # 说明另一条腿的提交被 pull 进来了。
-            if belongs_to_other_leg "$pkg"; then
-              echo "::notice::$pkg 属于另一条腿的更新范围，跳过构建验证"
+          applied=""
+          blocked=""
+          while IFS= read -r pkg; do
+            if compgen -G "_artifacts/fail-${pkg}" > /dev/null || compgen -G "_artifacts/fail-${pkg}-*" > /dev/null; then
+              blocked="${blocked} ${pkg}"
               continue
             fi
-            if ! nix build ".#$pkg" -L --no-link; then
-              echo "::warning::$pkg 更新后构建失败，回退该包的更新"
-              # 单一路径规格（git 的 * 可跨目录），避免同名目录出现第二个 package.nix 时失败
-              git checkout -- "*${pkg}/package.nix"
-              git checkout -- "*${pkg}/Cargo.lock" 2>/dev/null || true
-              failed="$failed $pkg"
+            patch_file="_artifacts/patch-${pkg}/${pkg}.patch"
+            if [ -f "$patch_file" ]; then
+              git apply "$patch_file"
+              applied="${applied} ${pkg}"
             fi
-          done < <(git diff --name-only -- '*/package.nix' | sort -u)
-          echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
+          done < <(jq -r '.include[].name' <<<"$UPDATE_MATRIX")
 
-      - name: Detect changes
-        id: changes
-        run: |
-          if git diff --quiet -- '*package.nix' '*Cargo.lock'; then
-            echo "updated=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "updated=true" >> "$GITHUB_OUTPUT"
-            git diff --stat -- '*package.nix' '*Cargo.lock'
-          fi
+          applied="${applied# }"
+          blocked="${blocked# }"
+          echo "applied=$applied" >> "$GITHUB_OUTPUT"
+          echo "blocked=$blocked" >> "$GITHUB_OUTPUT"
+          echo "applied=[$applied]"
+          echo "blocked=[$blocked]"
 
-      - name: Commit
-        if: steps.changes.outputs.updated == 'true'
+      - name: Commit verified updates
+        if: steps.apply.outputs.applied != ''
+        env:
+          APPLIED: ${{ steps.apply.outputs.applied }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- '*package.nix' '*Cargo.lock'
-          git commit -m "chore: auto-update custom package recipes" \
+          rm -rf _artifacts
+          git add -A
+          git commit -m "chore: auto-update custom package recipes ($APPLIED)" \
             -m "$(git diff --cached --stat | tail -1)"
 
       - name: Push
-        if: steps.changes.outputs.updated == 'true'
+        if: steps.apply.outputs.applied != ''
         uses: ./.github/actions/push-with-rebase
         with:
           ref: ${{ github.ref_name }}
 
-      - name: Notify via Gotify
-        if: steps.changes.outputs.updated == 'true'
+      - name: Notify updated via Gotify
+        if: steps.apply.outputs.applied != ''
         uses: ./.github/actions/notify
         with:
           title: 自定义包已更新
-          message: 自定义包（package.nix / Cargo.lock）已更新并通过构建验证
+          message: "以下自定义包已更新并通过全平台构建验证: ${{ steps.apply.outputs.applied }}"
 
-      # 注意：updateScript 失败不会让本 job 失败，也不一定产生 package.nix 变更，
-      # 因此上面的"已更新"通知不会触发——这正是 dbx-desktop 静默停更 18 天的原因。
-      - name: Notify skipped updateScripts via Gotify
-        if: always() && steps.update_scripts.outputs.failed != ''
-        uses: ./.github/actions/notify
-        with:
-          title: 自定义包自动更新被跳过
-          message: "以下包的 updateScript 执行失败，本次未更新，需人工处理: ${{ steps.update_scripts.outputs.failed }}"
-          priority: "8"
-
-      # 停更清单：失败要么来自 updateScript，要么来自构建验证，两者都意味着有包停在
-      # 旧版本上。此前只用 ::warning:: 标注、job 保持绿色，检测完全依赖 Gotify 推送
-      # ——这正是 dbx-desktop 静默停更 18 天的原因。
-      # 置红放在本腿最后一步：前面的提交、推送与通知都跑完，其它包装配照常更新，
-      # 失败点仍然只有一处，并且腿名（update (<system>)）就是出错的那个系统。
-      - name: Record packages stuck on an old version
-        id: blocked
-        if: always()
-        env:
-          FAILED_SCRIPTS: ${{ steps.update_scripts.outputs.failed }}
-          FAILED_BUILDS: ${{ steps.verify.outputs.failed }}
-        run: |
-          blocked="${FAILED_SCRIPTS} ${FAILED_BUILDS}"
-          echo "blocked=${blocked# }" >> "$GITHUB_OUTPUT"
-          if [[ -n "${blocked// /}" ]]; then
-            echo "::error::以下包停在旧版本：updateScript 失败=[$FAILED_SCRIPTS] 构建失败=[$FAILED_BUILDS]"
-          fi
-
-      # 单独一条通知：上面两条只在"有提交"或"updateScript 失败"时才会发，而这种
-      # 情况（改完又全部回退）以前什么也不发。
-      - name: Notify packages stuck on an old version via Gotify
-        if: always() && steps.blocked.outputs.blocked != ''
+      - name: Notify blocked via Gotify
+        if: steps.apply.outputs.blocked != ''
         uses: ./.github/actions/notify
         with:
           title: 自定义包停在旧版本
-          message: "以下包未能自动更新（updateScript 或构建验证失败），需人工处理: ${{ steps.blocked.outputs.blocked }}"
+          message: "以下包未能自动更新（updateScript 或全平台构建验证失败），需人工处理: ${{ steps.apply.outputs.blocked }}"
           priority: "8"
 
-      # 已经由上面的"停在旧版本"通知说明过的失败不重复推送。
-      - name: Notify failure via Gotify
-        if: failure() && steps.blocked.outputs.blocked == ''
-        uses: ./.github/actions/notify
-        with:
-          title: 自定义包更新失败
-          message: updateScript 或构建验证未通过
-          priority: "8"
-
-      # 停更的包置红放在最后：本腿跑完并推送其它包的更新之后才失败，
-      # 失败点因此只有一个名字明确的步骤。
-      - name: Fail on packages stuck on an old version
-        if: always() && steps.blocked.outputs.blocked != ''
+      - name: Fail if any package is stuck on an old version
+        if: steps.apply.outputs.blocked != ''
         env:
-          BLOCKED: ${{ steps.blocked.outputs.blocked }}
+          BLOCKED: ${{ steps.apply.outputs.blocked }}
         run: |
           echo "::error::以下包停在旧版本，需要人工处理: $BLOCKED"
           exit 1
