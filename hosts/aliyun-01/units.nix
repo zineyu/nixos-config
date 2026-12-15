@@ -6,6 +6,7 @@
 # 不出现在这个列表里。
 [
   "atuin-server"
+  "auto-deploy"
   "gotify"
   "headscale"
   "luogo-checkin"

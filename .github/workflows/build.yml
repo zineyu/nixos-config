@@ -59,11 +59,18 @@ jobs:
           }' <<<"$json")
           # 构建按系统切开：同系统的多台机共用一条腿，闭包由 flake 的
           # cacheable.<system> 决定（见 flake.nix），新主机不需要新腿。
-          systems=$(jq -c '{
-            include: ([.[] | .system] | unique | map({
-              system: .,
-              os: (if (. | endswith("darwin")) then "macos-latest" else "ubuntu-latest" end)
-            }))
+          # push 触发时只构建 x86_64-linux（供 ready 分支与服务器秒级拉取缓存）；
+          # 全部系统闭包在 schedule / workflow_dispatch 上构建。
+          systems=$(jq -c --arg event "${{ github.event_name }}" '{
+            include: (
+              [.[] | .system]
+              | unique
+              | (if $event == "push" then map(select(. == "x86_64-linux")) else . end)
+              | map({
+                  system: .,
+                  os: (if (. | endswith("darwin")) then "macos-latest" else "ubuntu-latest" end)
+                })
+            )
           }' <<<"$json")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "systems=$systems" >> "$GITHUB_OUTPUT"
@@ -128,9 +135,7 @@ jobs:
           nix eval --raw ".#${{ matrix.host }}.drvPath"
 
   build:
-    needs: inventory
-    # push 触发只跑 inventory + lint + eval；三系统闭包只在 schedule / dispatch 上构建。
-    if: github.event_name != 'push'
+    needs: [inventory, lint]
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.inventory.outputs.systems) }}
@@ -161,3 +166,23 @@ jobs:
             --flake ".#cacheable.${{ matrix.system }}" \
             --skip-cached \
             --no-nom
+
+  # 构建与缓存推送全部通过后，将 ready 分支推进到当前 commit，
+  # 供服务器（如 aliyun-01）安全拉取并确保命中二进制缓存。
+  promote-ready:
+    name: Promote ready branch
+    needs: [lint, build]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Advance ready branch
+        run: |
+          set -euo pipefail
+          git push --force origin "${GITHUB_SHA}:refs/heads/ready"
