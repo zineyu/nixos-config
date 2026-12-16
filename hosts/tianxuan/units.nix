@@ -55,6 +55,7 @@
   "sshd"
   "starship"
   "steam"
+  "sunshine"
   "system-tools"
   "tailscale"
   "text-tools"
