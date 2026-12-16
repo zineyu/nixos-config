@@ -4,12 +4,13 @@
   ...
 }: let
   cfg = config.zine.services.sshd;
+  peers = import ../easytier/peers.nix;
 in {
-  options.zine.services.sshd.tailscaleOnly = lib.mkOption {
+  options.zine.services.sshd.vpnOnly = lib.mkOption {
     type = lib.types.bool;
     default = true;
     description = ''
-      是否仅允许 Tailscale 网段（100.64.0.0/10 与 fd7a:115c:a1e0::/48）的 SSH 登录。
+      是否仅允许 EasyTier 虚拟网段（10.126.126.0/24）的 SSH 登录。
       默认 true；需要公网 SSH 的主机在 hosts/<hostname>/system.nix 中设为 false。
     '';
   };
@@ -22,8 +23,8 @@ in {
         KbdInteractiveAuthentication = false;
         PermitRootLogin = "prohibit-password";
       };
-      extraConfig = lib.mkIf cfg.tailscaleOnly (lib.mkAfter ''
-        Match Address *,!100.64.0.0/10,!fd7a:115c:a1e0::/48
+      extraConfig = lib.mkIf cfg.vpnOnly (lib.mkAfter ''
+        Match Address *,!${peers.cidr}
           DenyUsers *
       '');
     };

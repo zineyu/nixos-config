@@ -210,15 +210,15 @@
                 touch $out
               '';
 
-            # 防止修改 mihomo 配置时把 Tailscale 共存规则删掉（控制面直连 + MagicDNS 切分）。
-            tailnet-coexistence =
-              pkgs.runCommand "tailnet-coexistence" {}
+            # 防止修改 mihomo 配置时把 EasyTier 共存规则删掉（引导节点直连 + MagicDNS 切分）。
+            easytier-coexistence =
+              pkgs.runCommand "easytier-coexistence" {}
               ''
                 cfg=${./units/mihomo/config.yaml}
-                grep -q 'hs\.zineyu\.cn' "$cfg"
-                grep -q '+\.ts\.zineyu\.cn' "$cfg"
-                grep -q '100\.100\.100\.100' "$cfg"
-                grep -q '100\.64\.0\.0/10' "$cfg"
+                grep -q 'et\.zineyu\.cn' "$cfg"
+                grep -q '+\.et\.net' "$cfg"
+                grep -q '100\.100\.100\.101' "$cfg"
+                grep -q '10\.126\.126\.0/24' "$cfg"
                 touch $out
               '';
 

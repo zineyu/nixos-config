@@ -20,7 +20,7 @@ creation_rules:
       - age:
           - *zine_desktop
           - *aliyun-01
-  - path_regex: ^secrets/tailscale\.yaml$
+  - path_regex: ^secrets/easytier\.yaml$
     key_groups:
       - age:
           - *zine_desktop

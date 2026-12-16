@@ -26,7 +26,7 @@ only ever live on one machine. The same checks also run as git hooks (alejandra,
 deadnix, statix, `scripts/lint-structure.py` with its self-test, `scripts/lint-skills.py`), so
 structural violations fail at commit time instead of only in CI.
 
-`just table` prints what each host derives (docker, tailscale, mihomo, nvidia, sshd);
+`just table` prints what each host derives (docker, easytier, mihomo, nvidia, sshd);
 `just programs` prints the Home Manager program modules each host enables. Run them after
 changing a machine file instead of evaluating hosts one option at a time.
 

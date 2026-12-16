@@ -24,6 +24,9 @@
   ];
   system.stateVersion = "26.11";
 
-  # 公网服务器：允许非 Tailscale 网段经密钥登录（仍禁用密码，见 units/sshd/system.nix）。
-  zine.services.sshd.tailscaleOnly = false;
+  # 公网服务器：允许非虚拟网段经密钥登录（仍禁用密码，见 units/sshd/system.nix）。
+  zine.services.sshd.vpnOnly = false;
+
+  # EasyTier 公网引导 + 兜底中继节点（对外放行 TCP/UDP 11010）。
+  zine.services.easytier.isBootstrap = true;
 }

@@ -23,7 +23,7 @@ nix flake check --print-build-logs        # 格式、死代码、结构 lint、�
 
 ## Secrets
 
-`sops-nix` 管理，`secrets/` 只放加密文件，recipient、轮换流程与 Headscale 接入见 `docs/secrets.md`。禁止提交明文凭据，也禁止让 secret 进入 Nix store。
+`sops-nix` 管理，`secrets/` 只放加密文件，recipient、轮换流程与 EasyTier 接入见 `docs/secrets.md`。禁止提交明文凭据，也禁止让 secret 进入 Nix store。
 
 ## 许可
 

@@ -7,10 +7,9 @@
 [
   "atuin-server"
   "auto-deploy"
+  "easytier"
   "gotify"
-  "headscale"
   "luogo-checkin"
   "sshd"
-  "tailscale"
   "vaultwarden"
 ]

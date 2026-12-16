@@ -17,9 +17,9 @@
 |---|---|---|
 | `secrets/gnupg.yaml` | `zine_desktop` | GnuPG 私钥，由 `units/gnupg` 导入 |
 | `secrets/atuin.yaml` | `zine_desktop` | `atuin_key`（历史同步密钥），由 `units/atuin` 软链到 `~/.local/share/atuin/key`；`tianxuan` 与 `macbook-air-01` 共用同一把，历史互通 |
-| `secrets/aliyun-01.yaml` | `zine_desktop`、`aliyun-01` | `luogo_checkin` 环境变量、Vaultwarden `ADMIN_TOKEN`、Gotify 初始管理员密码、Headplane cookie 签名密钥（`headplane_cookie_secret`） |
+| `secrets/aliyun-01.yaml` | `zine_desktop`、`aliyun-01` | `luogo_checkin` 环境变量、Vaultwarden `ADMIN_TOKEN`、Gotify 初始管理员密码 |
 | `secrets/ssh-hosts.yaml` | `zine_desktop` | `aliyun-01` 的真实 SSH 地址，由 `units/ssh` 渲染成 SSH alias |
-| `secrets/tailscale.yaml` | `zine_desktop`、`aliyun-01` | tailnet 可复用 preauth key（`preauth_key`），repo 管理的 host 自动入网共用 |
+| `secrets/easytier.yaml` | `zine_desktop`、`aliyun-01` | EasyTier 网络凭据（`network_name`、`network_secret`）与引导节点地址（`bootstrap_host`），repo 管理的 host 共用 |
 | `secrets/mihomo.yaml` | `zine_desktop` | mihomo 代理凭据（sops **binary** 格式，即 `proxies:` 文档），`tianxuan` 与 `macbook-air-01` 共用 |
 | `secrets/cachix.yaml` | `zine_desktop` | `auth_token`，`just push-cachix` 推送系统 closure 时使用 |
 | `secrets/tianxuan.yaml` | `zine_desktop` | 空占位，预留给本机未来的系统级 secret |
@@ -76,37 +76,25 @@ just ssh-hosts
 sops secrets/ssh-hosts.yaml
 ```
 
-## Tailnet（Headscale）
+## 虚拟网络（EasyTier）
 
-Overlay 网络已由 WireGuard 切换为自托管 Headscale tailnet。tailnet 的节点密钥由 Tailscale 客户端自行生成并保存在各节点的本地 state（Linux 为 `/var/lib/tailscale`），**不经过 sops，仓库不保存任何节点私钥**。
+Overlay 网络采用去中心化的 **EasyTier**（`dhcp = true` 自动分配 `10.126.126.0/24` + MagicDNS `*.et.net`，节点间全互信不隔离），无中心控制面状态，无需备份数据库。
 
-节点接入采用**双重授权模型**：
+网络凭据保存在共享 sops 文件 `secrets/easytier.yaml`（recipient 为 `zine_desktop` + `aliyun-01` host key，三台机器均可解密），由 `sops.templates."easytier.toml"` 在运行时渲染：
 
-- **repo 管理的 host（tianxuan / aliyun-01 / macbook-air-01）**：使用可复用 preauth key 自动注册。key 在控制面部署后一次性生成并写入**共享 sops 文件** `secrets/tailscale.yaml`（recipient 为 `zine_desktop` + `aliyun-01` host key，三台机器均可解密），之后部署即自动入网、状态丢失可自愈：
+- `network_name`：EasyTier 网络名
+- `network_secret`：EasyTier 网络密钥（建议随机强密码）
+- `bootstrap_host`：引导/兜底中继节点 `aliyun-01` 的公网域名（如 `et.zineyu.cn`）或公网 IP
 
-  ```bash
-  # 在 aliyun-01 上生成（用户 zine 由 headscale-user-zine.service 幂等创建）
-  headscale preauthkeys create --user zine --reusable --expiration 8760h
+初始化或轮换凭据：
 
-  # 写入共享 secret（key 经 stdin，不进入进程参数）
-  echo '<preauth key>' | jq -Rs . | sops set --value-stdin secrets/tailscale.yaml '["preauth_key"]'
-  ```
+```bash
+sops secrets/easytier.yaml
+```
 
-  preauth key 可代替节点注册，属于敏感凭证：不要提交进仓库、不要写入 Nix 表达式；到期（`--expiration`）不影响已注册节点，但状态丢失的节点重新注册时需换新 key 并更新 sops（`restartUnits` 会自动重触发注册）。轮换只需更新这一个文件。注意 sops-nix 在**构建期**校验 secret 存在，因此文件中已预置占位 key（`tskey-auth-placeholder-...`）；控制面 bootstrap 后必须按上面命令替换为真实 key，否则自动注册会一直失败。新增 repo 管理的 host 若要自动入网：把其 age recipient 加入 `.sops.yaml` 中 `secrets/tailscale.yaml` 的规则，然后 `sops updatekeys secrets/tailscale.yaml`。
+手机等移动设备在 EasyTier App 中填入相同的 `network_name`、`network_secret`，开启 DHCP 与 MagicDNS，peer 填写 `tcp://<bootstrap_host>:11010` 与 `udp://<bootstrap_host>:11010` 即可接入，直接用 `<hostname>.et.net` 互访。
 
-- **其余设备（手机等）**：客户端生成密钥对 + 服务端手动授权，**零常驻凭证**：
-
-  ```bash
-  # 客户端（输出 mkey:xxx；也可访问打印的 /register/ URL 查看）
-  sudo tailscale up --login-server=https://hs.zineyu.cn
-
-  # 服务端（aliyun-01 上批准该节点）
-  headscale nodes register --user zine --key mkey:xxx
-  ```
-
-  手机在 Tailscale App 中将 control server 设为 `https://hs.zineyu.cn`，登录后同样在服务器上 `headscale nodes register` 批准。
-
-Headscale 自身的状态（`/var/lib/headscale` 的 SQLite 与 noise 私钥）**丢失会导致全网节点需要重新注册**，因此有每日状态快照（见 `units/headscale/system.nix` 的 `headscale-backup` timer），恢复步骤见该文件头部注释的 runbook。
+新增 repo 管理的 host 若要入网：在其 `units.nix` 列出 `"easytier"`，把其 age recipient 加入 `.sops.yaml` 中 `secrets/easytier.yaml` 的规则并 `sops updatekeys secrets/easytier.yaml`。
 
 ## 新增一台 host
 
@@ -128,7 +116,7 @@ Headscale 自身的状态（`/var/lib/headscale` 的 SQLite 与 noise 私钥）*
    just build <hostname>
    ```
 
-7. 部署后用 preauth key 把新 host 登录进 tailnet（见「Tailnet（Headscale）」一节），用 `tailscale status`、`tailscale ping <peer>` 和 MagicDNS 主机名验证连通性。
+7. 部署后用 `easytier-cli peer`、`easytier-cli route` 与 `ping tianxuan.et.net` 验证虚拟网连通性。
 
 ## 修改或轮换 SOPS recipient
 
@@ -152,13 +140,13 @@ sops updatekeys secrets/*.yaml
 
 ## 外部网络前置条件
 
-Headscale 控制面使用 `hs.zineyu.cn`（TCP 443，复用 nginx）。仓库构建只能验证配置，不能证明公网连通：
+EasyTier 引导/中继节点运行在 `aliyun-01` 上（默认端口 `11010`）。仓库构建只能验证配置，不能证明公网连通：
 
-- `hs.zineyu.cn` 的 A/AAAA 记录必须指向 `aliyun-01` 的可达公网地址。
-- 云厂商安全组或网络 ACL 必须允许入站 `443/TCP`（已开）与 `3478/UDP`（STUN，NAT 打洞用）。
+- 若 `bootstrap_host` 使用域名（如 `et.zineyu.cn`），其 A/AAAA 记录必须指向 `aliyun-01` 的可达公网地址。
+- 云厂商安全组或网络 ACL 必须允许入站 `11010/TCP` 与 `11010/UDP`。
 - 本机启用 Mihomo fake-IP 时，`getent`/`dig` 可能返回保留地址，不能据此判断真实公网 DNS 是否正确。
 
 ## 参考
 
 - [sops-nix 文档](https://github.com/Mic92/sops-nix)
-- [Headscale 文档](https://headscale.net/stable/)
+- [EasyTier 文档](https://easytier.cn/)

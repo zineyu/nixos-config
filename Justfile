@@ -67,13 +67,13 @@ programs:
       done
     done
 
-# Print what each host derives: docker / tailscale / mihomo / nvidia / sshd.
+# Print what each host derives: docker / easytier / mihomo / nvidia / sshd.
 [script]
 table:
     set -euo pipefail
     probe='hosts: builtins.mapAttrs (_: h: {
       docker = h.config.virtualisation.docker.enable or null;
-      tailscale = h.config.services.tailscale.enable or null;
+      easytier = h.config.services.easytier.enable or (h.config.launchd.daemons ? easytier);
       mihomo = h.config.services.mihomo.enable or null;
       nvidia = h.config.hardware.nvidia.prime.offload.enable or null;
       sshd = h.config.services.openssh.enable or null;
@@ -82,7 +82,7 @@ table:
     darwin=$(nix eval --json .#darwinConfigurations --apply "$probe")
     python3 - "$nixos" "$darwin" <<'PY'
     import json, sys
-    keys = ("docker", "tailscale", "mihomo", "nvidia", "sshd")
+    keys = ("docker", "easytier", "mihomo", "nvidia", "sshd")
     print(f"{'host':<18}" + "".join(f"{k:<10}" for k in keys))
     for blob in sys.argv[1:]:
         for host, flags in sorted(json.loads(blob).items()):
@@ -129,8 +129,3 @@ sops-updatekeys:
 # Fetch the age public key from a remote host via SSH-to-age
 age-key host:
     ssh root@{{host}} "nix-shell -p ssh-to-age --run 'ssh-to-age -i /etc/ssh/ssh_host_ed25519_key.pub'"
-
-# Pull Headscale state snapshot (db.sqlite + noise_private.key) from aliyun-01 over tailnet
-backup-headscale dest="~/.local/share/headscale-backup":
-    install -d -m 0700 {{dest}}
-    rsync -avz --chmod=F600 aliyun-01-ts:/var/lib/headscale-backup/ {{dest}}/

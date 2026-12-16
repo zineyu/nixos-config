@@ -32,25 +32,24 @@
     # host config（`settings."*"`）才允许写 extraConfig；空 attrset 就够。
     programs.ssh.settings."*" = {};
 
-    # tailnet 成员别名：走 MagicDNS 名称直连（+.ts.zineyu.cn 的解析
-    # 由 tailscale 的 MagicDNS resolver 提供）。StrictHostKeyChecking=accept-new
-    # 使脚本化场景（备份 rsync 等）首次连接不交互。
+    # EasyTier 虚拟网成员别名：走 MagicDNS（*.et.net，由 100.100.100.101 解析）直连。
+    # StrictHostKeyChecking=accept-new 使脚本化场景首次连接不交互。
     programs.ssh.extraConfig = ''
       Include ${config.sops.templates.ssh-hosts.path}
 
       Host tianxuan
-        HostName tianxuan.ts.zineyu.cn
+        HostName tianxuan.et.net
         User zine
 
       Host macbook-air-01
-        HostName macbook-air-01.ts.zineyu.cn
+        HostName macbook-air-01.et.net
         User zine
 
-      Host aliyun-01-ts
-        HostName aliyun-01.ts.zineyu.cn
+      Host aliyun-01-et
+        HostName aliyun-01.et.net
         User root
 
-      Host tianxuan macbook-air-01 aliyun-01-ts
+      Host tianxuan macbook-air-01 aliyun-01-et
         StrictHostKeyChecking accept-new
         # 弱网/休眠环境下及时探测连接死亡，避免终端挂死在假死连接上。
         ServerAliveInterval 30
