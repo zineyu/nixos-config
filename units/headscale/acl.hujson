@@ -1,0 +1,36 @@
+// Headscale 声明式访问控制策略（HuJSON）。
+//
+// 安全模型（第一性原理：最小权限 + 防公网节点横向移动）：
+//   - 管理主力机（tianxuan、macbook-air-01）：可主动访问全网任意端口（含 SSH 与 Headplane）。
+//   - 移动设备（xiaomi-15）：仅放行桌面局域网/串流业务端口，禁止访问 SSH(:22) 与 Headplane(:80/:3000)。
+//   - 公网服务器（aliyun-01）：不授予任何主动出站访问个人设备的权限（仅允许已建立连接的回包），
+//     防止公网服务器失守后经 tailscale0 横向移动进入主力机。
+//
+// 新增节点时，先 `tailscale status` 确认分配的 100.64.0.x 地址，再在此补充 hosts 与规则。
+{
+  "hosts": {
+    "aliyun-01": "100.64.0.1",
+    "tianxuan": "100.64.0.2",
+    "xiaomi-15": "100.64.0.3",
+    "macbook-air-01": "100.64.0.4"
+  },
+  "acls": [
+    // 主力机拥有全网主动访问权限
+    {
+      "action": "accept",
+      "src": ["tianxuan", "macbook-air-01"],
+      "dst": ["*:*"]
+    },
+    // 手机仅允许访问 tianxuan 的串流（Sunshine/Moonlight）与文件/互传（LocalSend、KDE Connect）
+    {
+      "action": "accept",
+      "src": ["xiaomi-15"],
+      "dst": [
+        "tianxuan:47984-47990",
+        "tianxuan:47998-48010",
+        "tianxuan:53317",
+        "tianxuan:1714-1764"
+      ]
+    }
+  ]
+}

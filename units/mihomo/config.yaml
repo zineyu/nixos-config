@@ -19,8 +19,10 @@ dns:
   enable: true
   enhanced-mode: fake-ip
   fake-ip-filter:
-  # tailscaled 的控制面/DERP 拨号绕过本 TUN，必须拿到真实 IP。
+  # tailscaled 的控制面/DERP 拨号绕过本 TUN，必须拿到真实 IP；
+  # MagicDNS 域（+.ts.zineyu.cn）必须拿到真实 100.64.x.x，再经 route-exclude-address 走 tailscale0。
   - hs.zineyu.cn
+  - "+.ts.zineyu.cn"
   - "*.lan"
   - "*.localdomain"
   - "*.example"
@@ -108,6 +110,9 @@ dns:
   - "https://1.1.1.1/dns-query#RULES"
   - "https://8.8.8.8/dns-query#RULES"
   nameserver-policy:
+    # Tailscale MagicDNS（由本机 quad100 权威解析 *.ts.zineyu.cn）
+    "+.ts.zineyu.cn":
+    - 100.100.100.100
     rule-set:apple:
     - 223.5.5.5
     - 119.29.29.29
@@ -276,6 +281,9 @@ rule-providers:
     type: http
     url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/tld-not-cn.txt
 rules:
+# Tailscale 控制面与内网网段显式直连（macOS 无 Linux fwmark，需规则兜底）
+- DOMAIN,hs.zineyu.cn,DIRECT
+- IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
 - PROCESS-NAME,cfst,DIRECT
 - PROCESS-NAME,CloudflareST,DIRECT
 - RULE-SET,applications,DIRECT

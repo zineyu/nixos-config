@@ -62,6 +62,9 @@ in {
 
       serviceConfig = {
         RunAtLoad = true;
+        # 等价于 NixOS sops.secrets.*.restartUnits：轮换 preauth key 时自动重新触发。
+        # 已处于 Running 状态时脚本会直接 exit 0，幂等安全。
+        WatchPaths = [config.sops.secrets.tailscale_auth_key.path];
         # 失败退出后重试，成功退出后不循环。launchd 已经不再支持
         # NetworkState 键（日志会报"The NetworkState key is no longer
         # respected"），因此只按退出码重试。

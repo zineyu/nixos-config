@@ -20,23 +20,20 @@
   开出来的 pane 的 `pane_cwd` 是 `/tmp` 即已修复。
 - **怎么改**：确认后可以删掉启动脚本里那句显式 `cd`（保留也无害，删掉能少一次 shell 切换）。
 
-## Darwin 侧三处需要上机核实的问题
+## Darwin 侧两处需要上机核实的问题
 
-- **为什么**：三处都无法在 Linux 上验证，且都会在 macbook 上安静地失效。
-  1. `units/sshd/system.nix:9-15` 的 `Match` 块经 `extraConfig` 落到
+- **为什么**：两处都无法在 Linux 上验证，且都会在 macbook 上安静地失效。
+  1. `units/sshd/darwin.nix` 的 `Match` 块经 `extraConfig` 落到
      `sshd_config.d/100-nix-darwin.conf`。OpenSSH 规定 `Match` 之后的所有指令都属于该块；
      如果 macOS 的 `sshd_config` 把 `Include sshd_config.d/*` 放在开头，Apple 自己的
      HostKey/Subsystem/UsePAM 会被吞掉。
   2. `units/kanata/darwin.nix:38` 在 `postActivation` 里把 Manager.app 拷到
      `/Applications/.Nix-Karabiner`，而 agent 在 `userLaunchd` 阶段已经加载，首次 switch
      时路径还不存在。
-  3. `units/tailscale/darwin.nix` 的自动登录 job 没有 `restartUnits` 等价机制，
-     轮换 preauth key 后 macbook 不会重连（tianxuan 会）。
 - **怎么确认**：macbook 上 `sudo sshd -T >/dev/null`（报错即 Match 位置有问题）；
   `sudo launchctl list | grep karabiner` 看首次 switch 后 agent 是否加载成功。
 - **怎么改**：sshd 的 `Match` 从 drop-in 里挪走或改成只对 NixOS 生效；kanata 的应用拷贝
-  提到 `userLaunchd` 之前，或让 agent 等待文件出现；tailscale 用 launchd 的
-  `restartTriggers`（或轮换后手动 `launchctl kickstart`）。
+  提到 `userLaunchd` 之前，或让 agent 等待文件出现。
 
 ## 结构 lint 的绕过面与 R3 覆盖缺口
 

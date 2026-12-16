@@ -7,6 +7,6 @@
   services.sunshine = {
     enable = true;
     capSysAdmin = true;
-    # 桌面防火墙已在 env/desktop/system/networking.nix 中整体禁用，无需再开 openFirewall。
+    openFirewall = true;
   };
 }

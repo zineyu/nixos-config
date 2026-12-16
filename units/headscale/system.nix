@@ -43,6 +43,24 @@ in {
           "223.5.5.5"
           "119.29.29.29"
         ];
+        # 内网 WebUI 服务域名：由各节点 quad100 (100.100.100.100) 直接下发，
+        # 复用 ts.zineyu.cn 后缀，无需公网解析或额外 Split DNS 配置。
+        extra_records = [
+          {
+            name = "headplane.${baseDomain}";
+            type = "A";
+            value = "100.64.0.1";
+          }
+          {
+            name = "sunshine.${baseDomain}";
+            type = "A";
+            value = "100.64.0.2";
+          }
+        ];
+      };
+      policy = {
+        mode = "file";
+        path = ./acl.hujson;
       };
       derp = {
         server = {

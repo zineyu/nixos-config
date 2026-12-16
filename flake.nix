@@ -210,6 +210,18 @@
                 touch $out
               '';
 
+            # 防止修改 mihomo 配置时把 Tailscale 共存规则删掉（控制面直连 + MagicDNS 切分）。
+            tailnet-coexistence =
+              pkgs.runCommand "tailnet-coexistence" {}
+              ''
+                cfg=${./units/mihomo/config.yaml}
+                grep -q 'hs\.zineyu\.cn' "$cfg"
+                grep -q '+\.ts\.zineyu\.cn' "$cfg"
+                grep -q '100\.100\.100\.100' "$cfg"
+                grep -q '100\.64\.0\.0/10' "$cfg"
+                touch $out
+              '';
+
             lint =
               pkgs.runCommand "lint"
               {

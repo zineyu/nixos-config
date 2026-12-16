@@ -129,3 +129,8 @@ sops-updatekeys:
 # Fetch the age public key from a remote host via SSH-to-age
 age-key host:
     ssh root@{{host}} "nix-shell -p ssh-to-age --run 'ssh-to-age -i /etc/ssh/ssh_host_ed25519_key.pub'"
+
+# Pull Headscale state snapshot (db.sqlite + noise_private.key) from aliyun-01 over tailnet
+backup-headscale dest="~/.local/share/headscale-backup":
+    install -d -m 0700 {{dest}}
+    rsync -avz --chmod=F600 aliyun-01-ts:/var/lib/headscale-backup/ {{dest}}/
