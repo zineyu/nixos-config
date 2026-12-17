@@ -31,7 +31,8 @@
 in {
   environment.systemPackages = [pkgs.kanata];
 
-  system.activationScripts.postActivation.text = ''
+  # userLaunchd 在 postActivation 之前加载 agent，拷贝必须发生在 launchd 阶段之前。
+  system.activationScripts.extraActivation.text = ''
     rm -rf ${managerAppDir}
     mkdir -p ${managerAppDir}
     cp -R ${driver}/Applications/.Karabiner-VirtualHIDDevice-Manager.app ${managerAppDir}
