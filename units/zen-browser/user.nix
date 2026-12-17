@@ -1,4 +1,5 @@
 {
+  extraLibs,
   inputs,
   lib,
   pkgs,
@@ -195,9 +196,9 @@ in {
     }
 
     {
-      xdg.mimeApps = {
-        associations.added = lib.genAttrs browserMimeTypes (_: lib.mkDefault defaultBrowser);
-        defaultApplications = lib.genAttrs browserMimeTypes (_: lib.mkDefault defaultBrowser);
+      xdg.mimeApps = extraLibs.mimeDefaults {
+        app = defaultBrowser;
+        types = browserMimeTypes;
       };
     }
   ];
