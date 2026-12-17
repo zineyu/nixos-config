@@ -160,6 +160,51 @@ in {
         "rules": set(),
     },
     {
+        "name": "R3：system.nix 写软件选择",
+        "files": {
+            "hosts/example/system.nix": """\
+{pkgs, ...}: {
+  boot.kernelPackages = pkgs.linuxPackages_latest;
+  programs.git.enable = true;
+}
+"""
+        },
+        "exit": 1,
+        "rules": {"R3"},
+    },
+    {
+        "name": "R3：system.nix 开启服务",
+        "files": {
+            "hosts/example/system.nix": """\
+{...}: {
+  services.keyd = {
+    enable = true;
+    keyboards.default.ids = ["*"];
+  };
+}
+"""
+        },
+        "exit": 1,
+        "rules": {"R3"},
+    },
+    {
+        "name": "R3：system.nix 只写机器事实",
+        "files": {
+            "hosts/example/system.nix": """\
+{pkgs, ...}: {
+  boot.kernelPackages = pkgs.linuxPackages_latest;
+  sops.age.keyFile = "/var/lib/sops-nix/key.txt";
+  services.logrotate.checkConfig = false;
+  networking.domain = "";
+  system.stateVersion = "26.05";
+  zine.services.sshd.vpnOnly = false;
+}
+"""
+        },
+        "exit": 0,
+        "rules": set(),
+    },
+    {
         "name": "R4：knob 没有 default",
         "files": {
             "units/example/user.nix": """\

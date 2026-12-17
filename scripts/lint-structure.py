@@ -9,8 +9,11 @@
   R2  imports 不得引用 host metadata：门控写在模块体内，imports 保持无条件，
       这样每台主机都会求值每个模块，轴谓词的拼写错误在四台机上同时暴露。
       通过 let 变量间接引用也算——解析 let 绑定后再判断，不再只搜字面量。
-  R3  hosts/*/knobs.nix 只允许 zine.* 赋值。上游 option 路径与
-      home.packages 是漂移的发源地：机器差异必须落在有类型、有默认值的 knob 上。
+  R3  hosts/*/knobs.nix 只允许 zine.* 赋值；hosts/*/system.nix 只允许机器事实
+      （boot、sops、networking、users、system、time、fonts、nix-homebrew、homebrew、
+      zramSwap、hardware、services）与 zine.* option，且 services.*.enable 不得写在
+      主机文件里。上游 option 路径与 home.packages 是漂移的发源地：机器差异必须落在
+      有类型、有默认值的 knob 上，软件归属写在 hosts/<hostname>/units.nix。
   R4  每个非 readOnly 的 mkOption 必须声明 default —— knob 必须有默认值，
       否则设备文件就成了唯一取值处，差异表达退化。
   R5  unit 与子系统是机器与模块之间的接口，两个方向都不许静默失效：
@@ -259,8 +262,40 @@ def check_imports_are_unconditional(root: Path) -> None:
                 )
 
 
+SYSTEM_FACT_ROOTS = {
+    "boot",
+    "sops",
+    "networking",
+    "users",
+    "system",
+    "time",
+    "fonts",
+    "nix-homebrew",
+    "homebrew",
+    "zramSwap",
+    "hardware",
+    "services",
+    "zine",
+}
+
+
+def flatten_bindings(file: NixFile, attrset, prefix: str = "") -> list[tuple[str, object]]:
+    """把 attrset 内的嵌套绑定展开成完整 attrpath → binding 节点。"""
+    result: list[tuple[str, object]] = []
+    for name, binding in file.bindings(attrset).items():
+        path = f"{prefix}.{name}" if prefix else name
+        value = binding.child_by_field_name("expression")
+        if value is not None and value.type == "attrset_expression":
+            nested = flatten_bindings(file, value, path)
+            if nested:
+                result.extend(nested)
+                continue
+        result.append((path, binding))
+    return result
+
+
 def check_machine_files(root: Path) -> None:
-    """R3：hosts/*/knobs.nix 只允许 zine.* 赋值。"""
+    """R3：knobs.nix 只允许 zine.*；system.nix 只允许机器事实与 zine.*。"""
     for path in sorted((root / "hosts").glob("*/knobs.nix")):
         file = parse_file(path)
         body = file.module_body()
@@ -274,6 +309,30 @@ def check_machine_files(root: Path) -> None:
                     file.line(binding),
                     "R3",
                     f"knobs.nix 写了 `{name}`；只允许 zine.* option（软件归属写在 hosts/<hostname>/units.nix，参数走 zine.* option）",
+                )
+
+    allowed = "、".join(sorted(SYSTEM_FACT_ROOTS))
+    for path in sorted((root / "hosts").glob("*/system.nix")):
+        file = parse_file(path)
+        body = file.module_body()
+        if body is None:
+            fail(path, 1, "R3", "无法定位 system.nix 的模块体；文件应是一个返回 attrset 的模块")
+            continue
+        for name, binding in flatten_bindings(file, body):
+            root_name = name.split(".", 1)[0]
+            if root_name not in SYSTEM_FACT_ROOTS:
+                fail(
+                    path,
+                    file.line(binding),
+                    "R3",
+                    f"system.nix 写了 `{name}`；只允许机器事实（{allowed}）与 zine.* option，软件归属写在 hosts/<hostname>/units.nix",
+                )
+            elif root_name == "services" and name.endswith(".enable"):
+                fail(
+                    path,
+                    file.line(binding),
+                    "R3",
+                    f"system.nix 写了 `{name}`；服务开关属于 unit，写在 hosts/<hostname>/units.nix",
                 )
 
 
