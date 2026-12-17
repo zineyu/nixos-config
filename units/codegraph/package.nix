@@ -17,8 +17,6 @@
   platform =
     {
       aarch64-darwin = "darwin-arm64";
-      x86_64-darwin = "darwin-x64";
-      aarch64-linux = "linux-arm64";
       x86_64-linux = "linux-x64";
     }
     .${
@@ -28,8 +26,6 @@
 
   hashes = {
     darwin-arm64 = "sha256-du0INexgXufDVCMlwzrzWOU/dduSgOrh7qZjb2L3VC4=";
-    darwin-x64 = "sha256-eUjf6kp01jv7aMcACR3onb03LnbEe6nOVv7LAhr6Qw4=";
-    linux-arm64 = "sha256-vBYoocGu1Y2wiXb8v38pfJoWa2oRLAnKCMWIVJxOTew=";
     linux-x64 = "sha256-VZEL74BTmXxf/QIk6H1lQ6SY8K16wyBFj7M99mIhehY=";
   };
 in
@@ -85,8 +81,6 @@ in
       sourceProvenance = with lib.sourceTypes; [binaryNativeCode];
       platforms = [
         "aarch64-darwin"
-        "x86_64-darwin"
-        "aarch64-linux"
         "x86_64-linux"
       ];
       mainProgram = "codegraph";

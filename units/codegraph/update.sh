@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 更新 codegraph 的 package.nix（版本 + 4 平台 hash 表）。
+# 更新 codegraph 的 package.nix（版本 + 2 平台 hash 表）。
 # codegraph 的 src hash 是 hashes.${platform} 间接引用（多平台 hash 表），
 # nix-update 无法处理，由本脚本维护。
 # 通过 codegraph 的 passthru.updateScript 调用：`nix run .#codegraph.updateScript`
@@ -16,7 +16,7 @@ if [[ -z "$FILE_REL" || "$(wc -l <<<"$FILE_REL")" -ne 1 ]]; then
 fi
 FILE="$REPO_ROOT/$FILE_REL"
 REPO="colbymchenry/codegraph"
-PLATFORMS=(darwin-arm64 darwin-x64 linux-arm64 linux-x64)
+PLATFORMS=(darwin-arm64 linux-x64)
 
 current=$(sed -n 's/^  version = "\(.*\)";$/\1/p' "$FILE" | head -1)
 latest=$(curl -sf "https://api.github.com/repos/$REPO/releases/latest" | jq -r '.tag_name' | sed 's/^v//')
