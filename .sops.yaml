@@ -33,10 +33,6 @@ creation_rules:
     key_groups:
       - age:
           - *zine_desktop
-  - path_regex: ^secrets/tianxuan\.yaml$
-    key_groups:
-      - age:
-          - *zine_desktop
   - path_regex: ^secrets/ssh-hosts\.yaml$
     key_groups:
       - age:

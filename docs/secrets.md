@@ -22,7 +22,6 @@
 | `secrets/easytier.yaml` | `zine_desktop`、`aliyun-01` | EasyTier 网络凭据（`network_name`、`network_secret`）与引导节点地址（`bootstrap_host`），repo 管理的 host 共用 |
 | `secrets/mihomo.yaml` | `zine_desktop` | mihomo 代理凭据（sops **binary** 格式，即 `proxies:` 文档），`tianxuan` 与 `macbook-air-01` 共用 |
 | `secrets/cachix.yaml` | `zine_desktop` | `auth_token`，`just push-cachix` 推送系统 closure 时使用 |
-| `secrets/tianxuan.yaml` | `zine_desktop` | 空占位，预留给本机未来的系统级 secret |
 | `secrets/macbook-air-01.yaml` | `zine_desktop` | 空占位 |
 
 `aliyun-01` 使用 `/etc/ssh/ssh_host_ed25519_key` 解密系统 secret。
