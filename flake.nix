@@ -186,7 +186,7 @@
 
           checks = {
             # Host Inventory 的校验只有一处：lib/mkSystem.nix 的 mkHost（缺
-            # platform / form / profile / facts.gpu 直接 throw）。这个 check 不做别
+            # platform / facts.gpu 直接 throw）。这个 check 不做别
             # 的事，只逼那次求值发生，让缺字段在秒级的 lint job 里失败，而不是等
             # 某台机构建到一半。
             host-metadata = pkgs.runCommand "host-metadata" {
