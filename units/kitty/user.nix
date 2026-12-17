@@ -63,8 +63,6 @@ in {
     };
 
     xdg.configFile = {
-      "kitty/dank-tabs.conf".source = kittyConfig "dank-tabs.conf";
-      "kitty/dank-theme.conf".source = kittyConfig "dank-theme.conf";
       "kitty/search.py".source = kittyConfig "search.py";
       "kitty/scroll_mark.py".source = kittyConfig "scroll_mark.py";
     };
