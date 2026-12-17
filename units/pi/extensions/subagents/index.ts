@@ -1248,9 +1248,7 @@ async function launchSubagent(
     // the caller's task is the follow-up instruction.
     cmdParts.push(shellEscape(params.task));
 
-    // 子进程的下游目录写进脚本（与 pi 路径一致）：pane 的初始 cwd 不可靠。
-    const cdPrefix = `cd ${shellEscape(targetCwdForSession)} && `;
-    const command = `${cdPrefix}${cmdParts.join(" ")}`;
+    const command = cmdParts.join(" ");
 
     const launchScriptName = `${(params.name || "subagent")
       .toLowerCase()
@@ -1268,7 +1266,7 @@ async function launchSubagent(
       ].join("\n"),
     });
 
-    const surface = createSurface(params.name, ["bash", launchScriptFile]);
+    const surface = createSurface(params.name, ["bash", launchScriptFile], targetCwdForSession);
 
     const running: RunningSubagent = {
       id,
@@ -1388,11 +1386,7 @@ async function launchSubagent(
     parts.push(shellEscape(promptArg));
   }
 
-  // 目标目录写进脚本：zellij 0.46.0 会忽略不带命令的 `new-pane --cwd`（0.46.1 才修，
-  // PR #5961），不能让子进程的下游目录取决于 pane 的初始 cwd。
-  const cdPrefix = `cd ${shellEscape(targetCwdForSession)} && `;
-
-  const command = cdPrefix + envPrefix + parts.join(" ");
+  const command = envPrefix + parts.join(" ");
   const launchScriptName = `${(params.name || "subagent")
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, "")
@@ -1410,7 +1404,7 @@ async function launchSubagent(
   });
 
   // pane 的进程就是启动脚本：没有交互 shell，也就没有"命令还没写进去"的竞态。
-  const surface = createSurface(params.name, ["bash", launchScriptFile]);
+  const surface = createSurface(params.name, ["bash", launchScriptFile], targetCwdForSession);
 
   const running: RunningSubagent = {
     id,
@@ -2187,11 +2181,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         }
         const resumeEnvPrefix = resumeEnvParts.join(" ") + " ";
 
-        // Resume in the subagent's original cwd so its tools (safe_bash, edits)
-        // operate where they did before.
-        const resumeCdPrefix = loadout.cwd ? `cd ${shellEscape(loadout.cwd)} && ` : "";
-
-        const command = `${resumeCdPrefix}${resumeEnvPrefix}${parts.join(" ")}`;
+        const command = `${resumeEnvPrefix}${parts.join(" ")}`;
         const launchScriptFile = join(
           artifactDir,
           "subagent-scripts",
@@ -2212,7 +2202,11 @@ export default function subagentsExtension(pi: ExtensionAPI) {
           ].join("\n"),
         });
 
-        const surface = createSurface(name, ["bash", launchScriptFile]);
+        const surface = createSurface(
+          name,
+          ["bash", launchScriptFile],
+          loadout.cwd ?? process.cwd(),
+        );
 
         // Register as a running subagent for widget tracking
         const running: RunningSubagent = {

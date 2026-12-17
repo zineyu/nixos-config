@@ -318,7 +318,12 @@ function paneCommandArgs(command: readonly string[]): string[] {
   return ["--", ...command];
 }
 
-function createZellijTiledPane(name: string, tabId: number, command: readonly string[]): string {
+function createZellijTiledPane(
+  name: string,
+  tabId: number,
+  command: readonly string[],
+  cwd: string,
+): string {
   const args = [
     "new-pane",
     "--tab-id",
@@ -326,7 +331,7 @@ function createZellijTiledPane(name: string, tabId: number, command: readonly st
     "--name",
     name,
     "--cwd",
-    process.cwd(),
+    cwd,
     ...paneCommandArgs(command),
   ];
   return parseZellijPaneSurface(zellijActionSync(args).trim(), "new-pane");
@@ -336,6 +341,7 @@ function createZellijStackedPane(
   name: string,
   anchorSurface: string,
   command: readonly string[],
+  cwd: string,
 ): string {
   const args = [
     "new-pane",
@@ -344,19 +350,19 @@ function createZellijStackedPane(
     "--name",
     name,
     "--cwd",
-    process.cwd(),
+    cwd,
     ...paneCommandArgs(command),
   ];
   return parseZellijPaneSurface(zellijActionSync(args, anchorSurface).trim(), "new-pane --stacked");
 }
 
-function createZellijTab(name: string, command: readonly string[]): string {
+function createZellijTab(name: string, command: readonly string[], cwd: string): string {
   const tabIdRaw = zellijActionSync([
     "new-tab",
     "--name",
     name,
     "--cwd",
-    process.cwd(),
+    cwd,
     ...paneCommandArgs(command),
   ]).trim();
   const tabId = Number(tabIdRaw);
@@ -455,7 +461,11 @@ function withZellijSurfaceLock<T>(callback: () => T): T {
  * shell 再往里打字：往新 pane 打命令既要赌 shell 已就绪，完成判定也只能靠截屏。
  * 代价是 pane 里没有 shell 可交互，subagent 进程退出后 pane 停在最终画面。
  */
-export function createSurface(name: string, command: readonly string[]): string {
+export function createSurface(
+  name: string,
+  command: readonly string[],
+  cwd: string = process.cwd(),
+): string {
   requireZellij();
   return withZellijSurfaceLock(() => {
     const parentPaneIdRaw = process.env.ZELLIJ_PANE_ID;
@@ -474,14 +484,14 @@ export function createSurface(name: string, command: readonly string[]): string 
       : null;
 
     if (plan?.mode === "split") {
-      return createZellijTiledPane(name, plan.tabId, command);
+      return createZellijTiledPane(name, plan.tabId, command, cwd);
     }
 
     if (plan?.mode === "stack") {
-      return createZellijStackedPane(name, `pane:${plan.targetPaneId}`, command);
+      return createZellijStackedPane(name, `pane:${plan.targetPaneId}`, command, cwd);
     }
 
-    return createZellijTab(name, command);
+    return createZellijTab(name, command, cwd);
   });
 }
 
