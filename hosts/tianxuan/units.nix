@@ -56,7 +56,6 @@
   "sshd"
   "starship"
   "steam"
-  "sunshine"
   "system-tools"
   "text-tools"
   "thunderbird"
