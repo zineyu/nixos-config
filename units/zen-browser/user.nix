@@ -195,11 +195,11 @@ in {
       home.sessionVariables.BROWSER = "zen-stable";
     }
 
-    {
+    (lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) {
       xdg.mimeApps = extraLibs.mimeDefaults {
         app = defaultBrowser;
         types = browserMimeTypes;
       };
-    }
+    })
   ];
 }
