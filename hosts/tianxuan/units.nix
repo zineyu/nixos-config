@@ -29,6 +29,7 @@
   "fish"
   "git"
   "github-cli"
+  "glab"
   "gnupg"
   "imv"
   "jj"

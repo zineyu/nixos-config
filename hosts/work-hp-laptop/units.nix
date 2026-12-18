@@ -22,6 +22,7 @@
   "fish"
   "git"
   "github-cli"
+  "glab"
   "gnupg"
   "jj"
   "jj-bond"
