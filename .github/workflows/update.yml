@@ -49,6 +49,13 @@ jobs:
             echo "updated=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # 更新后的 nixpkgs 可能带上新大版本的格式化工具（例如 alejandra 4.x → 5.x），
+      # 规则变化会让按旧版排版的源码在新版下 lint 失败。先把整棵树按更新后 flake
+      # 里的 formatter 重排一遍，重排结果和 flake.lock 进同一个提交。
+      - name: Format with updated formatter
+        if: steps.changes.outputs.updated == 'true'
+        run: nix fmt
+
       - name: Verify (nix flake check)
         if: steps.changes.outputs.updated == 'true'
         run: nix flake check --print-build-logs
@@ -60,8 +67,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add flake.lock
-          git commit -m "chore: update flake.lock" \
-            -m "nixpkgs pinned to nixos-unstable channel ${NIXPKGS_REV}"
+          git add -u -- '*.nix'
+          body="nixpkgs pinned to nixos-unstable channel ${NIXPKGS_REV}"
+          if ! git diff --cached --quiet -- '*.nix'; then
+            body="${body}"$'\n\n'"reformatted .nix files with the updated flake's formatter"
+          fi
+          git commit -m "chore: update flake.lock" -m "${body}"
 
       - name: Push
         if: steps.changes.outputs.updated == 'true'
