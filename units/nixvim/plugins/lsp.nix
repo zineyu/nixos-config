@@ -4,6 +4,7 @@
 # 因此由 nixvim 直接装进 User Environment。
 {
   config,
+  host,
   hostname,
   pkgs,
   ...
@@ -27,9 +28,16 @@
         package = pkgs.nixd;
         settings.nixd = {
           nixpkgs.expr = "import (builtins.getFlake \"${config.home.homeDirectory}/nixos-config\").inputs.nixpkgs { }";
-          # 本仓库的 Home Manager 走 sharedModules 集成，因此 HM 选项也在
-          # nixosConfigurations.<host>.options 这棵树里，无需单独命名空间。
-          options.nixos.expr = "(builtins.getFlake \"${config.home.homeDirectory}/nixos-config\").nixosConfigurations.${hostname}.options";
+          # 本仓库的 Home Manager 走 sharedModules 集成，因此 HM 选项也在对应主机的
+          # options 树里，无需单独命名空间；Darwin 指向 darwinConfigurations。
+          options =
+            if host.platform.darwin
+            then {
+              nix-darwin.expr = "(builtins.getFlake \"${config.home.homeDirectory}/nixos-config\").darwinConfigurations.${hostname}.options";
+            }
+            else {
+              nixos.expr = "(builtins.getFlake \"${config.home.homeDirectory}/nixos-config\").nixosConfigurations.${hostname}.options";
+            };
         };
       };
       lua_ls = {

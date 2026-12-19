@@ -16,7 +16,7 @@
 | 文件 | recipient | 内容 |
 |---|---|---|
 | `secrets/gnupg.yaml` | `zine_desktop` | GnuPG 私钥，由 `units/gnupg` 导入 |
-| `secrets/atuin.yaml` | `zine_desktop` | `atuin_key`（历史同步密钥），由 `units/atuin` 软链到 `~/.local/share/atuin/key`；`tianxuan` 与 `macbook-air-01` 共用同一把，历史互通 |
+| `secrets/atuin.yaml` | `zine_desktop` | `atuin_key`（历史同步密钥），由 `units/atuin` 软链到 `~/.local/share/atuin/key`；`tianxuan`、`macbook-air-01` 与 `work-hp-laptop` 共用同一把，历史互通 |
 | `secrets/aliyun-01.yaml` | `zine_desktop`、`aliyun-01` | `luogo_checkin` 环境变量、Vaultwarden `ADMIN_TOKEN`、Gotify 初始管理员密码 |
 | `secrets/ssh-hosts.yaml` | `zine_desktop` | `aliyun-01` 的真实 SSH 地址，由 `units/ssh` 渲染成 SSH alias |
 | `secrets/easytier.yaml` | `zine_desktop`、`aliyun-01` | EasyTier 网络凭据（`network_name`、`network_secret`）与引导节点地址（`bootstrap_host`），repo 管理的 host 共用 |
@@ -29,6 +29,8 @@
 `secrets/mihomo.yaml` 解密为 `/run/secrets/mihomo_proxies`，被当作 proxy-provider 文件消费。仓库里共用的 `units/mihomo/config.yaml` 只保留非敏感部分（DNS、`fake-ip-filter`、规则），`@proxies_file@` 由平台模块替换：macOS 直接指向 sops 路径并靠 `SAFE_PATHS` 授权；NixOS 把配置与凭据一并经 `LoadCredential` 挂到 `/run/credentials/mihomo.service`；`aliyun-01` 上的 `units/mihomo-sub` 也以 `LoadCredential` 消费同一份密文，在 EasyTier 内网（默认 `http://aliyun-01.et.net:18080/sub`、`/sub/mobile`、`/proxies.yaml`）提供合并后的订阅。更新代理：`sops secrets/mihomo.yaml`，再按主机执行 `sudo darwin-rebuild switch --flake .#macbook-air-01` 或 `sudo nixos-rebuild switch --flake .#tianxuan`（`aliyun-01` 经 `auto-deploy` 自动拉取生效）。
 
 `tianxuan` 与 `macbook-air-01` 的系统级 sops-nix 使用 `/var/lib/sops-nix/key.txt`。这是管理员 age identity 的 rootfs 副本，recipient 仍是 `zine_desktop`；系统激活早于用户 home 可用，因此不能依赖用户 home 中的 key。`/home/zine/.config/sops/age/keys.txt`（Mac 上为 `/Users/zine/.config/sops/age/keys.txt`）继续用于管理员操作和 Home Manager secret。
+
+`work-hp-laptop`（WSL）不使用系统级 sops secret，但 Home Manager 侧的 `gnupg`、`atuin` 与 `ssh` 依赖用户级 age identity：首次部署前需将管理员 age 私钥放到 `/home/zine/.config/sops/age/keys.txt`（权限 `0600`）。
 
 ## GitHub Actions secrets
 

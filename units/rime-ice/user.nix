@@ -6,13 +6,21 @@
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   squirrel = pkgs.callPackage ../squirrel/package.nix {};
   squirrelApp = "${squirrel}/Library/Input Methods/Squirrel.app";
+  rimeFlypy = pkgs.callPackage ../rime-flypy/package.nix {};
+  rimeData = pkgs.symlinkJoin {
+    name = "rime-data-combined";
+    paths = [
+      pkgs.rime-ice
+      rimeFlypy
+    ];
+  };
 in {
   config = {
-    # rime-ice 的消费方在 macOS 侧（Squirrel 的 Rime 数据目录）。Linux 上由
-    # env/desktop/system/input-method.nix 把它放进 fcitx5 addons，重复安装
-    # 只会让闭包里多一份没人读的数据。
+    # rime-ice 与 rime-flypy 的用户侧消费方在 macOS（Squirrel 的 Rime 数据目录）。
+    # Linux 上由 env/desktop/system/input-method.nix 放进 fcitx5 addons。
     home.packages = lib.optionals isDarwin [
       pkgs.rime-ice
+      rimeFlypy
       squirrel
     ];
 
@@ -22,7 +30,7 @@ in {
       # Keep Rime's generated build products and user dictionaries writable
       # while linking the packaged schema files individually from the store.
       "Library/Rime" = {
-        source = "${pkgs.rime-ice}/share/rime-data";
+        source = "${rimeData}/share/rime-data";
         recursive = true;
       };
 

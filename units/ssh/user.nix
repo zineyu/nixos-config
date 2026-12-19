@@ -1,5 +1,7 @@
 {
   config,
+  host,
+  lib,
   vars,
   ...
 }: {
@@ -33,27 +35,31 @@
     programs.ssh.settings."*" = {};
 
     # EasyTier 虚拟网成员别名：走 MagicDNS（*.et.net，由 100.100.100.101 解析）直连。
+    # WSL 工作机不加入个人 EasyTier 网，不注入不可达的 *.et.net 别名。
     # StrictHostKeyChecking=accept-new 使脚本化场景首次连接不交互。
-    programs.ssh.extraConfig = ''
-      Include ${config.sops.templates.ssh-hosts.path}
+    programs.ssh.extraConfig =
+      ''
+        Include ${config.sops.templates.ssh-hosts.path}
+      ''
+      + lib.optionalString (!host.platform.wsl) ''
 
-      Host tianxuan
-        HostName tianxuan.et.net
-        User zine
+        Host tianxuan
+          HostName tianxuan.et.net
+          User zine
 
-      Host macbook-air-01
-        HostName macbook-air-01.et.net
-        User zine
+        Host macbook-air-01
+          HostName macbook-air-01.et.net
+          User zine
 
-      Host aliyun-01-et
-        HostName aliyun-01.et.net
-        User root
+        Host aliyun-01-et
+          HostName aliyun-01.et.net
+          User root
 
-      Host tianxuan macbook-air-01 aliyun-01-et
-        StrictHostKeyChecking accept-new
-        # 弱网/休眠环境下及时探测连接死亡，避免终端挂死在假死连接上。
-        ServerAliveInterval 30
-        ServerAliveCountMax 3
-    '';
+        Host tianxuan macbook-air-01 aliyun-01-et
+          StrictHostKeyChecking accept-new
+          # 弱网/休眠环境下及时探测连接死亡，避免终端挂死在假死连接上。
+          ServerAliveInterval 30
+          ServerAliveCountMax 3
+      '';
   };
 }
