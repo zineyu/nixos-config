@@ -96,7 +96,7 @@ else
       owner = "t8y2";
       repo = "dbx";
       rev = "feab235405d6163063bef831c8b0c7a5fb35e3d7";
-      hash = "sha256-ecFJ9HIj4f2rEquH/IRwjZ/1kKtEwKvmg29s2P4rZfo=";
+      hash = "sha256-nm0KmmTNA5BrDVBnrxK+ySaxILU/Jf7a1EquaZw7epA=";
     };
 
     # 上游 packageManager 为 pnpm@10.34.x，其 package.json 里的 pnpm.overrides
@@ -121,7 +121,7 @@ else
     # hash 失效时（本目录 update.sh 会自动重建）：
     #   nix build .#dbx-desktop.cargoDeps 2>&1 | grep 'got:'
     useFetchCargoVendor = true;
-    cargoHash = "sha256-0R/vLDPnTEgNVyboEeedVI3FnVDZwH2WFFjimfZHhBc=";
+    cargoHash = "sha256-H3QjLFP8XHm1b1OhliL6tdqOsewuDQONQz031hKLFKs=";
 
     nativeBuildInputs = [
       nodejs_22
