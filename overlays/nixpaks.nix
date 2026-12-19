@@ -1,6 +1,7 @@
 {inputs}:
 # nixpak 包装不引用 final，_ 前缀满足 deadnix。
-_final: prev: let
+_final:
+prev: let
   mkNixPak = inputs.nixpak.lib.nixpak {
     pkgs = prev;
     inherit (prev) lib;
