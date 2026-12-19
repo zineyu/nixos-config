@@ -24,8 +24,10 @@ in {
 
   systemd.services.luogo_checkin = {
     description = "Luogu daily check-in";
+    unitConfig.OnFailure = ["notify-gotify@%n.service"];
     serviceConfig = {
       Type = "oneshot";
+      TimeoutStartSec = "2min";
       ExecStart = lib.getExe pkg;
       EnvironmentFile = config.sops.secrets.luogo_checkin.path;
       User = "luogo_checkin";

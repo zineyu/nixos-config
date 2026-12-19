@@ -3,6 +3,8 @@
   vars,
   ...
 }: {
+  time.timeZone = "Asia/Shanghai";
+
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
   # 系统级 secret 的默认密文文件属于机器接线：模块只声明 secret 名与权限，

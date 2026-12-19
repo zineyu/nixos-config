@@ -15,6 +15,7 @@
     ];
     text = ''
       state_file="/var/lib/auto-deploy/rev"
+      failed_file="/var/lib/auto-deploy/failed-rev"
       remote_rev=$(git ls-remote "${cfg.repoUrl}" "refs/heads/${cfg.branch}" | cut -f1)
 
       if [ -z "$remote_rev" ]; then
@@ -32,12 +33,23 @@
         exit 0
       fi
 
+      # 同一失败修订不重复每 5 分钟重试，等远端推进新提交或人工清理 failed-rev 后再执行。
+      if [ -f "$failed_file" ] && [ "$(cat "$failed_file")" = "$remote_rev" ]; then
+        echo "auto-deploy: skipping previously failed rev $remote_rev (remove $failed_file to retry)"
+        exit 0
+      fi
+
       echo "auto-deploy: updating $local_rev -> $remote_rev (${cfg.branch})"
-      nixos-rebuild switch \
+      if ! nixos-rebuild switch \
         --flake "${cfg.flakeRef}/${cfg.branch}#${config.networking.hostName}" \
-        --refresh
+        --refresh; then
+        printf '%s\n' "$remote_rev" > "$failed_file"
+        echo "auto-deploy: failed to switch to $remote_rev" >&2
+        exit 1
+      fi
 
       printf '%s\n' "$remote_rev" > "$state_file"
+      rm -f "$failed_file"
       echo "auto-deploy: switched to $remote_rev"
     '';
   };
@@ -73,10 +85,12 @@ in {
       description = "Pull and activate NixOS configuration from ${cfg.branch} branch";
       wants = ["network-online.target"];
       after = ["network-online.target"];
+      unitConfig.OnFailure = ["notify-gotify@%n.service"];
       # nixos-rebuild 需要系统工具链（systemd/mount 等）与 nix
       path = ["/run/current-system/sw"];
       serviceConfig = {
         Type = "oneshot";
+        TimeoutStartSec = "15min";
         StateDirectory = "auto-deploy";
         ExecStart = lib.getExe autoDeployScript;
       };

@@ -17,7 +17,7 @@
 |---|---|---|
 | `secrets/gnupg.yaml` | `zine_desktop` | GnuPG 私钥，由 `units/gnupg` 导入 |
 | `secrets/atuin.yaml` | `zine_desktop` | `atuin_key`（历史同步密钥），由 `units/atuin` 软链到 `~/.local/share/atuin/key`；`tianxuan`、`macbook-air-01` 与 `work-hp-laptop` 共用同一把，历史互通 |
-| `secrets/aliyun-01.yaml` | `zine_desktop`、`aliyun-01` | `luogo_checkin` 环境变量、Vaultwarden `ADMIN_TOKEN`、Gotify 初始管理员密码 |
+| `secrets/aliyun-01.yaml` | `zine_desktop`、`aliyun-01` | `luogo_checkin` 环境变量、Vaultwarden `ADMIN_TOKEN`、Gotify 初始管理员密码、`gotify_notify` 告警 token、`restic_s3` 异地备份凭据 |
 | `secrets/ssh-hosts.yaml` | `zine_desktop` | `aliyun-01` 的真实 SSH 地址，由 `units/ssh` 渲染成 SSH alias |
 | `secrets/easytier.yaml` | `zine_desktop`、`aliyun-01` | EasyTier 网络凭据（`network_name`、`network_secret`）与引导节点地址（`bootstrap_host`），repo 管理的 host 共用 |
 | `secrets/mihomo.yaml` | `zine_desktop`、`aliyun-01` | mihomo 代理凭据（sops **binary** 格式，即 `proxies:` 文档），`tianxuan` 与 `macbook-air-01` 本机使用，`aliyun-01` 用于 EasyTier 内网订阅托管 |
@@ -37,7 +37,13 @@
 CI 使用的 secret 不经过 sops，直接在 GitHub 仓库 Settings → Secrets and variables → Actions 中配置：
 
 - `CACHIX_AUTH_TOKEN`：cachix 推送凭证（与 `secrets/cachix.yaml` 中的 `auth_token` 相同），`.github/workflows/build.yml` 用它将每日构建的 host closure 推送到 `zineyu` cache。
-- `GOTIFY_TOKEN`：Gotify 应用 token（在 `gotify.zineyu.cn` 上创建的 app token），`.github/workflows/update.yml` 在 flake.lock 有更新时用它推送通知。
+- `GOTIFY_TOKEN`：Gotify 应用 token（在 `gotify.zineyu.cn` 上创建的 app token），`.github/workflows/update.yml` 与 `update-pkgs.yml` 用它推送通知。
+
+## aliyun-01 告警与异地备份凭据
+
+`env/server/system/notify.nix`（`notify-gotify@%n.service`）与 `env/server/system/backup.nix`（`restic-s3-backup.service`）通过 `sops-nix` 直接从 `secrets/aliyun-01.yaml` 读取 `gotify_notify` 与 `restic_s3` 字段并以 `EnvironmentFile` 注入。
+
+运行 `just sops-edit aliyun-01` 按 `secrets/aliyun-01.yaml.template` 填入两个字段（多行 `KEY=VALUE` 文本）后再推送部署即可。
 
 ## tianxuan 系统 age key 初始化
 
