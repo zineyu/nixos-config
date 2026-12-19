@@ -38,9 +38,6 @@
 
     window_switcher.style = "carousel";
 
-    # 壁纸/配色变化后自动同步给登录界面。
-    greeter_sync.auto_sync = true;
-
     screenshot = {
       annotate = true;
       confirm_region = true;
@@ -99,77 +96,13 @@
 
   widget.media.hide_when_no_media = true;
 
+  # 改用独立的 hyprlock + hypridle，关闭 Noctalia 内置锁屏与部件。
   lockscreen = {
     enabled = false;
     lock_before_suspend = false;
-    blurred_desktop = true;
-    tint_intensity = 0.27;
   };
 
-  # 改用独立的 hyprlock + hypridle，关闭 Noctalia 内置锁屏部件。
-  lockscreen_widgets = {
-    enabled = false;
-    widget_order = [
-      "lockscreen-login-box@eDP-2"
-      "lockscreen-widget-0000000000000001"
-    ];
-
-    grid = {
-      cell_size = 16;
-      major_interval = 4;
-      visible = true;
-    };
-
-    widget."lockscreen-login-box@eDP-2" = {
-      type = "login_box";
-      output = "eDP-2";
-      cx = 853.5;
-      cy = 514.0;
-      box_width = 400.0;
-      box_height = 70.0;
-      placement_width = 1706.0;
-      placement_height = 960.0;
-      rotation = 0.0;
-
-      settings = {
-        background_color = "surface_container";
-        background_opacity = 0.88;
-        background_radius = 12.0;
-        input_opacity = 1.0;
-        input_radius = 6.0;
-        layout = "compact";
-        center_password_text = false;
-        show_caps_lock = true;
-        show_keyboard_layout = true;
-        show_login_button = false;
-        show_media = true;
-        show_media_controls = true;
-        show_password_reveal = true;
-        show_session_buttons = true;
-        show_unlock_hint = true;
-        show_weather = true;
-      };
-    };
-
-    widget."lockscreen-widget-0000000000000001" = {
-      type = "clock";
-      output = "eDP-2";
-      cx = 853.5;
-      cy = 208.0;
-      box_width = 320.0;
-      box_height = 112.0;
-      placement_width = 1706.0;
-      placement_height = 960.0;
-      rotation = 0.0;
-
-      settings = {
-        background = false;
-        background_opacity = 0.0;
-        color = "on_hover";
-        shadow = true;
-      };
-    };
-  };
+  lockscreen_widgets.enabled = false;
 
   # 空闲锁屏与熄屏统一交由 hypridle 管理，避免与 hyprlock 冲突。
   idle.behavior = {

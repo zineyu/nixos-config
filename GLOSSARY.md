@@ -107,9 +107,9 @@ _Avoid_: common home, shared user layer, `modules/home`.
 
 **Desktop subsystem**:
 The desktop, one directory with two halves: `env/desktop/home/` is the user-level Wayland
-desktop (Umbriel compositor config, Noctalia shell config, fonts, icon theme, XDG user
-dirs) and `env/desktop/system/` is the matching NixOS configuration (Noctalia Greeter on
-greetd, Umbriel session, portal, audio, bluetooth, graphics, input method, stylix).
+desktop (Umbriel compositor config, Noctalia shell config, Hyprlock/Hypridle, fonts, icon theme,
+XDG user dirs) and `env/desktop/system/` is the matching NixOS configuration (SDDM Wayland
+greeter, Umbriel session, portal, audio, bluetooth, graphics, input method, stylix).
 A host opts in by naming `"desktop"` in its `envs.nix`; the system half pulls in third-party
 modules that cannot deactivate themselves, which is why the bundle is all-or-nothing.
 _Avoid_: DE, WM config, desktop stack.

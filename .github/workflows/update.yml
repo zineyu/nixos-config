@@ -24,9 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # `nix flake check` 会构建 deploy-rs 的 activation profile（即整机闭包），
+      # `nix flake check` 会构建全部 packages.x86_64-linux（含整机闭包与自定义包），
       # 因此既要 numtide 的预构建二进制（否则掉进从源码编译 Rust 的坑），也要
-      # 登录 cache：否则每轮都重建同一批路径，4 小时后 build.yml 再建一遍。
+      # 登录 cache：否则每轮都重建同一批路径，3 小时后 build.yml 再建一遍。
       - uses: ./.github/actions/nix-setup
         with:
           cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}

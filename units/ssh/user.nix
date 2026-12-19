@@ -8,7 +8,7 @@
 
     # 本机（桌面）解密并生成 SSH alias 配置。
     # secrets/ssh-hosts.yaml 里只放 host -> 真实 IP/域名的映射，
-    # 仓库里 deploy-rs 仍然只保留非敏感别名。
+    # 仓库里其他配置只保留非敏感别名。
     #
     # 各 host 的公钥授权：写入 ~/.ssh/authorized_keys（0644 非他人可写，
     # 满足 sshd StrictModes），私钥侧由 gpg-agent SSH 套接字提供。

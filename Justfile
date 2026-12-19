@@ -8,7 +8,7 @@ set positional-arguments
 default:
     @just --list
 
-# Build a host configuration without activating it (same as CI: nix build .#<host>)
+# Build a host configuration without activating it (same as CI: nix build .#<host>, supports NixOS & Darwin)
 build host:
     nix build .#{{host}} -L
 
@@ -16,10 +16,6 @@ build host:
 # nh elevates itself, so never prefix it with sudo.
 switch host:
     nh os switch .#{{host}}
-
-# Build a Darwin host configuration without activating it
-build-darwin host:
-    nix build .#darwinConfigurations.{{host}}.system
 
 # Switch a Darwin host configuration via nh (nh elevates itself; no sudo prefix)
 switch-darwin host:
@@ -74,7 +70,7 @@ table:
     probe='hosts: builtins.mapAttrs (_: h: {
       docker = h.config.virtualisation.docker.enable or null;
       easytier = h.config.services.easytier.enable or (h.config.launchd.daemons ? easytier);
-      mihomo = h.config.services.mihomo.enable or null;
+      mihomo = h.config.services.mihomo.enable or (h.config.launchd.daemons ? mihomo);
       nvidia = h.config.hardware.nvidia.prime.offload.enable or null;
       sshd = h.config.services.openssh.enable or null;
     }) hosts'

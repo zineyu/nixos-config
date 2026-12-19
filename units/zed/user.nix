@@ -103,14 +103,6 @@
 
       userKeymaps = [
         {
-          context = "Workspace";
-          bindings = {};
-        }
-        {
-          context = "Editor && vim_mode == insert";
-          bindings = {};
-        }
-        {
           context = "Dock";
           bindings = {
             "ctrl-w h" = "workspace::ActivatePaneLeft";
@@ -127,8 +119,6 @@
           };
         }
       ];
-
-      userTasks = [];
     };
   };
 }

@@ -53,7 +53,7 @@
   swapDevices = [
     {
       device = "/var/lib/swapfile";
-      size = 32 * 1024; # 8GB，大小根据需要调整
+      size = 32 * 1024; # 32GB，大小根据需要调整
     }
   ];
 

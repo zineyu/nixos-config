@@ -1,6 +1,6 @@
 # Umbriel 配置：由 niri 的 config.kdl 迁移而来。
 # 改完用 `umbriel config validate -c <file>` 校验；nix build 时也会校验一次
-# （见 modules/home-manager/desktop/umbriel.nix）。
+# （见 env/desktop/home/umbriel/default.nix）。
 #
 # 完整选项见 https://docs.noctalia.dev/umbriel/
 
@@ -13,7 +13,7 @@ files = ["noctalia.toml"]
 # 会话
 
 [general]
-# Noctalia 由 systemd user 服务启动（modules/nixos/desktop/desktop.nix 的
+# Noctalia 由 systemd user 服务启动（env/desktop/system/desktop.nix 的
 # programs.noctalia.systemd），这里不重复写 autostart。
 show_cheatsheet = false
 

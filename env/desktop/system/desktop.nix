@@ -4,7 +4,6 @@
   pkgs,
   ...
 }: let
-  breezex-cursor = pkgs.callPackage ../../../units/breezex-cursor/package.nix {};
   sddm-astronaut =
     (pkgs.sddm-astronaut.override {
       embeddedTheme = "astronaut";
@@ -49,8 +48,8 @@ in {
         sddm-astronaut
       ];
       settings.Theme = {
-        CursorTheme = "BreezeX-Light";
-        CursorSize = 24;
+        CursorTheme = config.stylix.cursor.name;
+        CursorSize = config.stylix.cursor.size;
       };
     };
   };
@@ -59,7 +58,7 @@ in {
   catppuccin.sddm.enable = false;
 
   environment.systemPackages = [
-    breezex-cursor
+    config.stylix.cursor.package
     sddm-astronaut
   ];
 
