@@ -3,6 +3,7 @@
 {
   fetchurl,
   imagemagick,
+  lib,
   resvg,
   runCommand,
 }: let
@@ -19,6 +20,10 @@ in
       resvg
     ];
     passthru.noUpstream = true;
+    meta = {
+      description = "Minimalist NixOS Plymouth boot theme with Catppuccin Macchiato colors";
+      platforms = lib.platforms.linux;
+    };
   } ''
     themeDir="$out/share/plymouth/themes/${themeName}"
     mkdir -p "$themeDir"

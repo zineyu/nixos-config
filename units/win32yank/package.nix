@@ -53,5 +53,8 @@ in
       homepage = "https://github.com/equalsraf/win32yank";
       license = lib.licenses.mit;
       mainProgram = "win32yank.exe";
+      # 仅在 WSL（Linux）侧构建使用；crossPkgs 的 hostPlatform 是 x86_64-windows，
+      # 必须同时包含它才能通过 derivation 自身的 meta 检查，同时将 darwin 排除在外。
+      platforms = lib.platforms.linux ++ ["x86_64-windows"];
     };
   })
