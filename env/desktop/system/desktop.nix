@@ -115,6 +115,9 @@ in {
     extraPortals = [pkgs.xdg-desktop-portal-gtk];
   };
 
+  # AMD / 现代笔记本使用 power-profiles-daemon（与 Noctalia 电源配置面板集成）。
+  services.power-profiles-daemon.enable = lib.mkDefault true;
+
   # UEFI / NVMe 等外设固件更新支持。
   services.fwupd.enable = true;
 

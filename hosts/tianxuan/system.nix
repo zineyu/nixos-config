@@ -32,6 +32,11 @@
     gfxmodeEfi = "1280x720,1920x1080,auto";
   };
 
+  zramSwap = {
+    enable = true;
+    memoryPercent = 50;
+  };
+
   # Caps Lock 的 tap-hold 重映射由 units/keyd/system.nix 处理；这里不再同时
   # 启用 kanata：两套实现会同时抓同一块键盘，实际生效的取决于启动顺序。
 

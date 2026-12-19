@@ -335,6 +335,21 @@ def check_machine_files(root: Path) -> None:
                     f"system.nix 写了 `{name}`；服务开关属于 unit，写在 hosts/<hostname>/units.nix",
                 )
 
+    for path in sorted((root / "hosts").glob("*/hardware.nix")):
+        file = parse_file(path)
+        body = file.module_body()
+        if body is None:
+            continue
+        for name, binding in flatten_bindings(file, body):
+            root_name = name.split(".", 1)[0]
+            if (root_name == "services" and name.endswith(".enable")) or root_name == "systemd":
+                fail(
+                    path,
+                    file.line(binding),
+                    "R3",
+                    f"hardware.nix 写了 `{name}`；服务开关与 systemd 单元属于 unit 或子系统，不放在 hardware.nix",
+                )
+
 
 def top_level_list(file: NixFile):
     expr = file.root
@@ -363,41 +378,114 @@ def read_name_list(path: Path) -> list[tuple[str, int]]:
     return names
 
 
+def read_inventory_layers(root: Path) -> dict[str, set[str]] | None:
+    """从 inventory.nix 静态读取每台主机消费的 unit 层文件集合。
+
+    返回 hostname -> {"system.nix" | "darwin.nix", "user.nix"?}；
+    inventory.nix 不在场时返回 None（例如精简自测片段）。
+    """
+    inv_path = root / "inventory.nix"
+    if not inv_path.is_file():
+        return None
+    file = parse_file(inv_path)
+    body = file.module_body()
+    if body is None:
+        return None
+
+    host_layers: dict[str, set[str]] = {}
+    for host_name, binding in file.bindings(body).items():
+        val = binding.child_by_field_name("expression")
+        if val is None or val.type != "attrset_expression":
+            continue
+        attrs = file.bindings(val)
+        layers: set[str] = set()
+
+        plat_binding = attrs.get("platform")
+        if plat_binding is not None:
+            plat_expr = plat_binding.child_by_field_name("expression")
+            if plat_expr is not None and plat_expr.type == "string_expression":
+                plat = file.text(plat_expr)[1:-1]
+                if plat in ("nixos", "wsl"):
+                    layers.add("system.nix")
+                elif plat == "darwin":
+                    layers.add("darwin.nix")
+
+        ue_binding = attrs.get("userEnvironment")
+        if ue_binding is not None:
+            ue_expr = ue_binding.child_by_field_name("expression")
+            if ue_expr is not None and file.text(ue_expr) == "true":
+                layers.add("user.nix")
+
+        host_layers[host_name] = layers
+    return host_layers
+
+
 def check_unit_coverage(root: Path) -> None:
-    """R5：机器列出的名字与 units/、env/ 两侧都必须有人。"""
+    """R5：机器列出的名字与 units/、env/ 两侧都必须有人（含按平台层的精确覆盖）。"""
     units_dir = root / "units"
     hosts_dir = root / "hosts"
     if not units_dir.is_dir() or not hosts_dir.is_dir():
         return
 
     layers = ("user.nix", "system.nix", "darwin.nix")
+    host_layers = read_inventory_layers(root)
 
     def module_files(directory: Path) -> list[str]:
         return [layer for layer in layers if (directory / layer).is_file()]
 
     units = {p.name: p for p in units_dir.iterdir() if p.is_dir()}
     listed: dict[str, list[tuple[Path, int]]] = {}
+    covered_layers: set[tuple[str, str]] = set()
     for path in sorted(hosts_dir.glob("*/units.nix")):
+        host_name = path.parent.name
+        active_layers = host_layers.get(host_name) if host_layers is not None else None
         for name, line in read_name_list(path):
             listed.setdefault(name, []).append((path, line))
             directory = units.get(name)
             if directory is None:
                 fail(path, line, "R5", f'unit "{name}" 不存在（units/{name}/）')
-            elif not module_files(directory):
+                continue
+            present = module_files(directory)
+            if not present:
                 fail(
                     path,
                     line,
                     "R5",
                     f'unit "{name}" 没有模块文件（{"、".join(layers)}）；只有 package.nix 的话不能列在这里',
                 )
+                continue
+            if active_layers is not None:
+                matched = [layer for layer in present if layer in active_layers]
+                if not matched:
+                    fail(
+                        path,
+                        line,
+                        "R5",
+                        f'unit "{name}" 仅有 {"、".join(present)}，与主机 "{host_name}" 的层（{"、".join(sorted(active_layers))}）无交集，列出不会生效',
+                    )
+                for layer in matched:
+                    covered_layers.add((name, layer))
+
     for name, directory in sorted(units.items()):
-        if module_files(directory) and name not in listed:
+        present = module_files(directory)
+        if not present:
+            continue
+        if name not in listed:
             fail(
                 directory,
                 1,
                 "R5",
                 f'unit "{name}" 没有被任何主机的 units.nix 列出；没有列出的 unit 不会生效',
             )
+        elif host_layers is not None:
+            for layer in present:
+                if (name, layer) not in covered_layers:
+                    fail(
+                        directory / layer,
+                        1,
+                        "R5",
+                        f'units/{name}/{layer} 没有被任何消费该层的主机使用（死层文件）',
+                    )
 
     env_dir = root / "env"
     if not env_dir.is_dir():

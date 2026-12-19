@@ -290,6 +290,77 @@ in {
         "rules": {"R5"},
     },
     {
+        "name": "R3：hardware.nix 开启服务被拦",
+        "files": {
+            "hosts/example/hardware.nix": """\
+{...}: {
+  fileSystems."/".device = "/dev/vda1";
+  services.asusd.enable = true;
+}
+"""
+        },
+        "exit": 1,
+        "rules": {"R3"},
+    },
+    {
+        "name": "R5：有 inventory.nix 时捕获单层死文件",
+        "files": {
+            "inventory.nix": """\
+{
+  mac = {
+    platform = "darwin";
+    userEnvironment = true;
+  };
+}
+""",
+            "units/kanata/darwin.nix": MODULE_SIMPLE,
+            "units/kanata/system.nix": MODULE_SIMPLE,
+            "hosts/mac/units.nix": '[\n  "kanata"\n]\n',
+        },
+        "exit": 1,
+        "rules": {"R5"},
+    },
+    {
+        "name": "R5：有 inventory.nix 时捕获与主机层无交集的 unit",
+        "files": {
+            "inventory.nix": """\
+{
+  srv = {
+    platform = "nixos";
+  };
+}
+""",
+            "units/cli/user.nix": MODULE_SIMPLE,
+            "hosts/srv/units.nix": '[\n  "cli"\n]\n',
+        },
+        "exit": 1,
+        "rules": {"R5"},
+    },
+    {
+        "name": "R5：有 inventory.nix 时各层均被消费则通过",
+        "files": {
+            "inventory.nix": """\
+{
+  mac = {
+    platform = "darwin";
+    userEnvironment = true;
+  };
+  box = {
+    platform = "nixos";
+    userEnvironment = true;
+  };
+}
+""",
+            "units/demo/darwin.nix": MODULE_SIMPLE,
+            "units/demo/system.nix": MODULE_SIMPLE,
+            "units/demo/user.nix": MODULE_SIMPLE,
+            "hosts/mac/units.nix": '[\n  "demo"\n]\n',
+            "hosts/box/units.nix": '[\n  "demo"\n]\n',
+        },
+        "exit": 0,
+        "rules": set(),
+    },
+    {
         "name": "R5：没有 units/ 的片段树不校验覆盖",
         "files": {
             "env/demo/system/default.nix": MODULE_SIMPLE,

@@ -43,13 +43,7 @@
     fsType = "ext4";
   };
 
-  # 1. 启用 zramSwap
-  zramSwap = {
-    enable = true;
-    memoryPercent = 50; # 使用 50% 的内存作为 zram，默认是 50
-  };
-
-  # 2. 配置传统的交换文件作为后备
+  # 配置传统的交换文件作为后备
   swapDevices = [
     {
       device = "/var/lib/swapfile";
@@ -60,24 +54,4 @@
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
   hardware.graphics.enable = true;
-
-  # AMD has better battery life with PPD over TLP:
-  # https://community.frame.work/t/responded-amd-7040-sleep-states/38101/13
-  services.power-profiles-daemon.enable = lib.mkDefault true;
-
-  # Adds the missing asus functionality to Linux.
-  # https://asus-linux.org/manual/asusctl-manual/
-  services = {
-    asusd = {
-      enable = lib.mkDefault true;
-    };
-  };
-
-  # asus-shutdown defers exit on SIGTERM until a deferred shutdown apply
-  # completes, which never happens on a plain service restart (e.g. when
-  # nixos-rebuild switch restarts asusd, asus-shutdown is stopped via PartOf).
-  # With the packaged SendSIGKILL=no the hung process is never killed, so the
-  # unit fails with "resources" and aborts switch-to-configuration.
-  # Allow SIGKILL after TimeoutStopSec as a workaround.
-  systemd.services.asus-shutdown.serviceConfig.SendSIGKILL = lib.mkForce true;
 }

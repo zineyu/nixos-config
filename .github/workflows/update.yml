@@ -24,6 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: ./.github/actions/free-disk
+
       # `nix flake check` 会构建全部 packages.x86_64-linux（含整机闭包与自定义包），
       # 因此既要 numtide 的预构建二进制（否则掉进从源码编译 Rust 的坑），也要
       # 登录 cache：否则每轮都重建同一批路径，3 小时后 build.yml 再建一遍。

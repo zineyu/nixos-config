@@ -11,6 +11,7 @@
   "antigravity-hub"
   "archive-tools"
   "ast-grep"
+  "asusd"
   "atuin"
   "bash"
   "bitwarden-cli"

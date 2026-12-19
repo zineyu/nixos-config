@@ -10,7 +10,7 @@ on:
   # schedule / dispatch 上构建。
   push:
     branches: [main]
-    paths:
+    paths: &watch-paths
       - .github/**
       - flake.lock
       - flake.nix
@@ -22,6 +22,9 @@ on:
       - units/**
       - scripts/**
       - vars/**
+  pull_request:
+    branches: [main]
+    paths: *watch-paths
 
 permissions:
   contents: read
@@ -88,7 +91,12 @@ jobs:
       - uses: ./.github/actions/nix-setup
 
       - name: Lint
-        run: nix build .#checks.x86_64-linux.lint .#checks.x86_64-linux.nix-conf -L
+        run: >-
+          nix build
+          .#checks.x86_64-linux.lint
+          .#checks.x86_64-linux.nix-conf
+          .#checks.x86_64-linux.easytier-coexistence
+          -L
 
       # 不要用 `nix flake check --no-build`：它会把 packages.<host>（整台桌面机闭包）
       # 一起求值，成本远大于本步骤的原意。这里只求值 checks（host-metadata /
@@ -102,13 +110,13 @@ jobs:
             nix eval --raw ".#checks.x86_64-linux.$check.drvPath"
           done
 
-  # push 只做求值：完整解析每台机的模块树（拼错的 option、类型错误、缺失的
-  # assertion 前置）而不构建闭包。lint job 里的 host-metadata 只逼 mkHost 求值，
+  # push 与 pull_request 只做求值：完整解析每台机的模块树（拼错的 option、类型错误、
+  # 缺失的 assertion 前置）而不构建闭包。lint job 里的 host-metadata 只逼 mkHost 求值，
   # 碰不到模块体；没有这一步，配置错误要等到次日 04:00 的 schedule 才暴露。
   eval:
     name: eval ${{ matrix.host }}
     needs: inventory
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.inventory.outputs.matrix) }}
@@ -127,6 +135,7 @@ jobs:
 
   build:
     needs: [inventory, lint]
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.inventory.outputs.systems) }}
