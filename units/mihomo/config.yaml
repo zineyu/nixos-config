@@ -1,153 +1,99 @@
+mixed-port: 7890
 allow-lan: false
-bind-address: "*"
-geox-url:
-  geoip: "https://cdn.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geoip.dat"
-  geosite: "https://cdn.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat"
-  mmdb: "https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/Country.mmdb"
-dns:
-  default-nameserver:
-  - 223.5.5.5
-  - 119.29.29.29
-  # 本网络实测：doh.pub 的 119.29.29.29:443 全程超时（同机 :53/:80 正常，其余 DoH
-  # 端点 15~45ms），留着它等于每次解析先吃满一个 5s 超时再回退，日志里就是成片的
-  # "dial tcp 119.29.29.29:443: i/o timeout"。国内解析走 UDP 223.5.5.5，AliDNS DoH 兜底。
-  direct-nameserver:
-  - 223.5.5.5
-  - 119.29.29.29
-  - https://dns.alidns.com/dns-query
-  direct-nameserver-follow-policy: true
+mode: rule
+log-level: info
+ipv6: false
+unified-delay: true
+tcp-concurrent: true
+external-controller: 127.0.0.1:9090
+
+profile:
+  store-selected: true
+  store-fake-ip: true
+
+sniffer:
   enable: true
-  enhanced-mode: fake-ip
-  fake-ip-filter:
-  # EasyTier 引导节点域名必须返回真实 IP；MagicDNS 域（+.et.net）必须返回真实 10.126.126.x。
-  - et.zineyu.cn
-  - "+.et.net"
-  - "*.lan"
-  - "*.localdomain"
-  - "*.example"
-  - "*.invalid"
-  - "*.localhost"
-  - "*.test"
-  - "*.local"
-  - "*.home.arpa"
-  - "*.arpa"
-  - time.*.com
-  - time.*.gov
-  - time.*.edu.cn
-  - time.*.apple.com
-  - time1.*.com
-  - time2.*.com
-  - time3.*.com
-  - time4.*.com
-  - time5.*.com
-  - time6.*.com
-  - time7.*.com
-  - ntp.*.com
-  - ntp1.*.com
-  - ntp2.*.com
-  - ntp3.*.com
-  - ntp4.*.com
-  - ntp5.*.com
-  - ntp6.*.com
-  - ntp7.*.com
-  - "*.time.edu.cn"
-  - "*.ntp.org.cn"
-  - +.pool.ntp.org
-  - time1.cloud.tencent.com
-  - stun.*.*
-  - stun.*.*.*
-  - swscan.apple.com
-  - mesu.apple.com
-  - music.163.com
-  - "*.music.163.com"
-  - "*.126.net"
-  - musicapi.taihe.com
-  - music.taihe.com
-  - songsearch.kugou.com
-  - trackercdn.kugou.com
-  - "*.kuwo.cn"
-  - api-jooxtt.sanook.com
-  - api.joox.com
-  - y.qq.com
-  - "*.y.qq.com"
-  - streamoc.music.tc.qq.com
-  - mobileoc.music.tc.qq.com
-  - isure.stream.qqmusic.qq.com
-  - dl.stream.qqmusic.qq.com
-  - aqqmusic.tc.qq.com
-  - amobile.music.tc.qq.com
-  - localhost.ptlogin2.qq.com
-  - "*.xiami.com"
-  - "*.music.migu.cn"
-  - music.migu.cn
-  - "*.msftconnecttest.com"
-  - "*.msftncsi.com"
-  - www.msftconnecttest.com
-  - +.wotgame.cn
-  - +.wggames.cn
-  - +.wowsgame.cn
-  - +.wargaming.net
-  - "*.*.*.srv.nintendo.net"
-  - "*.*.stun.playstation.net"
-  - xbox.*.*.microsoft.com
-  - "*.*.xboxlive.com"
-  - "*.ipv6.microsoft.com"
-  - teredo.*.*.*
-  - teredo.*.*
-  - speedtest.cros.wr.pvp.net
-  - +.jjvip8.com
-  - www.douyu.com
-  - activityapi.huya.com
-  - activityapi.huya.com.w.cdngslb.com
-  - www.bilibili.com
-  - api.bilibili.com
-  - a.w.bilicdn1.com
-  fake-ip-range: 198.18.0.1/16
+  force-dns-mapping: true
+  parse-pure-ip: true
+  override-destination: false
+  sniff:
+    HTTP:
+      ports: [80, 8080-8880]
+      override-destination: true
+    TLS:
+      ports: [443, 8443]
+    QUIC:
+      ports: [443, 8443]
+  skip-domain:
+    - "+.et.net"
+    - "Mijia Cloud"
+    - "+.push.apple.com"
+
+dns:
+  enable: true
+  listen: 127.0.0.1:1053
   ipv6: false
-  listen: 0.0.0.0:1053
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  use-hosts: false
+  use-system-hosts: false
+  respect-rules: false
+  # 本网络实测：doh.pub 的 119.29.29.29:443 全程超时（:53 正常），
+  # 国内解析统一走明文 UDP 223.5.5.5 / 119.29.29.29。
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  proxy-server-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  direct-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  direct-nameserver-follow-policy: true
   nameserver:
-  - "https://1.1.1.1/dns-query#RULES"
-  - "https://8.8.8.8/dns-query#RULES"
+    - "https://1.1.1.1/dns-query#PROXY"
+    - "https://8.8.8.8/dns-query#PROXY"
   nameserver-policy:
     # EasyTier MagicDNS（由本机 100.100.100.101 权威解析 *.et.net）
     "+.et.net":
-    - 100.100.100.101
-    rule-set:apple:
-    - 223.5.5.5
-    - 119.29.29.29
-    - https://dns.alidns.com/dns-query
-    rule-set:direct:
-    - 223.5.5.5
-    - 119.29.29.29
-    - https://dns.alidns.com/dns-query
-    rule-set:icloud:
-    - 223.5.5.5
-    - 119.29.29.29
-    - https://dns.alidns.com/dns-query
-    rule-set:private:
-    - 223.5.5.5
-    - 119.29.29.29
-    - https://dns.alidns.com/dns-query
-  proxy-server-nameserver:
-  - 223.5.5.5
-  - 119.29.29.29
-  respect-rules: true
-  use-hosts: false
-  use-system-hosts: false
-experimental:
-  sniff-tls-sni: true
-external-controller: 127.0.0.1:9090
-geodata-mode: true
-geoip: cn
-ip-geosite: cn
-ipv6: false
-log-level: info
-mixed-port: 7893
-mode: rule
-port: 7890
-profile:
-  store-fake-ip: true
-  store-selected: true
+      - 100.100.100.101
+    # 与下方国内直连规则同源，避免 DNS 分流与路由分流不一致。
+    "rule-set:private,apple-cn,cn":
+      - 223.5.5.5
+      - 119.29.29.29
+  fake-ip-filter:
+    # EasyTier 引导节点域名必须返回真实 IP；MagicDNS 域（+.et.net）必须返回真实 10.126.126.x。
+    - et.zineyu.cn
+    - "+.et.net"
+    - "rule-set:private"
+    - "rule-set:connectivity-check"
+    - "+.pool.ntp.org"
+    - "time.*.com"
+    - "time.*.gov"
+    - "time.*.edu.cn"
+    - "time.*.apple.com"
+    - "ntp.*.com"
+    - "*.time.edu.cn"
+    - "*.ntp.org.cn"
+    - "time1.cloud.tencent.com"
+    - "stun.*.*"
+    - "stun.*.*.*"
+    - "localhost.ptlogin2.qq.com"
+
+tun:
+  enable: true
+  stack: mixed
+  auto-route: true
+  auto-redirect: true
+  auto-detect-interface: true
+  strict-route: true
+  dns-hijack:
+    - any:53
+    - tcp://any:53
+  route-exclude-address:
+    - 10.126.126.0/24
+    - 100.100.100.101/32
+
 proxy-providers:
   nodes:
     type: file
@@ -157,11 +103,28 @@ proxy-providers:
 proxy-groups:
   - name: PROXY
     type: select
-    use:
-      - nodes
     proxies:
       - bytevirt-auto
       - DIRECT
+    use:
+      - nodes
+  # 独立 AI 策略组：默认跟随 PROXY，需要固定出口 IP（避免 Claude/OpenAI 风控）时可单独切节点。
+  - name: AI
+    type: select
+    proxies:
+      - PROXY
+      - bytevirt-auto
+    use:
+      - nodes
+  # 独立 Google 策略组：覆盖 YouTube、Google Play 及 gvt* 更新链路。
+  - name: Google
+    type: select
+    proxies:
+      - PROXY
+      - bytevirt-auto
+      - DIRECT
+    use:
+      - nodes
   # 三个节点走三条不同路径：Hysteria2 走 UDP 直连，VLESS + Reality 走 TCP
   # 直连，bytevirt-cdn 经 Cloudflare 回源。url-test 按探测延迟自动选择，
   # 直连路径被干扰时能自动落到 CDN 节点，恢复后也会自己切回来。
@@ -169,176 +132,96 @@ proxy-groups:
     type: url-test
     url: https://www.gstatic.com/generate_204
     interval: 300
-    tolerance: 50
+    tolerance: 80
     lazy: false
     use:
       - nodes
-redir-port: 7892
+
+# 统一使用 MetaCubeX/meta-rules-dat 原生二进制 .mrs 规则集，经代理从 GitHub 拉取更新。
+rule-anchor:
+  mrs_domain: &mrs_domain
+    type: http
+    behavior: domain
+    format: mrs
+    interval: 86400
+    proxy: PROXY
+  mrs_ip: &mrs_ip
+    type: http
+    behavior: ipcidr
+    format: mrs
+    interval: 86400
+    proxy: PROXY
+
 rule-providers:
-  apple:
-    behavior: domain
-    format: yaml
-    interval: 86400
-    path: ./ruleset/apple.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/apple.txt
-  applications:
-    behavior: classical
-    format: yaml
-    interval: 86400
-    path: ./ruleset/applications.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/applications.txt
-  cncidr:
-    behavior: ipcidr
-    format: yaml
-    interval: 86400
-    path: ./ruleset/cncidr.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/cncidr.txt
-  direct:
-    behavior: domain
-    format: yaml
-    interval: 86400
-    path: ./ruleset/direct.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/direct.txt
-  gfw:
-    behavior: domain
-    format: yaml
-    interval: 86400
-    path: ./ruleset/gfw.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt
-  google:
-    behavior: domain
-    format: yaml
-    interval: 86400
-    path: ./ruleset/google.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/google.txt
-  icloud:
-    behavior: domain
-    format: yaml
-    interval: 86400
-    path: ./ruleset/icloud.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/icloud.txt
-  lancidr:
-    behavior: ipcidr
-    format: yaml
-    interval: 86400
-    path: ./ruleset/lancidr.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/lancidr.txt
   private:
-    behavior: domain
-    format: yaml
-    interval: 86400
-    path: ./ruleset/private.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/private.txt
-  proxy:
-    behavior: domain
-    format: yaml
-    interval: 86400
-    path: ./ruleset/proxy.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/proxy.txt
-  reject:
-    behavior: domain
-    format: yaml
-    interval: 86400
-    path: ./ruleset/reject.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/reject.txt
-  telegramcidr:
-    behavior: ipcidr
-    format: yaml
-    interval: 86400
-    path: ./ruleset/telegramcidr.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/telegramcidr.txt
-  tld-not-cn:
-    behavior: domain
-    format: yaml
-    interval: 86400
-    path: ./ruleset/tld-not-cn.txt
-    proxy: DIRECT
-    type: http
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/tld-not-cn.txt
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs
+    path: ./ruleset/private.mrs
+  private-ip:
+    <<: *mrs_ip
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs
+    path: ./ruleset/private-ip.mrs
+  connectivity-check:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/connectivity-check.mrs
+    path: ./ruleset/connectivity-check.mrs
+  ai:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.mrs
+    path: ./ruleset/category-ai-!cn.mrs
+  google:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs
+    path: ./ruleset/google.mrs
+  google-ip:
+    <<: *mrs_ip
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/google.mrs
+    path: ./ruleset/google-ip.mrs
+  telegram-ip:
+    <<: *mrs_ip
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/telegram.mrs
+    path: ./ruleset/telegram-ip.mrs
+  apple-cn:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple-cn.mrs
+    path: ./ruleset/apple-cn.mrs
+  cn:
+    <<: *mrs_domain
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs
+    path: ./ruleset/cn.mrs
+  cn-ip:
+    <<: *mrs_ip
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs
+    path: ./ruleset/cn-ip.mrs
+
 rules:
-# EasyTier 引导节点、虚拟网段与 MagicDNS 显式直连
-- DOMAIN,et.zineyu.cn,DIRECT
-- IP-CIDR,10.126.126.0/24,DIRECT,no-resolve
-- IP-CIDR,100.100.100.101/32,DIRECT,no-resolve
-- PROCESS-NAME,cfst,DIRECT
-- PROCESS-NAME,CloudflareST,DIRECT
-- RULE-SET,applications,DIRECT
-- DOMAIN,clash.razord.top,DIRECT
-- DOMAIN,yacd.haishan.me,DIRECT
-- RULE-SET,private,DIRECT
-- RULE-SET,lancidr,DIRECT,no-resolve
-- GEOIP,LAN,DIRECT,no-resolve
-- RULE-SET,reject,REJECT
-- AND,((NETWORK,UDP),(DST-PORT,443)),REJECT
-- AND,((NETWORK,UDP),(DST-PORT,853)),REJECT
-- RULE-SET,icloud,DIRECT
-- RULE-SET,apple,DIRECT
-- RULE-SET,direct,DIRECT
-- DOMAIN-SUFFIX,browserleaks.com,PROXY
-- DOMAIN-SUFFIX,ip.sb,PROXY
-- DOMAIN-SUFFIX,ip-api.com,PROXY
-- GEOSITE,cn,DIRECT
-- RULE-SET,cncidr,DIRECT,no-resolve
-- GEOIP,CN,DIRECT
-- DOMAIN-SUFFIX,openai.com,PROXY
-- DOMAIN-SUFFIX,chatgpt.com,PROXY
-- DOMAIN-SUFFIX,oaistatic.com,PROXY
-- DOMAIN-SUFFIX,oaiusercontent.com,PROXY
-- DOMAIN-SUFFIX,anthropic.com,PROXY
-- DOMAIN-SUFFIX,claude.ai,PROXY
-- DOMAIN,gemini.google.com,PROXY
-- DOMAIN,aistudio.google.com,PROXY
-- DOMAIN,makersuite.google.com,PROXY
-- DOMAIN,generativelanguage.googleapis.com,PROXY
-- DOMAIN-SUFFIX,perplexity.ai,PROXY
-- DOMAIN-SUFFIX,poe.com,PROXY
-- DOMAIN-SUFFIX,x.ai,PROXY
-- DOMAIN-SUFFIX,grok.com,PROXY
-- RULE-SET,google,PROXY
-- RULE-SET,gfw,PROXY
-- RULE-SET,proxy,PROXY
-- RULE-SET,tld-not-cn,PROXY
-- RULE-SET,telegramcidr,PROXY,no-resolve
-- MATCH,PROXY
-socks-port: 7891
-tcp-concurrent: true
-tun:
-  auto-detect-interface: true
-  auto-redirect: true
-  auto-route: true
-  dns-hijack:
-  - any:53
-  - tcp://any:53
-  enable: true
-  route-exclude-address:
-  - 10.126.126.0/24
-  - 100.100.100.101/32
-  stack: mixed
-  strict-route: true
-unified-delay: true
-
-
+  # EasyTier 引导节点、虚拟网段与 MagicDNS 显式直连
+  - DOMAIN,et.zineyu.cn,DIRECT
+  - IP-CIDR,10.126.126.0/24,DIRECT,no-resolve
+  - IP-CIDR,100.100.100.101/32,DIRECT,no-resolve
+  # 本机测速与私有内网
+  - PROCESS-NAME,cfst,DIRECT
+  - PROCESS-NAME,CloudflareST,DIRECT
+  - RULE-SET,private,DIRECT
+  - RULE-SET,private-ip,DIRECT,no-resolve
+  # 拦截即将走 AI / Google 代理链路的 QUIC（UDP 443）与 DoQ（UDP 853），
+  # 避免代理承载 QUIC 降速，同时不影响下方国内直连站点的 QUIC。
+  - AND,((NETWORK,UDP),(DST-PORT,443),(OR,((RULE-SET,ai),(RULE-SET,google)))),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,853),(OR,((RULE-SET,ai),(RULE-SET,google)))),REJECT
+  # 明确走代理的核心服务（位于国内直连之前，防止 dl.google.com / gvt* 等被判直连）
+  - RULE-SET,ai,AI
+  - RULE-SET,google,Google
+  - RULE-SET,google-ip,Google,no-resolve
+  - RULE-SET,telegram-ip,PROXY,no-resolve
+  - DOMAIN-SUFFIX,browserleaks.com,PROXY
+  - DOMAIN-SUFFIX,ip.sb,PROXY
+  - DOMAIN-SUFFIX,ip-api.com,PROXY
+  # 国内直连
+  - RULE-SET,apple-cn,DIRECT
+  - RULE-SET,cn,DIRECT
+  - RULE-SET,cn-ip,DIRECT
+  # 拦截其余即将落入 MATCH,PROXY 的 QUIC / DoQ
+  - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,853)),REJECT
+  # 白名单兜底
+  - MATCH,PROXY
