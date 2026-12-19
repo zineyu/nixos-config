@@ -22,7 +22,7 @@
         (old.postInstall or "")
         + ''
           chmod u+w $out/share/sddm/themes/sddm-astronaut-theme/Backgrounds
-          install -Dm644 ${./wallpaper.jpg} $out/share/sddm/themes/sddm-astronaut-theme/Backgrounds/wallpaper.jpg
+          install -Dm644 ${../wallpaper.jpg} $out/share/sddm/themes/sddm-astronaut-theme/Backgrounds/wallpaper.jpg
         '';
     });
 in {
@@ -114,4 +114,10 @@ in {
     enable = true;
     extraPortals = [pkgs.xdg-desktop-portal-gtk];
   };
+
+  # UEFI / NVMe 等外设固件更新支持。
+  services.fwupd.enable = true;
+
+  # 保护桌面会话：内存耗尽时优先回收用户态高占用进程，避免整机假死。
+  systemd.oomd.enableUserSlices = true;
 }

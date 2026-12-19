@@ -19,8 +19,8 @@ in {
   catppuccin = {
     enable = true;
     autoEnable = true;
-    flavor = "mocha";
-    accent = "lavender";
+    flavor = "macchiato";
+    accent = "blue";
     # Plymouth 改用自制主题 units/plymouth-theme，见 hosts/tianxuan/system.nix。
     plymouth.enable = false;
   };
@@ -30,7 +30,7 @@ in {
     autoEnable = true;
     enableReleaseChecks = false;
     polarity = "dark";
-    base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";
+    base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-macchiato.yaml";
 
     cursor = {
       package = breezex-cursor;

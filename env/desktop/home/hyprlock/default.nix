@@ -63,7 +63,7 @@ in {
         background = [
           {
             monitor = "";
-            path = "/home/zine/Pictures/Wallpapers/five_minutes_of_silence_by_hangmoon_db6hy8f.jpg";
+            path = "${../../wallpaper.jpg}";
             color = "$base";
             blur_passes = 3;
             blur_size = 7;

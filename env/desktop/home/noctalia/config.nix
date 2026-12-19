@@ -55,10 +55,7 @@
     fill_mode = "crop";
     directory = "/home/zine/Pictures/Wallpapers";
 
-    default.path = "/home/zine/Pictures/Wallpapers/five_minutes_of_silence_by_hangmoon_db6hy8f.jpg";
-
-    # 内屏单独指定一张；外接显示器没有对应条目，用 default。
-    monitors."eDP-2".path = "/home/zine/Pictures/Wallpapers/five_minutes_of_silence_by_hangmoon_db6hy8f.jpg";
+    default.path = "${../../wallpaper.jpg}";
   };
 
   # 顶栏：布局对齐原 DMS 顶栏（启动器 / 工作区 / 活动窗口 + 时钟 + 状态区）。
