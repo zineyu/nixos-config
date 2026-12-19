@@ -99,7 +99,7 @@ one file and needs nothing from siblings is a Unit, not a subsystem.
 _Avoid_: DE, platform config, host layer, module tree.
 
 **Base Layer**:
-`env/base/`, the ungated baseline per module system: `nixos/` (docker, i18n, nix, nix-index,
+`env/base/`, the ungated baseline per module system: `nixos/` (i18n, nix, nix-index,
 packages, users), `home/` (the state version, `programs.home-manager.enable`), `darwin/` (nix,
 nix-index, sops, users). `lib/mkSystem.nix` adds `env/base/home` to every Home Manager Configuration and
 `env/base/nixos` / `env/base/darwin` to every system. It is the one thing a host never lists.
@@ -156,8 +156,8 @@ _Avoid_: command, skill catalog, prompt template.
 >
 > **Explorer**: How do I turn Docker off on one host?
 >
-> **Maintainer**: You cannot — `virtualisation.docker` is part of the NixOS baseline, because
-> every host needs it. A per-host exception would be a new baseline split, not a switch.
+> **Maintainer**: Remove `"docker"` from that host's `hosts/<hostname>/units.nix`.
+> Anything not needed by every host of a platform is a Unit, not part of `env/base/`.
 >
 > **Explorer**: Two hosts list the same unit. Do they share its config?
 >

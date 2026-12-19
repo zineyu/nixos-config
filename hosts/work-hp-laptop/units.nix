@@ -17,6 +17,7 @@
   "devenv"
   "difftastic"
   "doc-tools"
+  "docker"
   "dsh"
   "fabric"
   "fish"

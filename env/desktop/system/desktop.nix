@@ -28,6 +28,12 @@
 in {
   services.libinput.enable = true;
 
+  # 桌面硬件访问权限（GPU / DRM / 硬件解码）。
+  users.users.zine.extraGroups = [
+    "video"
+    "render"
+  ];
+
   # 登录界面：开启自动登录直接进入 Umbriel，再由 noctalia-autolock 立即锁屏；
   # 保留 SDDM（Wayland 后端）作为注销或锁屏失败退出会话时的兜底登录界面。
   services.displayManager = {

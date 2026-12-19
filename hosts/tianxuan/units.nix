@@ -21,6 +21,7 @@
   "devenv"
   "difftastic"
   "doc-tools"
+  "docker"
   "dolphin"
   "dsh"
   "easytier"
