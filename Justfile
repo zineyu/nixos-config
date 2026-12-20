@@ -20,6 +20,20 @@ switch host:
 # Switch a Darwin host configuration via nh (nh elevates itself; no sudo prefix)
 switch-darwin host:
     nh darwin switch .#{{host}}
+
+# Deploy a remote NixOS host over SSH via nh (local build on Linux, remote build on Darwin).
+# Pass an explicit SSH alias as the second arg if needed (e.g. `just deploy aliyun-01 aliyun-01-et`).
+[script]
+deploy host target=host *args:
+    set -euo pipefail
+    host="$1"
+    target="$2"
+    shift 2
+    extra=(--target-host "$target" --elevation-strategy none --use-substitutes)
+    if [[ "$(uname -s)" == "Darwin" ]]; then
+      extra+=(--build-host "$target")
+    fi
+    exec nh os switch ".#$host" "${extra[@]}" "$@"
 # Run flake checks (formatting, deadnix, statix, eval)
 check:
     nix flake check --print-build-logs
