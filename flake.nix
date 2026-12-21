@@ -33,6 +33,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # 预构建的 nix-index 数据库（每周更新）：comma 与 command-not-found 都从这里取库。
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -52,6 +53,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # pi 官方 flake（stable 分支）。
     pi = {
       url = "github:earendil-works/pi/stable";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -80,174 +82,236 @@
   outputs = inputs:
     inputs.flake-parts.lib.mkFlake {inherit inputs;} (
       let
+        lib = inputs.nixpkgs.lib;
         vars = import ./vars;
-        hosts = import ./inventory.nix;
-        inherit (import ./lib/mkSystem.nix {inherit inputs vars;}) mkSystem mkDarwinSystem mkHost;
+        extraLibs = import ./lib {inherit lib;};
+        customPackages = import ./pkgs {inherit lib;};
 
-        isNixosHost = host: builtins.elem host.platform ["nixos" "wsl"];
-        isDarwinHost = host: host.platform == "darwin";
-
-        nixosHosts = inputs.nixpkgs.lib.filterAttrs (_: isNixosHost) hosts;
-        darwinHosts = inputs.nixpkgs.lib.filterAttrs (_: isDarwinHost) hosts;
-
-        nixosConfigurations = inputs.nixpkgs.lib.mapAttrs mkSystem nixosHosts;
-        darwinConfigurations = inputs.nixpkgs.lib.mapAttrs mkDarwinSystem darwinHosts;
-        hostSystems =
-          inputs.nixpkgs.lib.mapAttrs (
-            hostname: host:
-              if isNixosHost host
-              then nixosConfigurations.${hostname}.config.system.build.toplevel
-              else if isDarwinHost host
-              then darwinConfigurations.${hostname}.system
-              else throw "Unsupported host platform '${host.platform}' for '${hostname}'"
-          )
-          hosts;
         systemNames = [
           "x86_64-linux"
           "aarch64-darwin"
         ];
-        customPackages = import ./lib/packages.nix {
-          inherit inputs systemNames;
+
+        mkNixos = name: system:
+          lib.nixosSystem {
+            inherit system;
+            specialArgs = {
+              inherit inputs vars extraLibs;
+            };
+            modules = [
+              {networking.hostName = name;}
+              ./hosts/${name}
+            ];
+          };
+
+        mkDarwin = name: system:
+          inputs.darwin.lib.darwinSystem {
+            inherit system;
+            specialArgs = {
+              inherit inputs vars extraLibs;
+            };
+            modules = [
+              {networking.hostName = name;}
+              ./hosts/${name}
+            ];
+          };
+
+        hostDefs = {
+          tianxuan = {
+            kind = "nixos";
+            system = "x86_64-linux";
+          };
+          work-hp-laptop = {
+            kind = "nixos";
+            system = "x86_64-linux";
+          };
+          aliyun-01 = {
+            kind = "nixos";
+            system = "x86_64-linux";
+          };
+          macbook-air-01 = {
+            kind = "darwin";
+            system = "aarch64-darwin";
+          };
+        };
+
+        nixosConfigurations =
+          lib.mapAttrs (name: def: mkNixos name def.system)
+          (lib.filterAttrs (_: def: def.kind == "nixos") hostDefs);
+
+        darwinConfigurations =
+          lib.mapAttrs (name: def: mkDarwin name def.system)
+          (lib.filterAttrs (_: def: def.kind == "darwin") hostDefs);
+
+        hostToplevels =
+          lib.mapAttrs (
+            name: def:
+              if def.kind == "nixos"
+              then nixosConfigurations.${name}.config.system.build.toplevel
+              else darwinConfigurations.${name}.system
+          )
+          hostDefs;
+
+        runnerFor = system:
+          if lib.hasSuffix "darwin" system
+          then "macos-latest"
+          else "ubuntu-latest";
+
+        ciMatrix = {
+          hosts = {
+            include =
+              lib.mapAttrsToList (host: def: {
+                inherit host;
+                inherit (def) system;
+                os = runnerFor def.system;
+              })
+              hostDefs;
+          };
+          systems = {
+            include =
+              map (system: {
+                inherit system;
+                os = runnerFor system;
+              })
+              systemNames;
+          };
         };
       in {
         systems = systemNames;
 
         imports = [
-          ({self, ...}: {
-            flake.cacheable = inputs.nixpkgs.lib.genAttrs systemNames (system: let
-              lib = inputs.nixpkgs.lib;
-            in
-              self.packages.${system}
-              // lib.mapAttrs' (name: drv: lib.nameValuePair "check-${name}" drv) (
-                builtins.removeAttrs self.checks.${system} [
-                  "lint"
-                ]
-              )
-              // {
-                formatter = self.formatter.${system};
-              });
-          })
-        ];
+          ({self, ...}: let
+            pkgMatrix = customPackages.mkMatrix {
+              selfPackages = self.packages;
+              inherit systemNames;
+            };
+          in {
+            flake = {
+              inherit nixosConfigurations darwinConfigurations ciMatrix;
+              inherit (pkgMatrix) packageMatrix;
 
-        perSystem = {
-          pkgs,
-          system,
-          ...
-        }: let
-          nixConf = let
-            shared = import ./lib/nix-settings.nix;
-          in
-            (pkgs.formats.nixConf {
-              package = pkgs.nix;
-              version = pkgs.nix.version;
-              checkConfig = false;
-            }).generate
-            "nix.custom.conf"
-            {
-              extra-substituters = shared.substituters;
-              extra-trusted-public-keys = shared.trusted-public-keys;
-              extra-experimental-features = shared.experimental-features;
+              # CI 单点构建目标（build.yml）：本系统的整机闭包、自定义包、checks 与 formatter。
+              cacheable = lib.genAttrs systemNames (
+                system:
+                  self.packages.${system}
+                  // lib.mapAttrs' (name: drv: lib.nameValuePair "check-${name}" drv) (
+                    builtins.removeAttrs self.checks.${system} ["lint"]
+                  )
+                  // {
+                    formatter = self.formatter.${system};
+                  }
+              );
             };
 
-          customPkgs = customPackages.callAll pkgs;
-        in {
-          formatter = pkgs.writeShellApplication {
-            name = "alejandra-tree";
-            runtimeInputs = [
-              pkgs.findutils
-              pkgs.alejandra
-            ];
-            text = ''
-              if [ "$#" -eq 0 ]; then
-                mapfile -d "" files < <(
-                  find . \
-                    \( -path ./.git -o -path ./.jj -o -path ./.devenv -o -path ./.direnv -o -path ./result \) -prune \
-                    -o -type f -name '*.nix' -print0
-                )
-                if [ "''${#files[@]}" -gt 0 ]; then
-                  alejandra "''${files[@]}"
-                fi
-              else
-                alejandra "$@"
-              fi
-            '';
-          };
+            perSystem = {
+              pkgs,
+              system,
+              ...
+            }: let
+              nixConf = let
+                shared = import ./lib/nix-settings.nix;
+              in
+                (pkgs.formats.nixConf {
+                  package = pkgs.nix;
+                  version = pkgs.nix.version;
+                  checkConfig = false;
+                }).generate
+                "nix.custom.conf"
+                {
+                  extra-substituters = shared.substituters;
+                  extra-trusted-public-keys = shared.trusted-public-keys;
+                  extra-experimental-features = shared.experimental-features;
+                };
 
-          checks = {
-            host-metadata = pkgs.runCommand "host-metadata" {
-              metadata = builtins.deepSeq (pkgs.lib.mapAttrs mkHost hosts) "ok";
-            } "touch $out";
-
-            update-scripts =
-              if customPackages.packagesWithoutUpdateScript != []
-              then throw "包定义缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " customPackages.packagesWithoutUpdateScript}（确属无上游可更新的包请加 passthru.noUpstream = true）"
-              else pkgs.writeText "update-scripts.json" (builtins.toJSON customPackages.packageMatrix);
-
-            nix-conf =
-              pkgs.runCommand "nix-conf" {}
-              ''
-                test -s ${nixConf}
-                grep -q "^extra-substituters" ${nixConf}
-                grep -q "^extra-trusted-public-keys" ${nixConf}
-                grep -q "^extra-experimental-features" ${nixConf}
-                touch $out
-              '';
-
-            easytier-coexistence =
-              pkgs.runCommand "easytier-coexistence" {}
-              ''
-                cfg=${./units/mihomo/config.yaml}
-                grep -q 'et\.zineyu\.cn' "$cfg"
-                grep -q '+\.et\.net' "$cfg"
-                grep -q '100\.100\.100\.101' "$cfg"
-                grep -q '10\.126\.126\.0/24' "$cfg"
-                touch $out
-              '';
-
-            lint =
-              pkgs.runCommand "lint"
-              {
-                nativeBuildInputs = [
+              customPkgs = customPackages.callAll pkgs;
+              hostPackages = lib.filterAttrs (name: _: hostDefs.${name}.system == system) hostToplevels;
+            in {
+              formatter = pkgs.writeShellApplication {
+                name = "alejandra-tree";
+                runtimeInputs = [
+                  pkgs.findutils
                   pkgs.alejandra
-                  pkgs.deadnix
-                  pkgs.statix
-                  (pkgs.python3.withPackages (ps: [ps.tree-sitter]))
                 ];
-                NIX_TREE_SITTER_NIX = "${pkgs.tree-sitter.withPlugins (ps: [ps.tree-sitter-nix])}/nix.so";
-              }
-              ''
-                cd ${inputs.self}
-                echo "Checking Nix formatting..."
-                find . -type f -name '*.nix' -print0 | xargs -0 alejandra --check
-                echo "Checking for dead Nix code..."
-                deadnix --fail .
-                echo "Running statix..."
-                statix check .
-                echo "Linting the vendored pstack skills..."
-                python3 scripts/lint-skills.py --root units/pi/extensions/pi-pstack/pstack/skills --flat
-                echo "Testing the structure lint..."
-                python3 scripts/test-lint-structure.py
-                echo "Linting difference axes..."
-                python3 scripts/lint-structure.py
-                touch $out
-              '';
-          };
+                text = ''
+                  if [ "$#" -eq 0 ]; then
+                    mapfile -d "" files < <(
+                      find . \
+                        \( -path ./.git -o -path ./.jj -o -path ./.devenv -o -path ./.direnv -o -path ./result \) -prune \
+                        -o -type f -name '*.nix' -print0
+                    )
+                    if [ "''${#files[@]}" -gt 0 ]; then
+                      alejandra "''${files[@]}"
+                    fi
+                  else
+                    alejandra "$@"
+                  fi
+                '';
+              };
 
-          packages =
-            pkgs.lib.filterAttrs (hostname: _: hosts.${hostname}.system == system) hostSystems
-            // {
-              nix-conf = nixConf;
-            }
-            // pkgs.lib.filterAttrs (
-              _: pkg: pkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform pkg
-            )
-            customPkgs;
-        };
+              checks = {
+                update-scripts =
+                  if pkgMatrix.packagesWithoutUpdateScript != []
+                  then throw "包定义缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " pkgMatrix.packagesWithoutUpdateScript}（确属无上游可更新的包请加 passthru.noUpstream = true）"
+                  else pkgs.writeText "update-scripts.json" (builtins.toJSON pkgMatrix.packageMatrix);
 
-        flake = {
-          inherit nixosConfigurations darwinConfigurations;
-          inherit (customPackages) packageMatrix;
-        };
+                nix-conf =
+                  pkgs.runCommand "nix-conf" {}
+                  ''
+                    test -s ${nixConf}
+                    grep -q "^extra-substituters" ${nixConf}
+                    grep -q "^extra-trusted-public-keys" ${nixConf}
+                    grep -q "^extra-experimental-features" ${nixConf}
+                    touch $out
+                  '';
+
+                # 防止修改 mihomo 配置时把 EasyTier 共存规则删掉（引导节点直连 + MagicDNS 切分）。
+                easytier-coexistence =
+                  pkgs.runCommand "easytier-coexistence" {}
+                  ''
+                    cfg=${./modules/shared/mihomo/config.yaml}
+                    grep -q 'et\.zineyu\.cn' "$cfg"
+                    grep -q '+\.et\.net' "$cfg"
+                    grep -q '100\.100\.100\.101' "$cfg"
+                    grep -q '10\.126\.126\.0/24' "$cfg"
+                    touch $out
+                  '';
+
+                lint =
+                  pkgs.runCommand "lint"
+                  {
+                    nativeBuildInputs = [
+                      pkgs.alejandra
+                      pkgs.deadnix
+                      pkgs.statix
+                      pkgs.python3
+                    ];
+                  }
+                  ''
+                    cd ${inputs.self}
+                    echo "Checking Nix formatting..."
+                    find . -type f -name '*.nix' -print0 | xargs -0 alejandra --check
+                    echo "Checking for dead Nix code..."
+                    deadnix --fail .
+                    echo "Running statix..."
+                    statix check .
+                    echo "Linting the vendored pstack skills..."
+                    python3 scripts/lint-skills.py --root modules/home/pi/extensions/pi-pstack/pstack/skills --flat
+                    touch $out
+                  '';
+              };
+
+              packages =
+                hostPackages
+                // {
+                  nix-conf = nixConf;
+                }
+                // lib.filterAttrs (
+                  _: pkg: lib.meta.availableOn pkgs.stdenv.hostPlatform pkg
+                )
+                customPkgs;
+            };
+          })
+        ];
       }
     );
 }

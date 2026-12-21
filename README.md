@@ -4,27 +4,25 @@
 
 ## 快速开始
 
-`<host>` 取 `inventory.nix` 的 attr key（当前为 `tianxuan`、`aliyun-01`、`macbook-air-01`、`work-hp-laptop`）。
+`<host>` 为 `flake.nix` 中注册的主机名（`tianxuan`、`aliyun-01`、`macbook-air-01`、`work-hp-laptop`）。
 
 ```bash
-nixos-rebuild build --flake .#<host>     # 只构建，不应用
-sudo nixos-rebuild switch --flake .#<host>  # 应用（修改系统状态）
+nix build .#<host>                       # 只构建，不应用
+just switch <host>                       # 应用 NixOS 主机
+just switch-darwin <host>                # 应用 Darwin 主机
 nix fmt                                  # alejandra 格式化
-nix flake check --print-build-logs        # 格式、死代码、结构 lint、求值检查
+nix flake check --print-build-logs       # 格式、死代码、statix 与求值检查
 ```
 
 ## 开发环境
 
-`devenv shell` 进入开发环境，定义在 `devenv.nix`。它提供 `alejandra`、`deadnix`、`statix`、`sops`、`ssh-to-age`、`just`、`cachix`，以及带 tree-sitter 语法的 python（结构 lint 用）。装了 direnv 的话可以自建 `.envrc`（内容 `use devenv`）后 `direnv allow`，该文件不提交。
+`devenv shell` 进入开发环境（定义在 `devenv.nix`），提供 `alejandra`、`deadnix`、`statix`、`sops`、`ssh-to-age`、`just`、`cachix`。
 
 ## 结构
 
-模块的归属规则、Layout 表与改动规则见 `AGENTS.md`；Host Inventory、Unit、Env Subsystem、Package Definition 等术语的定义见 `GLOSSARY.md`。
+- `pkgs/`：自维护包定义（含 NixPak 包装）
+- `modules/`：原子能力模块（`shared/`、`system/`、`home/`）
+- `profiles/`：可组合角色与平台基线（`base/`、`home/`、`desktop-wayland/`、`server.nix`）
+- `hosts/`：每台机器的唯一入口（`hosts/<host>/default.nix`）
 
-## Secrets
-
-`sops-nix` 管理，`secrets/` 只放加密文件，recipient、轮换流程与 EasyTier 接入见 `docs/secrets.md`。禁止提交明文凭据，也禁止让 secret 进入 Nix store。
-
-## 许可
-
-本仓库为个人配置，无特定许可。如引用，风险自负。
+详细约定见 `AGENTS.md`，Secret 管理见 `docs/secrets.md`。

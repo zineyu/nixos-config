@@ -1,9 +1,0 @@
-[
-  "atuin-server"
-  "easytier"
-  "gotify"
-  "luogo-checkin"
-  "mihomo-sub"
-  "sshd"
-  "vaultwarden"
-]

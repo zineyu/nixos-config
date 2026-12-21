@@ -1,3 +1,0 @@
-{extraLibs, ...}: {
-  imports = extraLibs.scanPaths ./.;
-}

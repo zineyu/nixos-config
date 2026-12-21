@@ -1,7 +1,0 @@
-(defsrc
-  caps
-)
-
-(deflayer base
-  (tap-hold 150 150 esc lctl)
-)

@@ -15,10 +15,10 @@
 
 | 文件 | recipient | 内容 |
 |---|---|---|
-| `secrets/gnupg.yaml` | `zine_desktop` | GnuPG 私钥，由 `units/gnupg` 导入 |
-| `secrets/atuin.yaml` | `zine_desktop` | `atuin_key`（历史同步密钥），由 `units/atuin` 软链到 `~/.local/share/atuin/key`；`tianxuan`、`macbook-air-01` 与 `work-hp-laptop` 共用同一把，历史互通 |
+| `secrets/gnupg.yaml` | `zine_desktop` | GnuPG 私钥，由 `modules/home/gnupg.nix` 导入 |
+| `secrets/atuin.yaml` | `zine_desktop` | `atuin_key`（历史同步密钥），由 `modules/home/atuin.nix` 软链到 `~/.local/share/atuin/key`；`tianxuan`、`macbook-air-01` 与 `work-hp-laptop` 共用同一把，历史互通 |
 | `secrets/aliyun-01.yaml` | `zine_desktop`、`aliyun-01` | `luogo_checkin` 环境变量、Vaultwarden `ADMIN_TOKEN`、Gotify 初始管理员密码、`gotify_notify` 告警 token、`restic_s3` 异地备份凭据 |
-| `secrets/ssh-hosts.yaml` | `zine_desktop` | `aliyun-01` 的真实 SSH 地址，由 `units/ssh` 渲染成 SSH alias |
+| `secrets/ssh-hosts.yaml` | `zine_desktop` | `aliyun-01` 的真实 SSH 地址，由 `modules/home/ssh.nix` 渲染成 SSH alias |
 | `secrets/easytier.yaml` | `zine_desktop`、`aliyun-01` | EasyTier 网络凭据（`network_name`、`network_secret`）与引导节点地址（`bootstrap_host`），repo 管理的 host 共用 |
 | `secrets/mihomo.yaml` | `zine_desktop`、`aliyun-01` | mihomo 代理凭据（sops **binary** 格式，即 `proxies:` 文档），`tianxuan` 与 `macbook-air-01` 本机使用，`aliyun-01` 用于 EasyTier 内网订阅托管 |
 | `secrets/cachix.yaml` | `zine_desktop` | `auth_token`，`just push-cachix` 推送系统 closure 时使用 |
@@ -26,7 +26,7 @@
 
 `aliyun-01` 使用 `/etc/ssh/ssh_host_ed25519_key` 解密系统 secret。
 
-`secrets/mihomo.yaml` 解密为 `/run/secrets/mihomo_proxies`，被当作 proxy-provider 文件消费。仓库里共用的 `units/mihomo/config.yaml` 只保留非敏感部分（DNS、`fake-ip-filter`、规则），`@proxies_file@` 由平台模块替换：macOS 直接指向 sops 路径并靠 `SAFE_PATHS` 授权；NixOS 把配置与凭据一并经 `LoadCredential` 挂到 `/run/credentials/mihomo.service`；`aliyun-01` 上的 `units/mihomo-sub` 也以 `LoadCredential` 消费同一份密文，在 EasyTier 内网（默认 `http://aliyun-01.et.net:18080/sub`、`/sub/mobile`、`/proxies.yaml`）提供合并后的订阅。更新代理：`sops secrets/mihomo.yaml`，再按主机执行 `just switch-darwin macbook-air-01`、`just switch tianxuan` 或 `just deploy aliyun-01`。
+`secrets/mihomo.yaml` 解密为 `/run/secrets/mihomo_proxies`，被当作 proxy-provider 文件消费。仓库里共用的 `modules/shared/mihomo/config.yaml` 只保留非敏感部分（DNS、`fake-ip-filter`、规则），`@proxies_file@` 由平台模块替换：macOS 直接指向 sops 路径并靠 `SAFE_PATHS` 授权；NixOS 把配置与凭据一并经 `LoadCredential` 挂到 `/run/credentials/mihomo.service`；`aliyun-01` 上的 `modules/system/mihomo-sub` 也以 `LoadCredential` 消费同一份密文，在 EasyTier 内网（默认 `http://aliyun-01.et.net:18080/sub`、`/sub/mobile`、`/proxies.yaml`）提供合并后的订阅。更新代理：`sops secrets/mihomo.yaml`，再按主机执行 `just switch-darwin macbook-air-01`、`just switch tianxuan` 或 `just deploy aliyun-01`。
 
 `tianxuan` 与 `macbook-air-01` 的系统级 sops-nix 使用 `/var/lib/sops-nix/key.txt`。这是管理员 age identity 的 rootfs 副本，recipient 仍是 `zine_desktop`；系统激活早于用户 home 可用，因此不能依赖用户 home 中的 key。`/home/zine/.config/sops/age/keys.txt`（Mac 上为 `/Users/zine/.config/sops/age/keys.txt`）继续用于管理员操作和 Home Manager secret。
 
@@ -41,7 +41,7 @@ CI 使用的 secret 不经过 sops，直接在 GitHub 仓库 Settings → Secret
 
 ## aliyun-01 告警与异地备份凭据
 
-`env/server/system/notify.nix`（`notify-gotify@%n.service`）与 `env/server/system/backup.nix`（`restic-s3-backup.service`）通过 `sops-nix` 直接从 `secrets/aliyun-01.yaml` 读取 `gotify_notify` 与 `restic_s3` 字段并以 `EnvironmentFile` 注入。
+`modules/system/notify.nix`（`notify-gotify@%n.service`）与 `modules/system/backup.nix`（`restic-s3-backup.service`）通过 `sops-nix` 直接从 `secrets/aliyun-01.yaml` 读取 `gotify_notify` 与 `restic_s3` 字段并以 `EnvironmentFile` 注入。
 
 运行 `just sops-edit aliyun-01` 按 `secrets/aliyun-01.yaml.template` 填入两个字段（多行 `KEY=VALUE` 文本）后再推送部署即可。
 
@@ -67,7 +67,7 @@ nodes.aliyun-01 = {
 };
 ```
 
-真实地址保存在 `secrets/ssh-hosts.yaml`，由 `units/ssh` 解密后生成 SSH alias 配置：
+真实地址保存在 `secrets/ssh-hosts.yaml`，由 `modules/home/ssh.nix` 解密后生成 SSH alias 配置：
 
 ```ssh
 Host aliyun-01
@@ -101,11 +101,11 @@ sops secrets/easytier.yaml
 
 手机等移动设备在 EasyTier App 中填入相同的 `network_name`、`network_secret`，开启 DHCP 与 MagicDNS，peer 填写 `tcp://<bootstrap_host>:11010` 与 `udp://<bootstrap_host>:11010` 即可接入，直接用 `<hostname>.et.net` 互访。
 
-新增 repo 管理的 host 若要入网：在其 `units.nix` 列出 `"easytier"`，把其 age recipient 加入 `.sops.yaml` 中 `secrets/easytier.yaml` 的规则并 `sops updatekeys secrets/easytier.yaml`。
+新增 repo 管理的 host 若要入网：在其 `hosts/<hostname>/default.nix` 导入 `modules/system/easytier-nixos.nix`（或 `easytier-darwin.nix`），把其 age recipient 加入 `.sops.yaml` 中 `secrets/easytier.yaml` 的规则并 `sops updatekeys secrets/easytier.yaml`。
 
 ## 新增一台 host
 
-1. 在 `inventory.nix` 注册 host 并创建对应的 host 模块。
+1. 在 `flake.nix` 的 `hostDefs` 注册 host 并创建 `hosts/<hostname>/default.nix`。
 2. 获取目标机器的 age recipient。服务器通常使用 SSH host key：
 
    ```bash

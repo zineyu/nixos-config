@@ -1,0 +1,10 @@
+;; Kanata 图层定义。defcfg 由 units/kanata/darwin.nix 写入。
+;; 语法见 https://github.com/jtroo/kanata/blob/main/docs/config.adoc
+(defsrc
+  caps
+)
+
+(deflayer base
+  ;; Caps Lock：轻点 Escape，按住 Ctrl，判定阈值 150ms。
+  (tap-hold 150 150 esc lctl)
+)
