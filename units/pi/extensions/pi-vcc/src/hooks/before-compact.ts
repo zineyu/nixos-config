@@ -22,12 +22,9 @@ export interface CompactionStats {
   requestedKeepUserTurns: number;
   keepUserTurnsExplicit: boolean;
   keepFallbackToCompactAll: boolean;
-  /** Set when the tail came from a token-budget cut instead of a user-turn cut. */
   budgetCut?: BudgetCutKind;
   keptTokensEst: number;
-  /** True when smart-keep boosted the default keep beyond 1. */
   smartKeepAdjusted?: boolean;
-  /** Base keep before smart adjustment (for toast like "1→3"). */
   smartFromKeep?: number;
   reason?: CompactionReason;
   willRetry?: boolean;
@@ -41,14 +38,6 @@ let lastCompactWasPiVcc = false;
 let pendingFollowUpPrompt: string | null = null;
 let pendingAutoContinueTimer: ReturnType<typeof setTimeout> | null = null;
 
-// Invisible auto-continue: resume the agent after compaction without polluting
-// the LLM context with a user-visible continue prompt. triggerInvisibleContinue
-// sends a custom message marked with a dedicated customType (content:[],
-// display:false, triggerTurn:true, deliverAs:'followUp') so Pi's queue/busy-state
-// stays coherent; the on('context') filter registered in registerBeforeCompactHook
-// removes that message (by customType ONLY) from the LLM payload — the model
-// simply continues from the compaction summary.
-//
 // Ported from monotykamary/pi-vcc branch 'tom'
 // (https://github.com/monotykamary/pi-vcc, MIT) — a pi-vcc derivative.
 export const AUTO_CONTINUE_CUSTOM_TYPE = "pi-vcc-auto-continue";
@@ -58,15 +47,9 @@ export const AUTO_CONTINUE_CUSTOM_TYPE = "pi-vcc-auto-continue";
  * From this version on pi-vcc's fallback continue is redundant, and because it is
  * scheduled blind (setTimeout(0), no idle check) it lands as a ghost turn once the
  * self-resumed run ends - see issue #22, which reports both behaviours on 0.84.4.
- * Kept as a [major, minor, patch] tuple so there is one source of truth.
  */
 export const PI_SELF_RESUME_VERSION: readonly [number, number, number] = [0, 84, 4];
 
-/**
- * Minimal semver core parse: [major, minor, patch], or null when unusable.
- * Prerelease/build suffixes are dropped, so 0.84.4-rc.1 counts as 0.84.4 - the
- * safe direction, since such a build already carries the self-resume behaviour.
- */
 const parseVersionCore = (version: unknown): [number, number, number] | null => {
   if (typeof version !== "string") return null;
   const m = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(version.trim());
@@ -74,14 +57,6 @@ const parseVersionCore = (version: unknown): [number, number, number] | null => 
   return [Number(m[1]), Number(m[2]), Number(m[3])];
 };
 
-/**
- * Two keys must both turn for pi-vcc to send its own continue:
- *  - `settingEnabled` is the user's permission (`continueAfterThresholdCompact`);
- *    false always wins.
- *  - the running Pi must be old enough to still need the fallback.
- * An unreadable/malformed version fails safe to "no continue": a missing continue
- * costs one idle turn, a ghost turn corrupts the transcript.
- */
 export const shouldScheduleAutoContinue = (settingEnabled: boolean, piVersion: unknown): boolean => {
   if (!settingEnabled) return false;
   const running = parseVersionCore(piVersion);
@@ -226,10 +201,6 @@ interface EntryWithMessage {
   message: { role: string; content: unknown };
 }
 
-/** True when the prefix would contribute at least one block to the summary.
- * Runs the same path as the summarizer (skipCustomTypes filter, convertToLlm,
- * normalize): custom_message and branch_summary become user content and render,
- * while role "system" passes through unchanged and renders nothing. */
 const prefixHasRenderableContent = (prefix: EntryWithMessage[], skipCustomTypes: readonly string[]): boolean =>
   normalize(
     prefix.filter((m) => !isSkippedCustom(m.message, skipCustomTypes)).flatMap((m) => toLlmSafe(m.message)),
@@ -243,7 +214,6 @@ export type OwnCutResult =
   | {
       ok: true;
       messages: any[];
-      /** Entry ids parallel to `messages` — used to resolve global `#N` refs. */
       selectedIds: string[];
       firstKeptEntryId: string;
       compactAll: boolean;
@@ -257,11 +227,8 @@ export type OwnCutResult =
 
 export const collectLiveMessages = (branchEntries: any[]): EntryWithMessage[] => {
   if (branchEntries.some((entry) => entry.type === "context_edit")) {
-    // Pi owns edit ordering and compaction visibility. Keep source ids for recall
-    // refs, but use projected messages for summaries, calibration and tail cuts.
     // Namespace access preserves loading on older supported hosts without this
-    // export. If edited history reaches such a host, defer via the hook error
-    // rather than silently resurrecting omitted/replaced content.
+    // export.
     const project = (piCore as any).buildSessionProjection;
     if (typeof project !== "function") throw new Error("Context-edited history requires Pi's buildSessionProjection");
     return project(branchEntries).entries.flatMap(({ sourceEntry: entry, messages }: any) =>
@@ -269,7 +236,6 @@ export const collectLiveMessages = (branchEntries: any[]): EntryWithMessage[] =>
     );
   }
 
-  // Find the last compaction entry and its firstKeptEntryId
   let lastCompactionIdx = -1;
   let lastKeptId: string | undefined;
   for (let i = branchEntries.length - 1; i >= 0; i--) {
@@ -280,14 +246,10 @@ export const collectLiveMessages = (branchEntries: any[]): EntryWithMessage[] =>
     }
   }
 
-  // Orphan recovery: triggers when lastKeptId is set to "" (sentinel from prior
-  // compact-all) OR set to an id that no longer exists in the branch. In both cases,
-  // start collecting from right after the last compaction entry.
   const hasPriorCompaction = lastCompactionIdx >= 0;
   const hasValidKeptId = !!lastKeptId && branchEntries.some((e: any) => e.id === lastKeptId);
   const orphanRecovery = hasPriorCompaction && !hasValidKeptId;
 
-  // Collect live messages
   const liveMessages: EntryWithMessage[] = [];
   if (orphanRecovery) {
     for (let i = lastCompactionIdx + 1; i < branchEntries.length; i++) {
@@ -297,7 +259,7 @@ export const collectLiveMessages = (branchEntries: any[]): EntryWithMessage[] =>
       if (m) liveMessages.push({ entry: e, message: m });
     }
   } else {
-    let foundKept = !lastKeptId; // if no prior compaction, start collecting immediately
+    let foundKept = !lastKeptId;
     for (const e of branchEntries) {
       if (!foundKept && e.id === lastKeptId) foundKept = true;
       if (!foundKept) continue;
@@ -319,9 +281,6 @@ export function buildOwnCut(
 
   if (liveMessages.length === 0) return { ok: false, reason: "no_live_messages" };
   if (liveMessages.length <= 2) return { ok: false, reason: "too_few_live_messages" };
-  // A window with nothing renderable compiles to "" whichever cut is chosen, so
-  // the hook would store an empty summary while keeping everything. Treat it as
-  // nothing to compact — include it in compactAll, declare it empty.
   if (!prefixHasRenderableContent(liveMessages, skipCustomTypes)) return { ok: false, reason: "no_live_messages" };
 
   const userIndices = liveMessages.reduce<number[]>((acc, e, i) => {
@@ -342,26 +301,15 @@ export function buildOwnCut(
 
   if (normalizedKeepUserTurns <= 0) return compactAll(false);
 
-  // Summarize all messages before the requested kept user-turn tail.
   const targetUserIdx = userIndices.length - normalizedKeepUserTurns;
   const cutIdx = targetUserIdx >= 0 ? userIndices[targetUserIdx] : -1;
 
   if (cutIdx <= 0) {
-    // Keep request cannot form a safe boundary (single user prompt, no user prompt,
-    // or keep larger than available user turns), so compact EVERYTHING and keep no tail.
-    // firstKeptEntryId="" is a sentinel: pi-core's buildSessionContext won't match it
-    // (so 0 kept from pre-compaction), and next buildOwnCut triggers orphan recovery.
     return compactAll(true);
   }
 
-  // A prefix that renders no block would compile to "", storing an empty summary
-  // while keeping every message: context never shrinks and the next agent_end
-  // re-triggers compaction indefinitely. Pi 1.0 persists the prompt/tool loadout
-  // as a role:"system" entry (agent-session _preparePromptAndToolLoadout) that
-  // renders nothing, so when it alone precedes the first user message the prefix
-  // is empty; a custom_message listed in skipCustomTypes does the same. Fall back
-  // to compact-all, the same path already used when no safe boundary exists;
-  // applyTailBudget then decides the tail.
+  // Pi 1.0 persists the prompt/tool loadout as a role:"system" entry
+  // (agent-session _preparePromptAndToolLoadout) that renders nothing.
   if (!prefixHasRenderableContent(liveMessages.slice(0, cutIdx), skipCustomTypes)) return compactAll(true);
 
   return {
@@ -377,10 +325,6 @@ export function buildOwnCut(
   };
 }
 
-// Token-budget tail cut: rescue default-path sessions when the user-turn
-// anchored tail is absent (autonomous: no user boundary in the live window)
-// or oversized (a single giant last user turn). Cuts at the nearest valid
-// non-toolResult boundary, mirroring pi-core's findCutPoint.
 export const findBudgetCutIndex = (
   live: EntryWithMessage[],
   maxTokens: number,
@@ -396,7 +340,6 @@ export const findBudgetCutIndex = (
     }
   }
   if (crossed < 0) return -1;
-  // Snap forward off any toolResult to the next valid boundary.
   for (let j = Math.max(crossed, 1); j < live.length; j++) {
     if (live[j].message.role !== "toolResult") return j;
   }
@@ -412,10 +355,6 @@ export const applyTailBudget = (
   const maxTokens = opts.maxTokens ?? MAX_SMART_TAIL_TOKENS;
   const factor = opts.oversizedFactor ?? OVERSIZED_TAIL_FACTOR;
   const live = collectLiveMessages(branchEntries);
-  // Same guard as buildOwnCut, for the compact-all re-cut: a budget cut right
-  // after a lone system entry (first user message alone over budget) would
-  // summarize nothing. Case B never needs it: its cut extends a prefix that
-  // already renders.
   const renders = (idx: number) => prefixHasRenderableContent(live.slice(0, idx), opts.skipCustomTypes ?? []);
 
   const budgetResult = (idx: number, budgetCut: BudgetCutKind): OwnCutResult => ({
@@ -431,8 +370,6 @@ export const applyTailBudget = (
     budgetCut,
   });
 
-  // Case A: no user anchor → compact-all. Re-cut to a token budget unless the
-  // compact-all came from explicit keep:0 (which must be respected absolutely).
   if (cut.compactAll) {
     if (!cut.keepFallbackToCompactAll) return cut;
     const idx = findBudgetCutIndex(live, maxTokens, opts.charsPerToken);
@@ -440,9 +377,7 @@ export const applyTailBudget = (
     return budgetResult(idx, "no_anchor");
   }
 
-  // Case B: oversized user-boundary tail. Only re-cut when the kept tail exceeds
-  // maxTokens * factor (tolerance zone below is unchanged).
-  const tailStart = cut.messages.length; // equals the cut index in the live window
+  const tailStart = cut.messages.length;
   let tailTokens = 0;
   for (let i = tailStart; i < live.length; i++) {
     tailTokens += estimateMessageContentTokens(live[i].message.content, opts.charsPerToken);
@@ -453,39 +388,25 @@ export const applyTailBudget = (
   return budgetResult(idx, "oversized_tail");
 };
 
-// ── smart keep-tail: boost default keep when tail is small ──
-
 export const MIN_SMART_TAIL_TOKENS = 5_000;
 export const MAX_SMART_TAIL_TOKENS = 25_000;
 
 export interface ResolveSmartKeepOptions {
   branchEntries: any[];
-  /** Requested keep:N; null when user did not specify (default path). */
   requestedKeepUserTurns: number | null;
-  /** True when user typed keep:N explicitly — always respected. */
   explicit: boolean;
-  /** Setting toggle. */
   smartKeepTail: boolean;
-  /** Injectable thresholds for tests. */
   minTokens?: number;
   maxTokens?: number;
-  /** Calibrated chars/token for the current session; defaults to heuristic when omitted. */
   charsPerToken?: number;
 }
 
 export interface ResolveSmartKeepResult {
   keepUserTurns: number;
   smartAdjusted: boolean;
-  /** Original base keep, for toast like "1→3". */
   fromKeep: number;
 }
 
-/**
- * Estimate tail tokens for a given keep:N.
- * Returns null when keep would trigger compact-all (tail lost) or cancel,
- * so the resolver can stop growing instead of selecting a value that
- * discards the tail entirely.
- */
 const tailTokensForKeep = (branchEntries: any[], keepUserTurns: number, charsPerToken?: number): number | null => {
   const cut = buildOwnCut(branchEntries, keepUserTurns);
   if (!cut.ok || cut.compactAll) return null;
@@ -499,13 +420,6 @@ const tailTokensForKeep = (branchEntries: any[], keepUserTurns: number, charsPer
   return estimateTokensFromChars(chars, charsPerToken);
 };
 
-/**
- * Resolve the effective keep:N.
- * - Explicit keep:N from the user is always respected.
- * - smartKeepTail=false → old behavior (default keep:1).
- * - smartKeepTail=true → if keep:1 tail <= minTokens, grow keep to the
- *   largest N whose tail stays <= maxTokens. Stops at compact-all boundary.
- */
 export const resolveSmartKeepUserTurns = (opts: ResolveSmartKeepOptions): ResolveSmartKeepResult => {
   const minTokens = opts.minTokens ?? MIN_SMART_TAIL_TOKENS;
   const maxTokens = opts.maxTokens ?? MAX_SMART_TAIL_TOKENS;
@@ -516,7 +430,6 @@ export const resolveSmartKeepUserTurns = (opts: ResolveSmartKeepOptions): Resolv
   }
 
   const baseTokens = tailTokensForKeep(opts.branchEntries, baseKeep, opts.charsPerToken);
-  // base tail already above min (or unmeasurable / compact-all) → don't grow.
   if (baseTokens == null || baseTokens > minTokens) {
     return { keepUserTurns: baseKeep, smartAdjusted: false, fromKeep: baseKeep };
   }
@@ -543,14 +456,7 @@ const REASON_MESSAGES: Record<OwnCutCancelReason, string> = {
   too_few_live_messages: "pi-vcc: Too few messages to compact",
 };
 
-/**
- * `piVersion` is the running Pi version (defaults to the runtime's own VERSION).
- * It is a parameter, not a setting: it decides whether pi-vcc's auto-continue
- * fallback is still needed, and lets tests pin the behaviour to a version.
- */
 export const registerBeforeCompactHook = (pi: ExtensionAPI, piVersion: string = VERSION) => {
-  // Filter our invisible-continue marker out of the LLM context payload so the
-  // model just continues from the compaction summary (matched by customType ONLY).
   pi.on("context", (event) => {
     const messages = event.messages.filter((message) => {
       if (message.role !== "custom") return true;
@@ -568,15 +474,9 @@ export const registerBeforeCompactHook = (pi: ExtensionAPI, piVersion: string = 
     const { reason, willRetry } = readCompactionEventContext(event);
     const settings = loadSettings();
 
-    // Always handle explicit /pi-vcc marker.
-    // Otherwise, only handle when user opted in via settings.
     const { isPiVcc, keepUserTurns, keepUserTurnsExplicit, followUpPrompt } = parseCompactionInstructions(customInstructions);
     pendingFollowUpPrompt = null;
     if (!isPiVcc && !settings.overrideDefaultCompaction) return;
-    // Provider-level opt-out (#27): defer to the provider's own compaction
-    // (e.g. remote compaction via pi-codex-compaction). Checked at call time
-    // because the model can change mid-session via /model. Explicit /pi-vcc
-    // bypasses the skip; undefined model never skips.
     const provider = (ctx as any)?.model?.provider;
     if (!isPiVcc && typeof provider === "string" &&
         settings.skipForProviders.some((p) => p.toLowerCase() === provider.toLowerCase())) return;
@@ -596,8 +496,6 @@ export const registerBeforeCompactHook = (pi: ExtensionAPI, piVersion: string = 
       preparation.tokensBefore,
     );
 
-    // Smart keep-tail: boost default keep when the tail is small.
-    // Explicit keep:N from the user is always respected (resolver no-ops).
     const smartKeep = resolveSmartKeepUserTurns({
       branchEntries: branchEntries as any[],
       requestedKeepUserTurns: keepUserTurnsExplicit ? keepUserTurns : null,
@@ -606,8 +504,6 @@ export const registerBeforeCompactHook = (pi: ExtensionAPI, piVersion: string = 
       charsPerToken: tokenEstimate.charsPerToken,
     });
     let ownCut = buildOwnCut(branchEntries as any[], smartKeep.keepUserTurns, settings.skipCustomTypes);
-    // Default path only: rescue autonomous / oversized-tail sessions with a
-    // token-budget cut. Explicit keep:N is respected absolutely (no-op here).
     if (ownCut.ok && !keepUserTurnsExplicit) {
       ownCut = applyTailBudget(branchEntries as any[], ownCut, {
         charsPerToken: tokenEstimate.charsPerToken,
@@ -617,28 +513,7 @@ export const registerBeforeCompactHook = (pi: ExtensionAPI, piVersion: string = 
     if (!ownCut.ok) {
       const lastComp = [...branchEntries].reverse().find((e) => e.type === "compaction");
       const lastCompIdx = lastComp ? (branchEntries as any[]).indexOf(lastComp) : -1;
-
-      // Recompute liveMessages view (same logic as buildOwnCut) for diagnostic
-      const lastKeptId: string | undefined = lastComp?.firstKeptEntryId;
-      const hasPriorCompaction = lastCompIdx >= 0;
-      const hasValidKeptId = !!lastKeptId && (branchEntries as any[]).some((e: any) => e.id === lastKeptId);
-      const diagOrphan = hasPriorCompaction && !hasValidKeptId;
-      const liveRoles: string[] = [];
-      if (diagOrphan) {
-        for (let i = lastCompIdx + 1; i < branchEntries.length; i++) {
-          const e = (branchEntries as any[])[i];
-          if (e.type === "compaction") continue;
-          if (e.type === "message" && e.message) liveRoles.push(e.message.role);
-        }
-      } else {
-        let foundKept = !lastKeptId;
-        for (const e of branchEntries as any[]) {
-          if (!foundKept && e.id === lastKeptId) foundKept = true;
-          if (!foundKept) continue;
-          if (e.type === "compaction") continue;
-          if (e.type === "message" && e.message) liveRoles.push(e.message.role);
-        }
-      }
+      const liveRoles = collectLiveMessages(branchEntries as any[]).map((e) => e.message.role);
       const userIndices = liveRoles.reduce<number[]>((acc, r, i) => (r === "user" ? (acc.push(i), acc) : acc), []);
 
       pendingFollowUpPrompt = null;
@@ -686,10 +561,6 @@ export const registerBeforeCompactHook = (pi: ExtensionAPI, piVersion: string = 
     }
 
     pendingFollowUpPrompt = followUpPrompt;
-    // Filter user-declared customTypes right before summarizer input
-    // (skipCustomTypes). Cut selection, token calibration, firstKeptEntryId
-    // and kept-user-turn counting are already fixed upstream — this only
-    // changes what the summarizer sees. The pair must stay aligned.
     let agentMessages = ownCut.messages;
     let agentSelectedIds = ownCut.selectedIds;
     if (settings.skipCustomTypes.length > 0) {
@@ -701,8 +572,6 @@ export const registerBeforeCompactHook = (pi: ExtensionAPI, piVersion: string = 
     }
     const firstKeptEntryId = ownCut.firstKeptEntryId;
 
-    // Recall indexes the entire session, so a message without a known global
-    // index must not fall back to its position in this summary's window.
     const globalIndexById = getSessionGlobalIndexById(ctx?.sessionManager);
     const convertedWithIndices: Array<{ message: any; sourceIndex: number | undefined }> = [];
     for (let i = 0; i < agentMessages.length; i++) {
@@ -712,7 +581,6 @@ export const registerBeforeCompactHook = (pi: ExtensionAPI, piVersion: string = 
     const messages = convertedWithIndices.map((x) => x.message);
     const sourceIndices = convertedWithIndices.map((x) => x.sourceIndex);
 
-    // Count kept messages and estimate tokens
     const keptIdx = (branchEntries as any[]).findIndex((e: any) => e.id === firstKeptEntryId);
     const keptEntries = keptIdx >= 0
       ? (branchEntries as any[]).slice(keptIdx).filter((e: any) => e.type === "message")
@@ -739,22 +607,6 @@ export const registerBeforeCompactHook = (pi: ExtensionAPI, piVersion: string = 
 
     const config = settings;
 
-    // Ranked compaction: keep the highest-signal blocks under a token budget
-    // instead of the old unranked compile() (fixed 120-line cap). The token
-    // budget is converted to a char budget via the session's calibrated
-    // charsPerToken so the summary targets ~RANKED_BRIEF_BUDGET_TOKENS tokens
-    // regardless of content density.
-    //
-    // The budget is SIZE-RELATIVE: it scales with transcript length between a
-    // floor (RANKED_BRIEF_BUDGET_TOKENS) and a ceiling (RANKED_BRIEF_CEILING_TOKENS)
-    // at RANKED_BRIEF_CHARS_PER_BLOCK per normalized block. Small/medium sessions
-    // stay at the floor (size parity with the old cap); very large transcripts --
-    // which carry far more high-value long-tail (edits, commands, tests) than the
-    // old 120-line brief could hold -- earn more budget up to the ceiling, while
-    // the ceiling keeps growth bounded (no return of the ~60% bloat).
-    // Audit (research/audit, 794 sessions, vs shipped master 0.3.18): SMALL/MED
-    // unchanged; LARGE bucket paired recall -5.0pp -> -2.3pp (median to parity),
-    // long-tail losers 100/369 -> 67/369; fact density stays ~1.4x master.
     const RANKED_BRIEF_BUDGET_TOKENS = 1100;
     const RANKED_BRIEF_CEILING_TOKENS = 2000;
     const RANKED_BRIEF_TOKENS_PER_BLOCK = 15;
@@ -804,8 +656,6 @@ export const registerBeforeCompactHook = (pi: ExtensionAPI, piVersion: string = 
 
     const details: PiVccCompactionDetails = {
       compactor: "pi-vcc",
-      // version 2 = refs are session-global (recall index space); version 1
-      // summaries carried window-relative refs (issue #28).
       version: 2,
       sections: [...summary.matchAll(/^\[(.+?)\]/gm)].map((m) => m[1]),
       sourceMessageCount: agentMessages.length,
@@ -826,19 +676,15 @@ export const registerBeforeCompactHook = (pi: ExtensionAPI, piVersion: string = 
     };
   });
 
-  // Fire success toast for /compact path only (delayed to let UI settle).
-  // /pi-vcc path uses its own onComplete callback in the command handler.
   pi.on("session_compact", async (event, ctx) => {
     const { reason, willRetry } = readCompactionEventContext(event);
     if (!event.fromExtension) return;
     // The runner keeps the LAST non-null session_before_compact result, so
     // another compaction extension can win even when pi-vcc also returned one.
-    // Read the truth from the persisted entry instead of lifecycle state:
-    // pi-vcc stamps details.compactor = "pi-vcc" on its own compactions.
     if ((event as any).compactionEntry?.details?.compactor !== "pi-vcc") return;
     const followUpPrompt = pendingFollowUpPrompt;
     pendingFollowUpPrompt = null;
-    if (lastCompactWasPiVcc) return; // /pi-vcc handles its own toast via onComplete
+    if (lastCompactWasPiVcc) return;
     if (willRetry) return;
     const stats = lastStats;
     if (!stats) return;

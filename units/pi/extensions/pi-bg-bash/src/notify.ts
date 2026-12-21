@@ -1,4 +1,3 @@
-// The completion message: what the agent hears when a task ends.
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 import { debugError } from "./debug.ts";
@@ -8,28 +7,22 @@ import { sanitize } from "./sanitize.ts";
 import { watchGaps } from "./watch.ts";
 
 export const MESSAGE_TYPE = "pi-bg-bash";
-/** How many lines of the log's end the message carries. */
 const TAIL_LINES = 20;
-/** The byte cap on that tail. */
 const TAIL_BYTES = 4096;
-/** How much of the log's end is read to find those lines. */
 const READ_WINDOW = 64 * 1024;
 
-/** `1.2s`, or `2m 5s` from a minute on. */
 export function formatRuntime(ms: number): string {
 	const seconds = ms / 1000;
 	if (seconds < 60) return `${seconds.toFixed(1)}s`;
 	return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
 }
 
-/** Drop leading continuation bytes so the buffer does not start inside a multi-byte character. */
 function fromCharacterBoundary(buffer: Buffer): Buffer {
 	let start = 0;
 	while (start < buffer.length && start < 3 && (buffer[start] & 0xc0) === 0x80) start++;
 	return buffer.subarray(start);
 }
 
-/** The last lines of the log, marker removed, stripped for the agent (the log stays raw), capped in lines and bytes, and whether the cap cut anything. Never moves the read position. `maxBytes` must stay below the 64 KiB read window. */
 export function logTail(task: Task, maxLines = TAIL_LINES, maxBytes = TAIL_BYTES): { text: string; cut: boolean } {
 	let buffer: Buffer;
 	let size: number;
@@ -53,11 +46,6 @@ export function logTail(task: Task, maxLines = TAIL_LINES, maxBytes = TAIL_BYTES
 	return { text: fromCharacterBoundary(bytes.subarray(bytes.length - maxBytes)).toString("utf8"), cut };
 }
 
-/**
- * The one wording of a task's state, for `bash_tasks`, `/bg`, `bash_output` and the
- * completion message: `running`, `exited (code 0)`, `killed (timed out)`, `exit unknown`.
- * `markerCode` is a marker the caller has read that the registry has not yet settled.
- */
 export function stateText(task: Task, markerCode?: number): string {
 	if (task.state === "killed") return `killed (${task.reason})`;
 	if (task.state === "exited") return `exited (code ${task.exitCode})`;
@@ -74,7 +62,6 @@ export type TaskData = StateData & {
 	runtime_ms: number;
 };
 
-/** `stateText` as data for structured results: `exit_code` only when exited, `reason` only when killed. */
 export function stateData(task: Task, markerCode?: number): StateData {
 	if (task.state === "killed") return { state: "killed", reason: task.reason };
 	if (task.state === "exited") return { state: "exited", exit_code: task.exitCode };
@@ -82,7 +69,6 @@ export function stateData(task: Task, markerCode?: number): StateData {
 	return { state: task.state };
 }
 
-/** One task for `bash_tasks` and `bash_kill`, the data `taskLine` prints, with the full command. */
 export function taskData(task: Task): TaskData {
 	return {
 		task_id: task.id,
@@ -94,23 +80,19 @@ export function taskData(task: Task): TaskData {
 	};
 }
 
-/** How long the task has run, or ran: frozen at its end. */
 export function runtimeText(task: Task): string {
 	return formatRuntime((task.endedAt ?? Date.now()) - task.startedAt);
 }
 
-/** One line per task for `bash_tasks` and `/bg`: `id | state | runtime | command`, the command on one line. */
 export function taskLine(task: Task): string {
 	return `${task.id} | ${stateText(task)} | ${runtimeText(task)} | ${oneLine(task.command)}`;
 }
 
-/** A command on one line (newlines shown as ⏎), cut to 200 characters. */
 export function oneLine(command: string): string {
 	const line = command.replace(/\s*\n\s*/g, " ⏎ ");
 	return line.length > 200 ? `${line.slice(0, 200)}…` : line;
 }
 
-/** The completion text: id, command, state, runtime and the output's last lines. */
 export function completionText(task: Task): string {
 	const { text: tail, cut } = logTail(task);
 	const label = cut
@@ -128,7 +110,6 @@ export function completionText(task: Task): string {
 	].join("\n");
 }
 
-/** Send the completion as a steering message, which a busy agent gets when its current turn ends, and which starts a turn when the agent is idle. */
 export function sendCompletion(pi: ExtensionAPI, task: Task): void {
 	if (task.holdId !== undefined) task.completion ??= { content: completionText(task), sent: false };
 	pi.sendMessage(

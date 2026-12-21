@@ -8,7 +8,6 @@ export function normalizePathConstraint(
   let trimmed = pathConstraint.trim();
   if (!trimmed) return null;
   if (trimmed.startsWith("@")) trimmed = trimmed.slice(1);
-  // Accept either platform separator, then validate traversal uniformly.
   trimmed = trimmed.replaceAll("\\", "/");
   if (/^[a-zA-Z]:/.test(trimmed) && !path.isAbsolute(trimmed)) {
     throw new Error(
@@ -34,7 +33,6 @@ export function normalizePathConstraint(
   }
 
   if (trimmed === "." || trimmed === "./") return null;
-  // Strip a leading `./` so `./**/*.rs` and `**/*.rs` behave identically.
   if (trimmed.startsWith("./")) trimmed = trimmed.slice(2);
 
   // FFF's glob matcher can treat a hidden directory root glob such as
@@ -48,29 +46,19 @@ export function normalizePathConstraint(
     if (dir && !/[*?[{]/.test(dir)) return `${dir}/`;
   }
 
-  // Already signals path-constraint syntax to the parser.
   if (trimmed.startsWith("/") || trimmed.endsWith("/")) return trimmed;
-  // Globs (`*.ts`, `src/**/*.cc`, `{src,lib}`) are handled by the parser.
   if (/[*?[{]/.test(trimmed)) return trimmed;
 
   try {
     return statSync(path.resolve(cwd, trimmed)).isDirectory() ? `${trimmed}/` : trimmed;
   } catch {
-    // Keep the parser-compatible heuristic for paths that do not exist yet.
   }
 
-  // Filename with extension (`main.rs`, `config.json`) → FilePath constraint.
   const lastSegment = trimmed.split("/").pop() ?? "";
   if (/\.[a-zA-Z][a-zA-Z0-9]{0,9}$/.test(lastSegment)) return trimmed;
-  // Bare directory prefix → append `/` so the parser sees a PathSegment.
   return `${trimmed}/`;
 }
 
-// Exclusions are emitted as `!<constraint>` tokens, which the Rust parser
-// understands (crates/fff-query-parser/src/parser.rs). We normalize each one
-// the same way as the include path so bare dirs become PathSegment excludes.
-// Tolerate callers passing already-negated forms like `!src/` by stripping
-// the leading `!` before normalizing so we never double-negate (`!!src/`).
 export function normalizeExcludes(
   exclude: string | string[] | undefined,
   cwd = process.cwd(),
@@ -79,9 +67,6 @@ export function normalizeExcludes(
   const parts = Array.isArray(exclude)
     ? exclude
     : (() => {
-        // Depth-aware split: ignores commas inside {…} groups (brace
-        // patterns like `{src,lib}`) and inside […] character classes
-        // (e.g. `[,a]`). Backslash-escaped characters are skipped.
         const result: string[] = [];
         let braceDepth = 0;
         let bracketDepth = 0;
@@ -89,7 +74,7 @@ export function normalizeExcludes(
         for (let i = 0; i < exclude.length; i++) {
           const ch = exclude[i];
           if (ch === "\\") {
-            i++; // skip the escaped character
+            i++;
             continue;
           }
           if (ch === "{" && bracketDepth === 0) braceDepth++;

@@ -4,21 +4,15 @@
   pkgs,
   ...
 }: let
-  # WSL：WSLg 的剪贴板通道（wl-copy）在 Windows 侧时常失效，改为直接调用 Windows 程序
-  # win32yank.exe 读写宿主剪贴板。包定义在 units/win32yank/，产物是交叉编译出的
-  # Windows PE，由 WSL interop 直接执行。
   wslClipboard = pkgs.callPackage ../win32yank/package.nix {};
   clipboardExe = "${wslClipboard}/bin/win32yank.exe";
 in {
   programs.nixvim = {
-    # 剪贴板：与宿主同步。Linux 桌面走 wl-copy（Wayland），WSL 走 win32yank.exe。
-    # 注意：这是 nixvim 顶层选项，放在 opts 里会被静默丢弃
     clipboard = {
       register = "unnamedplus";
       providers.wl-copy.enable = host.platform.linux && !host.platform.wsl;
     };
 
-    # g:clipboard 优先于 provider 自动探测：-i 写入 Windows 剪贴板，-o 读出。
     extraConfigLua = lib.mkIf host.platform.wsl ''
       vim.g.clipboard = {
         name = "win32yank",
@@ -79,12 +73,10 @@ in {
       termguicolors = true;
       laststatus = 3;
       hlsearch = false;
-      # 搜索忽略大小写，除非模式中含大写字母（smartcase 依赖 ignorecase）
       ignorecase = true;
       smartcase = true;
 
       undofile = true;
-      # :%s 替换时在底部窗口实时预览
       inccommand = "split";
       scrolloff = 8;
       splitbelow = true;
@@ -95,7 +87,5 @@ in {
     };
   };
 
-  # exe 也放进 user profile：`echo hi | win32yank.exe -i` 之类的管道用法不必进 nvim。
-  # （nixvim 的 extraPackages 只进 nvim 进程的 PATH，不进 user profile。）
   home.packages = lib.mkIf host.platform.wsl [wslClipboard];
 }

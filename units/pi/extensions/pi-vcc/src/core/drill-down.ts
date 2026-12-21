@@ -1,24 +1,10 @@
 /**
- * Drill-down: resolve #N:path syntax to tool call file content.
- *
  * Ported from pi-blackhole (https://github.com/k0valik/pi-blackhole, MIT) by
  * k0valik — a pi-vcc derivative.
- *
- * Supports: #42:auth.ts (preview), #42:auth.ts:full (full content), #42:file (auto-select).
- *
- * Path matching notes:
- * - The regex uses $ anchor so lazy .+? consumes the full path — spaces, dots, and
- *   Windows drive-letter colons (C:\) all work correctly.
- * - One edge case: a file path literally ending in ":full" (e.g. C:\file:full)
- *   would be misinterpreted as the :full flag. This is extremely unlikely.
- * - Inline queries like "check #42:auth.ts" are NOT drill-down — the ^ anchor
- *   requires the entire query to be the drill-down pattern.
  */
 import { isContentBearing } from "./content";
 import { extractPath } from "./tool-args";
 import { loadAllMessages } from "./load-messages";
-
-// ── Types ─────────────────────────────────────────────────────────────────
 
 interface ContentBearingCall {
   name: string;
@@ -29,13 +15,6 @@ interface ContentBearingCall {
   edits?: Array<{ oldText?: string; newText?: string }>;
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────
-
-/**
- * Find content-bearing tool calls that have a `path` argument and at least
- * one content field (content, edits, oldText, newText).
- * Uses the shared isContentBearing() heuristic from content.ts.
- */
 function findContentBearingCalls(content: unknown[]): ContentBearingCall[] {
   if (!Array.isArray(content)) return [];
   const results: ContentBearingCall[] = [];
@@ -62,12 +41,6 @@ function findContentBearingCalls(content: unknown[]): ContentBearingCall[] {
   return results;
 }
 
-/** Format content for display with optional offset/limit slicing.
- *
- * When full=true, shows everything ignoring offset/limit.
- * When offset/limit given, shows a window with "Lines X-Y (of Z)" header.
- * When neither, shows preview (first 30 lines) with truncation hint.
- */
 function formatToolCallContent(
   tc: ContentBearingCall,
   entryIndex: number,
@@ -98,7 +71,6 @@ function formatToolCallContent(
   const MAX_FULL_BYTES = 50 * 1024;
 
   if (full) {
-    // Full content: capped at 50KB
     if (Buffer.byteLength(body, "utf8") > MAX_FULL_BYTES) {
       const truncated = body.slice(0, MAX_FULL_BYTES);
       return `File: ${tc.path}
@@ -115,12 +87,11 @@ ${body}`;
   }
 
   if (offset !== undefined) {
-    // Offset-based window: show slice
     const startLine = Math.max(0, offset);
     const maxLines = limit ?? 30;
     const endLine = Math.min(startLine + maxLines, totalLines);
     const visible = allLines.slice(startLine, endLine);
-    const displayStart = startLine + 1; // 1-indexed for user display
+    const displayStart = startLine + 1;
 
     if (visible.length === 0) {
       return `Offset ${startLine} is beyond file length ${totalLines}. Use #${entryIndex}:${tc.path} for the first ${previewLimit} lines.`;
@@ -142,7 +113,6 @@ Lines ${displayStart}-${endLine} (of ${totalLines}):
     return result;
   }
 
-  // Default preview mode: first ${previewLimit} lines
   if (totalLines > previewLimit) {
     const preview = allLines.slice(0, previewLimit).join("\n");
     return `File: ${tc.path}
@@ -159,26 +129,8 @@ Tool: ${tc.name}
 ${body}`;
 }
 
-// ── Parse drill-down query ────────────────────────────────────────────────
-
-/**
- * Pattern: #N:path, #N:path:full, #N:path:offset, or #N:path:offset:limit
- * Group 1: index number
- * Group 2: path (consumed lazily, expanded until suffix can match)
- * Group 3: suffix — "full", a number (offset), or "offset:limit"
- */
 const DRILLDOWN_PATTERN = /^#(\d+):(.+?)(?::(full|\d+(?::\d+)?))?$/;
 
-/**
- * Parse a drill-down query like #42:auth.ts or #42:auth.ts:full.
- * Returns null if the query doesn't match the drill-down pattern.
- *
- * Suffixes:
- *   :full       → full content (no truncation)
- *   :30         → offset 30 lines, default limit (30)
- *   :30:20      → offset 30 lines, limit 20 lines
- *   (none)      → preview first 30 lines
- */
 export function parseDrillDown(query: string): {
   index: number;
   pathPattern: string;
@@ -203,7 +155,6 @@ export function parseDrillDown(query: string): {
   }
 
   if (suffix !== undefined) {
-    // Parse "offset" or "offset:limit"
     const parts = suffix.split(":");
     const offset = parseInt(parts[0], 10);
     const limit = parts[1] !== undefined ? parseInt(parts[1], 10) : undefined;
@@ -221,25 +172,6 @@ export function parseDrillDown(query: string): {
   };
 }
 
-// ── Main export ───────────────────────────────────────────────────────────
-
-/**
- * Expand a drill-down query (#N:path) to tool call content.
- *
- * Offset/limit let you page through file content incrementally (like pi's read tool):
- *   #42:auth.ts         → first 30 lines (preview)
- *   #42:auth.ts:full    → all content
- *   #42:auth.ts:30      → lines 31-60 (default limit 30)
- *   #42:auth.ts:30:20   → lines 31-50 (custom limit 20)
- *
- * @param sessionFile - Path to the JSONL session file
- * @param entryIndex - The message index (#N)
- * @param pathPattern - File path substring to match (or "file" keyword)
- * @param full - If true, return complete content without truncation
- * @param offset - Line offset (0-indexed) for windowed content
- * @param limit - Max lines to show (default 30 for windowed, ignored if full=true)
- * @returns Formatted content string
- */
 export function expandEntryFile(
   sessionFile: string,
   entryIndex: number,
@@ -249,8 +181,6 @@ export function expandEntryFile(
   limit?: number,
 ): string {
   const { rendered, rawMessages } = loadAllMessages(sessionFile, true);
-  // Look up by `#N` index, not array position: skipped entries (system
-  // messages) keep their index but are absent from the arrays.
   const pos = rendered.findIndex((r) => r.index === entryIndex);
 
   if (pos < 0) {
@@ -261,7 +191,6 @@ export function expandEntryFile(
   const content = msg.content as unknown[];
   const calls = findContentBearingCalls(content);
 
-  // Special case: #42:file keyword
   if (pathPattern === "file") {
     if (calls.length === 0) {
       return `No file content found in entry #${entryIndex}.`;
@@ -273,7 +202,6 @@ export function expandEntryFile(
         limit,
       });
     }
-    // Multiple content-bearing calls — list them
     const items = calls.map(
       (tc) => `  [#${entryIndex}:${tc.path}] ${tc.name}(${tc.path})`,
     );
@@ -287,7 +215,6 @@ export function expandEntryFile(
   }
 
   if (matched.length > 1) {
-    // Ambiguous match — list options instead of silently picking the first
     const items = matched.map(
       (tc) => `  [#${entryIndex}:${tc.path}] ${tc.name}(${tc.path})`,
     );

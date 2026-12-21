@@ -1,7 +1,3 @@
-// The `/bg` command. In the terminal UI it lists the tasks: enter shows a task's
-// output, x kills the task after a confirmation, q or esc closes the list. In RPC mode,
-// which has no custom components, a picked task is killed after a confirmation.
-// Without a UI it prints the list.
 import {
 	DEFAULT_MAX_BYTES,
 	DEFAULT_MAX_LINES,
@@ -23,12 +19,10 @@ import {
 import { logTail, oneLine, taskLine } from "./notify.ts";
 import { getRegistry, killTask, type Task } from "./registry.ts";
 
-/** How often the open list and output view re-read the registry and the log. */
 const REFRESH_MS = 1000;
 
 type Pick = { task: Task; action: "view" | "kill" };
 
-/** The tasks as `/bg` lists them: running first, then the most recently started. */
 function listed(): Task[] {
 	return [...getRegistry().tasks.values()].sort(
 		(a, b) => Number(b.state === "running") - Number(a.state === "running") || b.startedAt - a.startedAt,
@@ -48,7 +42,6 @@ export async function bgCommand(ctx: ExtensionCommandContext): Promise<void> {
 		return;
 	}
 	let selected: string | undefined;
-	// The list comes back after each view or kill, with the tasks' current state, until esc.
 	while (tasks().length > 0) {
 		const at = selected;
 		const pick = await ctx.ui.custom<Pick | undefined>((tui, theme, _keys, done) => taskList(at, tui, theme, done), {
@@ -131,10 +124,8 @@ function taskList(
 	};
 }
 
-/** Lines of chrome around the output: two borders, the title and the hint. */
 const CHROME = 4;
 
-/** The end of the task's log, scrollable, opened at the bottom and following the log while it is there. Never moves the read position. */
 function outputView(task: Task, tui: TUI, theme: Theme, done: () => void): Component {
 	const read = (): { lines: string[]; cut: boolean } => {
 		const { text, cut } = logTail(task, DEFAULT_MAX_LINES, DEFAULT_MAX_BYTES);
@@ -144,7 +135,6 @@ function outputView(task: Task, tui: TUI, theme: Theme, done: () => void): Compo
 	let rows: string[] = [];
 	let wrappedAt = 0;
 	let top = Number.POSITIVE_INFINITY;
-	// ponytail: fills the terminal less a little room for Pi's own rows; an overlay if that crowds them.
 	const height = (): number => Math.max(3, tui.terminal.rows - CHROME - 2);
 	const clamp = (): void => {
 		top = Math.max(0, Math.min(top, rows.length - height()));
@@ -153,7 +143,7 @@ function outputView(task: Task, tui: TUI, theme: Theme, done: () => void): Compo
 		clamp();
 		const atBottom = top >= rows.length - height();
 		({ lines, cut } = read());
-		wrappedAt = 0; // render wraps the new lines
+		wrappedAt = 0;
 		if (atBottom) top = Number.POSITIVE_INFINITY;
 		tui.requestRender();
 	}, REFRESH_MS);

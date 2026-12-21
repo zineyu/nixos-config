@@ -1,11 +1,3 @@
-// `pi-bg-bash`: the model's `bash` tool with a `background: true` flag.
-//
-// A background call starts the command detached, logs it under
-// `$XDG_STATE_HOME/pi-bg/<session-id>/`, and returns a task id at once. When
-// the command exits the agent gets one completion message, which starts a turn
-// if the agent is idle. The footer shows `bg: N` while N tasks run. A call
-// without `background` is Pi's own `bash` over the same wrapper (`foreground.ts`),
-// and stays foreground unless waitFor matches or the user presses the shortcut.
 import { createBashToolDefinition, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { type TObject, Type } from "typebox";
 
@@ -63,14 +55,10 @@ const TASK_FIELDS = {
 
 export default function (pi: ExtensionAPI): void {
 	attach(pi);
-	// The user can move the running foreground command to the background at once.
 	pi.registerShortcut("ctrl+shift+b", {
 		description: "Move the running foreground command to the background",
 		handler: (ctx) => {
 			setContext(ctx);
-			// One press promotes every foreground call in flight: with parallel tool
-			// calls the turn stays blocked until all finish, so several can be running
-			// at once.
 			for (const run of foregroundRuns()) run.promote("shortcut");
 		},
 	});
@@ -215,7 +203,6 @@ export default function (pi: ExtensionAPI): void {
 				description: "Unread log bytes; fully drained when 0 and state is not running",
 			}),
 		}),
-		// Not read-only: each call moves the task's read position.
 		annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
 		async execute(_toolCallId, params) {
 			const task = getRegistry().tasks.get(params.id);
@@ -317,7 +304,6 @@ export default function (pi: ExtensionAPI): void {
 		rotateDebugLog();
 		cleanupOldLogs(getRegistry().tasks.values());
 	});
-	// Tasks belong to the session: a reload keeps them (the new load takes them over), every other end kills them.
 	pi.on("session_shutdown", async (event) => {
 		if (event.reason !== "reload") await endSession();
 	});

@@ -56,16 +56,6 @@ const safeJsonStringify = (value: unknown): string => {
   }
 };
 
-/**
- * Estimate the char length of a message's content (string or content-parts
- * array). Counts every token-bearing part that pi-agent-core's harness
- * estimateTokens counts, so the calibrated chars/token ratio is not deflated:
- *  - text       → text.length
- *  - thinking   → thinking.length   (opus emits large reasoning blocks)
- *  - toolCall   → name + arguments  (Pi uses `arguments`; `input` kept for compat)
- *  - image      → IMAGE_CONTENT_CHARS
- *  - toolResult → nested content    (legacy part shape)
- */
 export const estimateMessageContentChars = (content: unknown): number => {
   if (typeof content === "string") return content.length;
   if (!Array.isArray(content)) return 0;
@@ -88,7 +78,6 @@ export const estimateMessageContentChars = (content: unknown): number => {
       case "image":
         return sum + IMAGE_CONTENT_CHARS;
       default:
-        // Unknown part: fall back to any text field so we never undercount.
         return sum + (typeof part.text === "string" ? part.text.length : 0);
     }
   }, 0);

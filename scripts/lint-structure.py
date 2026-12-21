@@ -555,7 +555,6 @@ def check_option_defaults(root: Path) -> None:
         for call, bindings, read_only in options:
             if read_only:
                 continue
-            # 只读投影里的子选项由 config 赋值，不需要 default。
             if any(start < call.start_byte and call.end_byte <= end for start, end in read_only_spans):
                 continue
             if "default" not in bindings and "defaultText" not in bindings:

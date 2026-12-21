@@ -1,9 +1,3 @@
-# Mihomo 订阅托管服务（仅限 EasyTier 内网访问）。
-#
-# 复用 units/mihomo/config.yaml 与 sops 解密的 secrets/mihomo.yaml，启动时在内存中
-# 拼装自包含订阅（/sub、/sub/mobile、/proxies.yaml），凭据经 LoadCredential 注入，
-# 不进入 Nix store 也不落盘。端口不加入公网防火墙放行列表，仅通过 easytier0
-# （trustedInterfaces）与应用层源 IP 白名单双层放行。
 {
   config,
   lib,

@@ -37,9 +37,5 @@
     memoryPercent = 50;
   };
 
-  # Caps Lock 的 tap-hold 重映射由 units/keyd/system.nix 处理；这里不再同时
-  # 启用 kanata：两套实现会同时抓同一块键盘，实际生效的取决于启动顺序。
-
-  # 首次安装时由 nixos-generate-config 写入，之后不要随 nixpkgs 更新而提升。
   system.stateVersion = "26.05";
 }

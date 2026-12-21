@@ -65,7 +65,6 @@ export function createSettingsStore(settingsFile = SETTINGS_FILE) {
     try {
       parsed = JSON.parse(readFileSync(settingsFile, "utf-8")) as Record<string, unknown>;
     } catch {
-      // file doesn't exist or is invalid — start fresh
     }
 
     const section = ((parsed.piJj ?? parsed["pi-jj"]) as Record<string, unknown> | undefined) ?? {};

@@ -25,7 +25,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   buildPhase = ''
     runHook preBuild
 
-    # Theme-specific color substitutions, matching the upstream render.json
     declare -A themes
     themes=(
       ["BreezeX-Dark"]="#00FF00 #4D4D4D #0000FF #FFFFFF"

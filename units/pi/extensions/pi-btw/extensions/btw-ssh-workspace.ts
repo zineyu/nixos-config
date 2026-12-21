@@ -82,8 +82,6 @@ async function displayFileErrors<T extends AgentToolResult<unknown>>(
   displayPath: string, toolPath: string, run: () => Promise<T>,
 ): Promise<T> {
   try {
-    // Successful results may contain literal file contents or diff lines.
-    // Never rewrite them just to make encoded remote paths prettier.
     return await run();
   } catch (error) {
     throw new Error((error instanceof Error ? error.message : String(error)).replaceAll(toolPath, displayPath));

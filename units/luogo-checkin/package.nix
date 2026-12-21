@@ -1,10 +1,3 @@
-# Luogu 每日签到工具。
-#
-# 从 env/server/system/luogo_checkin.nix 的内联定义迁出：package.nix 放进 units/ 才会
-# 被 flake 暴露为 `.#luogo-checkin`，`checks.update-scripts` 从 flake 派生更新清单，
-# nix-update 才能升级它（内联在模块里的定义永远不会被 CI 更新）。
-#
-# 上游不打 tag，版本号由提交日期推导，因此 updateScript 需要 `--version=unstable`。
 {
   buildGoModule,
   fetchFromGitHub,

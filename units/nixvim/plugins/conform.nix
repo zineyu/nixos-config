@@ -11,7 +11,6 @@
         lua = ["stylua"];
         "_" = ["trim_whitespace"];
       };
-      # formatter 二进制固定到 nix store，不依赖 devenv 提供
       formatters = {
         alejandra.command = "${pkgs.alejandra}/bin/alejandra";
         stylua.command = "${pkgs.stylua}/bin/stylua";

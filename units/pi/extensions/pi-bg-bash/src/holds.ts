@@ -1,5 +1,3 @@
-// Shared, process-local completion data. The host registers only its live session;
-// providers own their entries. No callbacks, transport or durable task registry.
 import { randomBytes } from "node:crypto";
 
 export const HOLDS_KEY = Symbol.for("pi.completion-holds.v1");
@@ -11,7 +9,6 @@ export type HoldTable = {
 };
 const PROVIDER = "pi-bg-bash";
 
-/** Read without repairing malformed shared state: corruption must fail closed. */
 function table(): HoldTable | undefined {
 	const value: unknown = (globalThis as unknown as Record<symbol, unknown>)[HOLDS_KEY];
 	if (value === undefined) return undefined;
@@ -21,7 +18,6 @@ function table(): HoldTable | undefined {
 	return candidate as HoldTable;
 }
 
-/** Reserve before spawn. Only a host registered for this exact live session qualifies. */
 export function reserveHold(sessionId: string): string {
 	const shared = table();
 	const hosts = shared?.hosts.get(sessionId);
@@ -66,7 +62,6 @@ export function completeHold(sessionId: string, id: string): void {
 	entry.ready = true;
 }
 
-/** Refund a failed launch, or remove this provider's holds on non-reload shutdown. */
 export function removeHold(sessionId: string, id: string): void {
 	const shared = table();
 	const holds = shared?.holds.get(sessionId);

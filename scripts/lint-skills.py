@@ -39,7 +39,6 @@ from pathlib import Path
 
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
-# Top-level keys the Agent Skills specification defines.
 SPEC_KEYS = {
     "name",
     "description",
@@ -51,28 +50,18 @@ SPEC_KEYS = {
     "disable-model-invocation",
 }
 
-# Keys hosts commonly accept beyond the specification. They are not errors,
-# but a published skill carrying one can fail packaging on a strict client, so
-# they are reported.
 EXTRA_KEYS = {"argument-hint", "paths"}
 
-# A description must state when the skill applies. The canonical form is
-# "Use when ..."; "Use before/after/during ..." carries the same meaning, and
-# the passive "should be used when ..." is common in upstream skills.
 TRIGGER = re.compile(
     r"\buse(d)? (this )?when\b|\buse(d)? (this )?(before|after|during)\b",
     re.IGNORECASE,
 )
 
-# A negated clause describes an exclusion, not a trigger. Strip every negated
-# clause before testing for a positive one; stripping only the first would let a
-# description built entirely from exclusions pass on its leftovers.
 NEGATED = re.compile(
     r"\b(do not|don't|never) use(d)? (this )?(when|before|after|during)\b[^.;]*",
     re.IGNORECASE,
 )
 
-# Markdown link target: [text](target) or [text](target "title").
 LINK = re.compile(r"\[[^\]]*\]\(\s*([^)\s]+)")
 
 EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "#")
@@ -155,8 +144,6 @@ def check_links(skill_file: Path, report: Report, label: str) -> None:
             continue
         seen.add(target)
         path = target.split("#", 1)[0]
-        # A bare word such as `[title](link)` is a template placeholder, not a
-        # path. Every real cross-file link carries a directory or an extension.
         if not path or ("/" not in path and not path.endswith(".md")):
             continue
         resolved = (skill_dir / path).resolve()

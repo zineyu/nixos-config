@@ -14,7 +14,6 @@ export const getActiveLineageEntryIds = (sessionManager: LineageSessionManagerLi
       return new Set(branch.map((e) => e.id).filter((id): id is string => Boolean(id)));
     }
   } catch {
-    // fall through to defensive fallback
   }
 
   try {

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Serve Mihomo subscriptions derived from config.yaml and sops-decrypted proxies."""
 
 from __future__ import annotations
 
@@ -16,8 +15,6 @@ import yaml
 
 
 class NoAliasSafeDumper(yaml.SafeDumper):
-    """Prevent PyYAML from emitting &id001/*id001 anchors in generated subscriptions."""
-
     def ignore_aliases(self, data: object) -> bool:
         return True
 
@@ -42,7 +39,6 @@ def build_payloads(template_path: Path, proxies_path: Path) -> dict[str, tuple[b
     if not isinstance(base, dict):
         raise ValueError(f"{template_path} must be a YAML mapping")
 
-    # 通用完整订阅（/sub）：内联节点、展开锚点、去除仅限本机 Linux 守护进程的选项。
     sub = copy.deepcopy(base)
     sub.pop("rule-anchor", None)
     sub.pop("proxy-providers", None)
@@ -64,7 +60,6 @@ def build_payloads(template_path: Path, proxies_path: Path) -> dict[str, tuple[b
     if isinstance(sub.get("tun"), dict):
         sub["tun"].pop("auto-redirect", None)
 
-    # 移动端精简订阅（/sub/mobile）：移除由手机 App 自行接管的 TUN/监听与进程规则。
     mobile = copy.deepcopy(sub)
     for key in ("tun", "mixed-port", "profile", "external-controller"):
         mobile.pop(key, None)

@@ -1,6 +1,3 @@
-# Justfile: common commands for this NixOS flake
-# Requires: just (provided by devenv)
-
 set positional-arguments
 
 # List available recipes

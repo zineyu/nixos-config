@@ -60,14 +60,6 @@ const normalizeOne = (msg: SessionMessageEntry["message"], msgIndex: number | un
   return [];
 };
 
-/**
- * Normalize messages to blocks. `sourceIndices`, when provided, supplies the
- * session-global `#N` index per input position (see src/core/global-indices.ts).
- * A missing entry yields `sourceIndex: undefined`, which downstream renderers
- * display as no ref — never a window-relative number. Omitted entirely, the
- * legacy positional behavior is preserved (used by callers/tests that have no
- * index space to map into).
- */
 export const normalize = (
   messages: SessionMessageEntry["message"][],
   sourceIndices?: Array<number | undefined>,

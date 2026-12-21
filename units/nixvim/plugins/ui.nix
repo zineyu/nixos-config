@@ -2,14 +2,11 @@
   programs.nixvim = {
     opts = {
       cursorline = true;
-      # Neovim 0.11+ 全局浮窗圆角（补全菜单、hover、which-key 等均生效）
       winborder = "rounded";
-      # nvim-ufo 推荐的折叠选项
       foldcolumn = "1";
       foldlevel = 99;
       foldlevelstart = 99;
       foldenable = true;
-      # 隐藏空行 ~ 符号，美化折叠标记
       fillchars = {
         eob = " ";
         fold = " ";
@@ -20,7 +17,6 @@
     };
 
     plugins = {
-      # 缩进参考线 + 当前作用域高亮（scope 依赖 treesitter）
       indent-blankline = {
         enable = true;
         settings = {
@@ -35,7 +31,6 @@
 
       rainbow-delimiters.enable = true;
 
-      # 折叠增强：treesitter 提供折叠范围，折叠处显示行数预览
       nvim-ufo = {
         enable = true;
         settings.provider_selector.__raw = ''
@@ -52,7 +47,6 @@
           width = 48;
           pane_gap = 6;
           formats = {
-            # 快捷键渲染为键帽样式 [e]
             key.__raw = ''
               function(item)
                 return {
@@ -115,8 +109,6 @@
               }
             ];
           };
-          # 左栏放渐变 NIXVIM 标志与当前工作区信息，右栏放分组操作与列表；
-          # 窄终端下 snacks 自动将两栏纵向堆叠。
           sections = [
             {
               __raw = ''
@@ -251,10 +243,8 @@
         };
       };
 
-      # 颜色代码内联显示色块（#ff6600、rgb(...) 等）
       highlight-colors = {
         enable = true;
-        # 色值前显示小色块，不遮挡文字
         settings.render = "virtual";
       };
 

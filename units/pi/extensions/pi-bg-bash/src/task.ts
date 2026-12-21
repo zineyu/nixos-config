@@ -1,4 +1,3 @@
-// Task construction and launch, shared by background calls and foreground promotion.
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -8,10 +7,8 @@ import { removeHold, reserveHold } from "./holds.ts";
 import { sessionLogDir } from "./launch.ts";
 import { adopt, getRegistry, launchGroup, type Task } from "./registry.ts";
 
-/** A log, id and nonce reserved for a command about to launch. */
 export type Reservation = { id: string; logPath: string; nonce: string };
 
-/** Reserve the next free task id and its log under `sessionId`. Ids restart per process but logs belong to the session: skip any id an earlier run of it used. */
 export function reserve(sessionId: string): Reservation {
 	const registry = getRegistry();
 	const dir = sessionLogDir(sessionId);
@@ -21,13 +18,11 @@ export function reserve(sessionId: string): Reservation {
 	return { id, logPath: join(dir, `${id}.log`), nonce: randomBytes(8).toString("hex") };
 }
 
-/** Give back the id of a reservation nothing came of, when it is the newest, so ids stay consecutive. */
 export function release(reservation: Reservation): void {
 	const registry = getRegistry();
 	if (reservation.id === `bg-${registry.nextId - 1}`) registry.nextId--;
 }
 
-/** A running task for a launched process; `startedAt` is when it really began. Not registered yet: see `adopt`. */
 export function makeTask(
 	reservation: Reservation,
 	launched: {
@@ -63,7 +58,6 @@ export function makeTask(
 	};
 }
 
-/** Start `command` as a registered background task under `ctx`'s session. */
 export async function startTask(
 	command: string,
 	ctx: ExtensionContext,
@@ -99,10 +93,6 @@ export async function startTask(
 	}
 }
 
-/**
- * What Pi's `resolveSpawnContext` exports from the session, as far as `ctx`
- * reaches: id, session file, model provider and id, and the reasoning level.
- */
 function sessionEnv(ctx: ExtensionContext): Record<string, string> {
 	const env: Record<string, string> = { PI_SESSION_ID: ctx.sessionManager.getSessionId() };
 	const file = ctx.sessionManager.getSessionFile();

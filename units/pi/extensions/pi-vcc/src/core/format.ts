@@ -6,21 +6,13 @@ const section = (title: string, items: string[]): string => {
   return `[${title}]\n${body}`;
 };
 
-/**
- * Join a categorized line's items (oldest first), keeping the newest `limit`
- * behind a leading "(+N earlier)". Keeping the oldest instead froze a merged
- * list on its first entries. stripCapMarker is its inverse, used when a merge
- * re-reads the line.
- */
 export const capItems = (items: readonly string[], limit: number, joinWith: string): string => {
   if (items.length <= limit) return items.join(joinWith);
   return `(+${items.length - limit} earlier) ` + items.slice(-limit).join(joinWith);
 };
 
-/** Files listed per Files And Changes category; the newest are kept. */
 export const FILES_PER_CATEGORY = 10;
 
-/** Also strips the trailing "(+N more)" that older versions wrote. */
 export const stripCapMarker = (text: string): string =>
   text.replace(/^\s*\(\+\d+ earlier\)\s*/, "").replace(/\s*\(\+\d+ (?:more|earlier)\)\s*$/, "");
 
@@ -58,7 +50,6 @@ export const capBrief = (text: string): string => {
   if (lines.length <= BRIEF_MAX_LINES) return text;
   const omitted = lines.length - BRIEF_MAX_LINES;
   const kept = lines.slice(-BRIEF_MAX_LINES);
-  // Find first section header to avoid cutting mid-section
   const firstHeader = kept.findIndex((l) => /^\[.+\]/.test(l));
   const clean = firstHeader > 0 ? kept.slice(firstHeader) : kept;
   return `...(${omitted} earlier lines omitted)\n\n${clean.join("\n")}`;
@@ -91,8 +82,5 @@ export const formatSummary = (data: SectionData, options: FormatSummaryOptions =
 
   if (parts.length === 0) return "";
 
-  // NOTE: RECALL_NOTE is intentionally NOT appended here.
-  // It is appended once by `compile()` at the very end, after merge-with-previous,
-  // to avoid the note compounding inside the brief transcript across compactions.
   return wrapLongLines(parts.join("\n\n---\n\n"));
 };

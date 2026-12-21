@@ -616,7 +616,6 @@ export class PiJjRuntime {
       postOpId = postOp.id;
       postOpShort = postOp.short;
     } catch {
-      // pre-turn op will be used as fallback
     }
 
     const checkpoint: Checkpoint = {

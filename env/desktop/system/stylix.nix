@@ -1,9 +1,3 @@
-# 全局配色与外观（catppuccin/nix 优先 + Stylix 兜底）：
-# - catppuccin/nix 负责原生支持的应用与系统组件（GRUB、Plymouth 等）
-# - Stylix 负责 catppuccin/nix 未覆盖的部分（Noctalia、Zen Browser、Qt、字体、图标等）
-#
-# stylix.nixosModules.stylix 会自动将 Stylix 注入 Home Manager；catppuccin 的
-# Home Manager 模块在 env/desktop/home/appearance.nix 中导入。
 {
   inputs,
   pkgs,
@@ -21,7 +15,6 @@ in {
     autoEnable = true;
     flavor = "macchiato";
     accent = "blue";
-    # Plymouth 改用自制主题 units/plymouth-theme，见 hosts/tianxuan/system.nix。
     plymouth.enable = false;
   };
 
@@ -64,7 +57,6 @@ in {
       };
     };
 
-    # GRUB 与 Plymouth 由 catppuccin/nix 原生模块接管。
     targets = {
       grub.enable = false;
       plymouth.enable = false;

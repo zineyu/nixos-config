@@ -3,7 +3,6 @@
   pkgs,
   ...
 }: {
-  # Wayland/X11 看图程序；macOS 用 Finder 的快速预览。
   config = {
     home.packages = [pkgs.imv];
 

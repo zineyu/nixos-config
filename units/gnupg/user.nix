@@ -117,17 +117,9 @@ in {
       enableFishIntegration = true;
       defaultCacheTtl = 1800;
       defaultCacheTtlSsh = 1800;
-      # 口令缓存的最长寿命：agent 常驻到注销/重启，这里的值决定“每隔多久要重新
-      # 输一次口令”。30 天足够让日常 push/commit 全程无提示，又不会让解锁后的
-      # 私钥长期驻留在内存里。需要更久就调大，想每次都要口令就调回 7200。
       maxCacheTtl = 2592000;
       maxCacheTtlSsh = 2592000;
       sshKeys = [authKeygrip];
-      # darwin 用系统钥匙串弹窗。WSL 走交叉编译的 Windows 原生 pinentry-w32.exe
-      # （通过 WSL interop 直接拉起），不依赖 WSLg。Linux 桌面走 Qt 版（niri/Wayland
-      # 下原生，gnome3 版要 gnome-keyring 提供的 Gcr prompter，仓库里没有），
-      # 端点是否可达由 pinentryDispatch 在运行时判断；其余 Linux（服务器）自动回退到
-      # curses，配合下面登记的 startup tty 在终端里输入口令。
       pinentry.package =
         if host.platform.darwin
         then pkgs.pinentry_mac

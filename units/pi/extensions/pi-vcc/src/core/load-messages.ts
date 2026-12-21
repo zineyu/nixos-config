@@ -21,13 +21,10 @@ export const loadAllMessages = (
     if (line.length === 0) return;
     let entry: any;
     try { entry = JSON.parse(line.toString("utf8")); } catch { return; }
-    // Counting rule shared with src/core/global-indices.ts — both index
-    // spaces must agree by construction.
     if (!isCountedMessageEntry(entry)) return;
 
     // Pi >= 1.0 persists the prompt/tool loadout as `role: "system"` message
-    // entries. They still occupy a `#N` index (shared counting rule) but are
-    // not conversation content, so recall never renders or searches them.
+    // entries.
     const allowed = (!allowedEntryIds || allowedEntryIds.has(entry.id))
       && entry.message.role !== "system";
     if (allowed) {
@@ -37,10 +34,7 @@ export const loadAllMessages = (
     messageIndex++;
   };
 
-  // Streamed via forEachJsonlLine: large sessions can exceed V8's maximum
-  // string length before parsing even starts. A missing file yields an empty
-  // result — Pi does not create a new session's JSONL until its first
-  // persisted entry.
+  // Pi does not create a new session's JSONL until its first persisted entry.
   forEachJsonlLine(sessionFile, processLine);
 
   return { rendered, rawMessages };

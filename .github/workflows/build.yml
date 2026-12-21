@@ -2,12 +2,8 @@ name: Build hosts
 
 on:
   schedule:
-    # 每天 04:00 UTC（北京时间 12:00），在 update.yml(01:00) 与 update-pkgs.yml(02:00)
-    # 之后运行，以缓存最新 lock 与最新包
     - cron: "0 4 * * *"
   workflow_dispatch:
-  # 配置本身的改动也要触发：push 跑 inventory 求值 + lint + eval；整机闭包仍只在
-  # schedule / dispatch 上构建。
   push:
     branches: [main]
     paths: &watch-paths
@@ -34,8 +30,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # 矩阵从 inventory.nix 派生，而不是手写：新注册的主机自动进入 CI。
-  # inventory.nix 只含字面量，不依赖任何 flake 输入，因此可以直接求值。
   inventory:
     name: inventory
     runs-on: ubuntu-latest
@@ -60,8 +54,6 @@ jobs:
               os: (if (.value.system | endswith("darwin")) then "macos-latest" else "ubuntu-latest" end)
             }]
           }' <<<"$json")
-          # 构建按系统切开：同系统的多台机共用一条腿，闭包由 flake 的
-          # cacheable.<system> 决定（见 flake.nix），新主机不需要新腿。
           systems=$(jq -c '{
             include: ([.[] | .system] | unique | map({
               system: .,
@@ -73,8 +65,6 @@ jobs:
           echo "$matrix"
           echo "$systems"
 
-  # 结构门禁：格式化、deadnix、statix、技能树与差异轴 lint。
-  # 单独一个轻量 job，不依赖任何主机构建，几十秒内失败。
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -91,9 +81,6 @@ jobs:
           .#checks.x86_64-linux.easytier-coexistence
           -L
 
-      # 不要用 `nix flake check --no-build`：它会把 packages.<host>（整台桌面机闭包）
-      # 一起求值，成本远大于本步骤的原意。这里只求值 checks（host-metadata /
-      # update-scripts 等），秒级暴露元数据与包定义错误。
       - name: Check checks evaluate
         run: |
           set -euo pipefail
@@ -103,9 +90,6 @@ jobs:
             nix eval --raw ".#checks.x86_64-linux.$check.drvPath"
           done
 
-  # push 与 pull_request 只做求值：完整解析每台机的模块树（拼错的 option、类型错误、
-  # 缺失的 assertion 前置）而不构建闭包。lint job 里的 host-metadata 只逼 mkHost 求值，
-  # 碰不到模块体；没有这一步，配置错误要等到次日 04:00 的 schedule 才暴露。
   eval:
     name: eval ${{ matrix.host }}
     needs: inventory
@@ -123,19 +107,16 @@ jobs:
       - name: Evaluate ${{ matrix.host }}
         run: |
           set -euo pipefail
-          # packages.<host> 就是整机 toplevel（NixOS）或 system（Darwin）。
           nix eval --raw ".#${{ matrix.host }}.drvPath"
 
   build:
     needs: [inventory, lint]
-    # push 与 pull_request 只跑 inventory + lint + eval；整机闭包只在 schedule / dispatch 上构建。
     if: github.event_name != 'push' && github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.inventory.outputs.systems) }}
     name: build ${{ matrix.system }}
     runs-on: ${{ matrix.os }}
-    # runner 失联时不要一直挂着：正常情况 tianxuan/macbook 约 20-40 分钟。
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -147,11 +128,6 @@ jobs:
         with:
           cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      # 一条腿构建本系统所有值得进 cache 的输出（整机闭包、自定义包、checks、
-      # formatter），而不是逐个 `nix build .#<host>`：check 与包以前从不进 cache，
-      # 本机 `nix build .#<pkg>` 或 `nix develop` 都要自己重新构建。
-      # --skip-cached 让已进 cache 的路径直接跳过，所以这条腿的成本约等于"只建昨晚
-      # 变了的那些"。失败的路径在 nix-fast-build 的输出里按属性名列出。
       - name: Build cacheable outputs (${{ matrix.system }})
         run: |
           set -euo pipefail

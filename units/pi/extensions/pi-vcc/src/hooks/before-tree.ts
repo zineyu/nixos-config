@@ -20,10 +20,6 @@ export const registerBeforeTreeHook = (pi: ExtensionAPI) => {
     if (settings.summarizeBranches !== true) return;
     if (signal.aborted) return { cancel: true };
 
-    // A compaction pi-vcc wrote is merged as the compaction hook merges it: its
-    // sections are the previous summary, and only the messages it does not cover
-    // (from its firstKeptEntryId) are summarized again. Any other compaction
-    // summary stays in the input below as context.
     let previousSummary: string | undefined;
     for (let i = entriesToSummarize.length - 1; i >= 0; i--) {
       const entry = entriesToSummarize[i];
@@ -39,8 +35,6 @@ export const registerBeforeTreeHook = (pi: ExtensionAPI) => {
         messages: [message as SessionMessageEntry["message"]],
       }));
     } else if (entriesToSummarize.some(({ type }: { type: string }) => type === "context_edit")) {
-      // Newer Pi hosts can omit or replace entries. Use their projection to
-      // keep those edits and retain the source IDs for recall.
       const project = (piCore as typeof piCore & {
         buildSessionProjection?: (entries: SessionEntry[]) => { entries: ProjectedEntry[] };
       }).buildSessionProjection;

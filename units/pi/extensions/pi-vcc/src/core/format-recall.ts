@@ -1,15 +1,8 @@
 import type { SearchHit, TouchedFile } from "./search-entries";
 
-// ── Path shortening ───────────────────────────────────────────────────────
-
 const CWD = process.cwd();
 
 /**
- * Shorten an absolute file path for display:
- * - If within cwd, return `./relative/path`
- * - Otherwise, show last 3 path components with `.../` prefix
- * - Short paths (≤3 components) returned as-is
- *
  * Ported from pi-blackhole (https://github.com/k0valik/pi-blackhole, MIT) by
  * k0valik — a pi-vcc derivative.
  */
@@ -26,13 +19,9 @@ export function shortPath(fullPath: string): string {
   return normalized;
 }
 
-// ── Touched file output ───────────────────────────────────────────────────
-
 export const TOUCHED_PAGE_SIZE = 5;
 
 /**
- * Format aggregated "files touched" output.
- *
  * Ported from pi-blackhole (https://github.com/k0valik/pi-blackhole, MIT) by
  * k0valik — a pi-vcc derivative.
  */

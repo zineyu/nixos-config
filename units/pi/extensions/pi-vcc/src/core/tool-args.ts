@@ -7,7 +7,6 @@ export const extractPath = (args: Record<string, unknown>): string | null => {
   return null;
 };
 
-/** Every file a tool call names: its single path arg, else a string-array `paths` arg (multi-file edit tools). */
 export const extractPaths = (args: Record<string, unknown>): string[] => {
   const one = extractPath(args);
   if (one) return [one];

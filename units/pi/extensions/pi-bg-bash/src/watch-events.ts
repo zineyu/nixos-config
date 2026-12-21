@@ -1,5 +1,3 @@
-// One steering batch outstanding per session. Tokens are private registry facts,
-// never parsed from command output. Terminal candidates commit only at normal run end.
 import { randomBytes } from "node:crypto";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { debugError } from "./debug.ts";
@@ -33,7 +31,6 @@ export type OutputState = {
 	paused: boolean;
 	nextWatch: number;
 	nextDelivery: number;
-	/** Only sends predating agent_end are known drained/cleared at settlement. */
 	rearmOutputToken?: string;
 };
 
@@ -44,7 +41,6 @@ export function outputState(): OutputState {
 	return registry.output;
 }
 
-/** Fair bounded scanner; one task failure cannot prevent another's events. */
 export function pumpOutput(): void {
 	const tasks = [...getRegistry().tasks.values()].filter((task) => task.watch?.state === "active");
 	const state = outputState();
@@ -137,7 +133,6 @@ function messageToken(message: Message): string | undefined {
 	return typeof details?.token === "string" ? details.token : undefined;
 }
 
-/** Observation only: the actual request is never transformed. */
 export function observeOutput(messages: readonly Message[]): void {
 	const state = outputState();
 	const tokens = new Set(messages.map(messageToken).filter((token) => token !== undefined));
@@ -146,7 +141,6 @@ export function observeOutput(messages: readonly Message[]): void {
 	for (const task of getRegistry().tasks.values()) {
 		if (tokens.has(task.terminalToken) || (task.killCallId !== undefined && results.has(task.killCallId))) {
 			task.terminalSeen = true;
-			// Once in context, never replay it even after an abort; release the cached text.
 			task.completion = undefined;
 			state.candidates.add(task.terminalToken);
 		}
@@ -179,10 +173,8 @@ function commitCandidates(state: OutputState): void {
 	}
 }
 
-/** Pi has drained or cleared pre-agent_end steers. Never infer this from pendingMessageCount. */
 export function settleOutput(aborted = false): void {
 	const state = outputState();
-	// Escape can land in before-settle, after the last agent_end already ran.
 	if (aborted) state.paused = true;
 	if (state.outstanding?.token === state.rearmOutputToken && state.outstanding !== undefined)
 		state.outstanding.sent = false;
@@ -219,15 +211,12 @@ export function resumeOutput(messageType: string, customType?: string): void {
 		outputState().paused = false;
 }
 
-/** Nested results aren't in context. Observe the successful TOP-LEVEL codemode result. */
 export function recordKill(task: Task, toolCallId: string, outcome: string): void {
 	finalizeOutput(task);
-	// Agent-requested kills report through their tool result, never a later completion retry.
 	task.completion = undefined;
 	if (["killed", "finished", "gone", "cleared"].includes(outcome)) task.killCallId = toolCallId.split("/")[0];
 }
 
-/** Unaccepted retry batches are local buffered output, not queued notifications. */
 function discardUnsent(task: Task): void {
 	const state = outputState();
 	const batch = state.outstanding;

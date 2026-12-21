@@ -8,7 +8,6 @@ import {
   type ResourceLoader,
 } from "@earendil-works/pi-coding-agent";
 
-/** Resolve local paths relative to the config that owns them, not process.cwd(). */
 function resolveSource(source: string, configPath: string): string {
   if (source.startsWith("npm:") || source.startsWith("git:")) return source;
   if (source.startsWith("~/")) return join(homedir(), source.slice(2));
@@ -51,7 +50,6 @@ async function readConfig(path: string, includeExtensions = true): Promise<BtwCo
   };
 }
 
-/** Project lists replace global lists, including an explicit empty list. */
 export async function readBtwExtensionSources(options: {
   cwd: string;
   agentDir: string;
@@ -64,7 +62,6 @@ export async function readBtwExtensionSources(options: {
   return projectSources?.extensions ?? globalSources?.extensions ?? [];
 }
 
-/** Workspace selection is independent of extension tool loading, including ask mode. */
 export async function readBtwWorkspaceMode(options: {
   cwd: string;
   agentDir: string;

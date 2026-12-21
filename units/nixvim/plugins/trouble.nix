@@ -3,7 +3,6 @@
     enable = true;
     settings = {
       modes = {
-        # 光标所在行的诊断（与 ]d/[d 落点后 vim.diagnostic.open_float 显示的一致）
         # 不用内置 filter.range：其 end_pos 为 nil 的单行诊断会匹配失败
         cursorDiagnostics = {
           mode = "diagnostics";

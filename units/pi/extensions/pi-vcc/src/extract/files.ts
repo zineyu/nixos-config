@@ -7,15 +7,10 @@ interface FileActivity {
   created: Set<string>;
 }
 
-// Tool names are matched case-insensitively (see `matches`), mirroring the /i
-// regexes in core/rank.ts. Entries must be lowercase.
 const FILE_READ_TOOLS = new Set([
   "read", "read_file", "view",
 ]);
 
-// Multi-file patch tools (apply_patch) carry their paths inside the diff payload,
-// not in a path arg, so extractPaths yields nothing for them; those files are
-// recovered from the hook-provided fileOps below.
 const FILE_WRITE_TOOLS = new Set([
   "edit", "write", "edit_file", "write_file",
   "multiedit", "quick_edit", "target_edit", "apply_patch",
@@ -27,10 +22,6 @@ const FILE_CREATE_TOOLS = new Set([
 
 const matches = (tools: Set<string>, name: string): boolean => tools.has(name.toLowerCase());
 
-/**
- * Find the longest common directory prefix among absolute paths.
- * Returns "" if fewer than 2 absolute paths or no meaningful common prefix.
- */
 const longestCommonDirPrefix = (paths: string[]): string => {
   const abs = paths.filter((p) => p.startsWith("/"));
   if (abs.length < 2) return "";
@@ -42,7 +33,7 @@ const longestCommonDirPrefix = (paths: string[]): string => {
     if (!split.every((s) => s[i] === seg)) break;
     i++;
   }
-  if (i < 2) return ""; // require at least /a/b common
+  if (i < 2) return "";
   return split[0].slice(0, i).join("/") + "/";
 };
 

@@ -1,9 +1,3 @@
-# 服务端 systemd OnFailure 通用 Gotify 告警模板（notify-gotify@%n.service）。
-#
-# 凭据由 sops-nix 从主机 defaultSopsFile（secrets/aliyun-01.yaml）的
-# `gotify_notify` 字段解密并通过 EnvironmentFile 注入：
-#   GOTIFY_TOKEN=<app token>
-#   GOTIFY_URL=http://127.0.0.1:1245   # 可选，默认直连本机 Gotify
 {
   config,
   lib,

@@ -1,5 +1,3 @@
-# 极简 NixOS Plymouth 主题：Catppuccin Macchiato 深蓝灰底色（#24273a）+
-# NixOS 彩色雪花徽标 + 蓝色进度条（#8aadf4）。
 {
   fetchurl,
   imagemagick,
@@ -28,10 +26,8 @@ in
     themeDir="$out/share/plymouth/themes/${themeName}"
     mkdir -p "$themeDir"
 
-    # 矢量栅格化 NixOS 徽标（220px）
     resvg -w 220 -h 220 "${logoSvg}" "$themeDir/logo.png"
 
-    # 进度条底槽（Surface 0: #363a4f）与进度填充（Blue: #8aadf4），圆角 4px
     magick -size 320x8 xc:none -fill "#363a4f" -draw "roundrectangle 0,0 319,7 4,4" "$themeDir/progress_box.png"
     magick -size 320x8 xc:none -fill "#8aadf4" -draw "roundrectangle 0,0 319,7 4,4" "$themeDir/progress_bar.png"
 

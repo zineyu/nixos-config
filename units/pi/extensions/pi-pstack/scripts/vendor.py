@@ -36,18 +36,14 @@ REPO = "https://github.com/cursor/plugins"
 REF = "dd030dda751effb4c09931ecf0179c138b1ffa58"
 VERSION = "0.15.50"
 
-# 只搬技能和 subagent 定义。automations/ 是 Cursor 后台例程，assets/ 是图标，
-# docs/guide 全篇讲 Cursor 界面，plugin.json 是 Cursor 插件清单。
 INCLUDE = ("skills", "agents", "LICENSE")
 EXCLUDE = {
-    "skills/make-bot-ui",  # Cursor Automations webhook：routine、SendToUser 密钥卡片、api2.cursor.sh
+    "skills/make-bot-ui",
 }
-# Bugbot 是 Cursor 的审查机器人；在 pi 上它只是任意 CI 审查机器人。
 RENAME = {
     "skills/poteto-mode/references/bugbot-triage.md": "skills/poteto-mode/references/review-bot-triage.md",
 }
 
-# 改完之后不允许残留的 Cursor 名词。第一项是正则，第二项是给人看的名字。
 SURVIVORS = [
     (r"`Task`", "Cursor 的 Task 工具"),
     (r"\bTask (tool|subagent|call|spawn)", "Cursor 的 Task 工具"),
@@ -73,16 +69,12 @@ SURVIVORS = [
     (r"Custom Mode", "Cursor 的模式功能"),
 ]
 
-# ---------------------------------------------------------------- 全局改写
-
 GLOBAL_RULES = [
-    # ---------- 路径 ----------
     (r"~/\.cursor/rules/pstack-models\.mdc", "~/.pi/agent/pstack-models.md"),
     (r"~/\.cursor/skills/", "~/.agents/skills/"),
     (r"\.cursor/skills/", ".agents/skills/"),
     (r"~/\.cursor/plugins/", "~/.pi/agent/extensions/pi-pstack/pstack/"),
     (r"\.cursor-plugin/plugin\.json", "pstack/upstream.json"),
-    # ---------- subagent 工具与参数 ----------
     (
         r"Spawn `Task` with `subagent_type: \"comment-sicko\"`",
         'Spawn a subagent with `agent: "comment-sicko"`',
@@ -97,14 +89,12 @@ GLOBAL_RULES = [
     (r"Task subagent", "subagent"),
     (r"every Task spawn", "every `subagent` spawn"),
     (r"omit Task `model`", "omit the `subagent` `model`"),
-    # ---------- pi 的工具名 ----------
     (r"`AskQuestion`", "`ask_user_question`"),
     (r"\bAskQuestion\b", "`ask_user_question`"),
     (r"the todolist tool", "the `todo` tool"),
     (r"the todolist", "the `todo` list"),
     (r"a todolist", "a `todo` list"),
     (r"a chart or diagram from `/visualize`", "a chart or diagram you render yourself"),
-    # ---------- 模型 slug → 本机 pi 模型引用 ----------
     (r"`claude-opus-5-5-xhigh-fast`", "`opencode-go/deepseek-v4-pro:max`"),
     (r"`claude-opus-5-5-high-fast`", "`opencode-go/deepseek-v4-pro:high`"),
     (r"`claude-opus-5-5-medium-fast`", "`opencode-go/deepseek-v4.1-flash:high`"),
@@ -113,23 +103,17 @@ GLOBAL_RULES = [
     (r"`gemini-4-neon-xhigh`", "`opencode-go/gemini-4-argon:xhigh`"),
     (r"`gemini-4-neon-high`", "`opencode-go/gemini-4-argon:high`"),
     (r"`gemini-4-neon-medium`", "`opencode-go/gemini-4-argon:medium`"),
-    # ---------- Cursor frontmatter 字段 ----------
-    # `paths:` 是 Cursor 的按文件触发表；pi 只按 description 路由，description 已写明 .ts/.tsx。
     (r"\npaths: \[\"\*\*/\*\.ts\", \"\*\*/\*\.tsx\"\]", ""),
     (r"Detects your available models and writes an always-applied rule that overrides the skill "
      r"defaults\. Use for /setup-pstack,",
      "Detects your available models and writes the role table that overrides the skill defaults. "
      "Use when the user asks for /setup-pstack,"),
-    # ---------- Bugbot ----------
     (r"Bugbot triage", "Review-bot triage"),
     (r"bugbot-triage\.md", "review-bot-triage.md"),
     (r"Bugbot", "the review bot"),
 ]
 
-# ---------------------------------------------------------------- 逐文件改写
-
 FILE_RULES: dict[str, list[tuple[str, str]]] = {
-    # poteto-help：安装、Custom Modes、Cursor 内建清单都是 Cursor 界面。
     "skills/poteto-help/SKILL.md": [
         (
             r"and mention once that a Custom Mode keeps it on\.",
@@ -295,7 +279,6 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
             "don't ask me before committing. keep going until done.",
         ),
     ],
-    # poteto-mode：Custom Modes、cursor-team-kit、模型段与运行方式。
     "skills/poteto-mode/SKILL.md": [
         (
             r"disable-model-invocation: true\nicon: crown\ncolor: yellow\n",
@@ -414,7 +397,6 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
         ),
 
     ],
-    # 面板与并行：Cursor 的模型族判定、cloud agent 参数都换掉。
     "skills/arena/SKILL.md": [
         (
             r"3\. Pick the runners from the `arena runners` line in `~/.pi/agent/pstack-models\.md`, by "
@@ -518,7 +500,6 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
             "Spawn one read-only subagent, `agent: \"scout\"` (its tool loadout has no writer), that",
         ),
     ],
-    # automate-me：Cursor 的 create-skill 与 Cursor 会话目录。
     "skills/automate-me/SKILL.md": [
         (
             r"This skill orchestrates three others: an inline mining pass \(see step 1\), Cursor's "
@@ -545,7 +526,6 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
             "`multiSelect: true` for category questions",
         ),
     ],
-    # 会话目录与只读语义。
     "skills/recall/SKILL.md": [
         (
             r"Transcripts live at `~/\.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>\.jsonl`, "
@@ -572,7 +552,6 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
             "`~/.agents/skills/<skill>/`.",
         ),
     ],
-    # 运行机制：Cursor 的 /loop、cloud agent、cursor-team-kit。
     "skills/poteto-mode/playbooks/autonomous-run.md": [
         (
             r"2\. Pick the wake mechanism using Cursor's `/loop` command \(a built-in, not a pstack "
@@ -675,11 +654,6 @@ FILE_RULES: dict[str, list[tuple[str, str]]] = {
         ),
     ],
 }
-
-# ---------------------------------------------------------------- 整段重写
-
-# setup-pstack 的步骤全部围绕 Cursor 的规则文件、slug 与 AskQuestion，按 pi 重写正文，
-# 只保留上游的 frontmatter（描述触发词）。
 
 SETUP_PSTACK_BODY = """## Steps
 
@@ -798,8 +772,6 @@ not only the cases tests reach? I can generate one with `/skill:create-formal-ve
 On yes, invoke it. On no, move on without pushing.
 """
 
-# ---------------------------------------------------------------- agent 定义
-
 AGENT_RULES = {
     "poteto-agent.md": [
         (
@@ -855,10 +827,6 @@ def sub(text: str, pattern: str, replacement: str) -> str:
 
 
 def skill_command_rules(skills: list[str]) -> list[tuple[str, str]]:
-    """`/name` → `/skill:name`，只匹配真实存在的技能目录名。
-
-    反引号里的形式（表格、正文里的调用）与裸形式（frontmatter 描述、说明文字）都要改。
-    """
     names = "|".join(sorted((re.escape(name) for name in skills), key=len, reverse=True))
     return [
         (rf"`/({names})`", "`/skill:\\1`"),
@@ -921,7 +889,6 @@ def check_survivors(files: dict[str, tuple[bytes, int]]) -> list[str]:
             match = re.search(pattern, text)
             if match:
                 line = text[: match.start()].count("\n") + 1
-                # 上游自己的名字不算残留：These are pstack's own terms.
                 found.append(f"{rel}:{line}: 改写后仍残留{why}（{match.group(0)!r}）")
     return found
 

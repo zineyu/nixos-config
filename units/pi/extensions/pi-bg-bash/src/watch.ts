@@ -1,5 +1,3 @@
-// Bounded, newline-framed output subscriptions. The log reader's cursor is never
-// bash_output's cursor. A trailing LF emits its line now, retaining only cursor ambiguity.
 import { debugError } from "./debug.ts";
 import { openView, type View } from "./logview.ts";
 import type { Task } from "./registry.ts";
@@ -51,7 +49,6 @@ export function validateContains(contains?: string[]): void {
 		throw new Error("contains requires 1–16 nonempty literal substrings, each at most 256 UTF-8 bytes.");
 }
 
-/** Lifetime subscription: stop is final; an identical start does not replay. */
 export function startWatch(task: Task, contains: string[] = []): Watch | undefined {
 	if (contains.length > 0) validateContains(contains);
 	if (task.watch !== undefined) {
@@ -98,14 +95,12 @@ export function stopWatch(task: Task): void {
 	task.watch.reportedGaps = watchGaps(task.watch);
 }
 
-/** Size of the actual JSON representation, not JS character count. */
 export function lineBytes(line: OutputLine): number {
 	return Buffer.byteLength(JSON.stringify(line));
 }
 
 function enqueue(watch: Watch, line: OutputLine): void {
 	const size = lineBytes(line);
-	// Leave room for the batch header even when JSON escaping expands a line.
 	if (size > WATCH_PENDING_BYTES - 1024) {
 		watch.droppedLines++;
 		return;
@@ -161,7 +156,6 @@ function emitLine(task: Task, watch: Watch, end: number, partial: boolean): void
 	watch.lineStart = end;
 }
 
-/** Was the ambiguous LF removed as the start of an internal marker? */
 function cutAtCursor(task: Task, cursor: number): boolean {
 	const cuts = [task.marker, task.limitMarker].filter((cut) => cut !== undefined).sort((a, b) => a.start - b.start);
 	let removed = 0;
@@ -193,8 +187,6 @@ function consume(task: Task, watch: Watch, buffer: Buffer, end: number, final: b
 		if (newline < 0) break;
 		if (watch.dropping) watch.skippedBytes++;
 		emitLine(task, watch, watch.cursor + 1, false);
-		// Emit a complete LF line immediately, even when the producer goes silent.
-		// Only the cursor stays at a possibly marker-leading LF until disambiguated.
 		if (!final && watch.cursor + 1 === end) {
 			watch.ambiguousLf = true;
 			break;
@@ -204,7 +196,6 @@ function consume(task: Task, watch: Watch, buffer: Buffer, end: number, final: b
 	}
 }
 
-/** At most budget bytes of NEW plain-log output. Read errors are retried by the poller. */
 export function scanWatch(task: Task, budget = WATCH_READ_BYTES, final = false): number {
 	const watch = task.watch;
 	if (watch?.state !== "active" || task.logPath.endsWith(".gz")) return 0;
@@ -242,7 +233,6 @@ function discardPending(watch: Watch): void {
 	watch.pendingBytes = 0;
 }
 
-/** Final bounded scan before completion/gzip. No buffered output is sent after terminal. */
 export function closeWatch(task: Task): void {
 	const watch = task.watch;
 	if (watch === undefined || watch.state === "ended") return;

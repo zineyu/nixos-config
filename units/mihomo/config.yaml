@@ -54,15 +54,12 @@ dns:
     - "https://1.1.1.1/dns-query#PROXY"
     - "https://8.8.8.8/dns-query#PROXY"
   nameserver-policy:
-    # EasyTier MagicDNS（由本机 100.100.100.101 权威解析 *.et.net）
     "+.et.net":
       - 100.100.100.101
-    # 与下方国内直连规则同源，避免 DNS 分流与路由分流不一致。
     "rule-set:private,apple-cn,cn":
       - 223.5.5.5
       - 119.29.29.29
   fake-ip-filter:
-    # EasyTier 引导节点域名必须返回真实 IP；MagicDNS 域（+.et.net）必须返回真实 10.126.126.x。
     - et.zineyu.cn
     - "+.et.net"
     - "rule-set:private"
@@ -97,7 +94,6 @@ tun:
 proxy-providers:
   nodes:
     type: file
-    # 由 units/mihomo/{system,darwin}.nix 注入：sops 解密的代理凭据（secrets/mihomo.yaml）。
     path: "@proxies_file@"
 
 proxy-groups:
@@ -108,7 +104,6 @@ proxy-groups:
       - DIRECT
     use:
       - nodes
-  # 独立 AI 策略组：默认跟随 PROXY，需要固定出口 IP（避免 Claude/OpenAI 风控）时可单独切节点。
   - name: AI
     type: select
     proxies:
@@ -116,7 +111,6 @@ proxy-groups:
       - bytevirt-auto
     use:
       - nodes
-  # 独立 Google 策略组：覆盖 YouTube、Google Play 及 gvt* 更新链路。
   - name: Google
     type: select
     proxies:
@@ -125,9 +119,6 @@ proxy-groups:
       - DIRECT
     use:
       - nodes
-  # 三个节点走三条不同路径：Hysteria2 走 UDP 直连，VLESS + Reality 走 TCP
-  # 直连，bytevirt-cdn 经 Cloudflare 回源。url-test 按探测延迟自动选择，
-  # 直连路径被干扰时能自动落到 CDN 节点，恢复后也会自己切回来。
   - name: bytevirt-auto
     type: url-test
     url: https://www.gstatic.com/generate_204
@@ -137,7 +128,6 @@ proxy-groups:
     use:
       - nodes
 
-# 统一使用 MetaCubeX/meta-rules-dat 原生二进制 .mrs 规则集，经代理从 GitHub 拉取更新。
 rule-anchor:
   mrs_domain: &mrs_domain
     type: http
@@ -195,20 +185,15 @@ rule-providers:
     path: ./ruleset/cn-ip.mrs
 
 rules:
-  # EasyTier 引导节点、虚拟网段与 MagicDNS 显式直连
   - DOMAIN,et.zineyu.cn,DIRECT
   - IP-CIDR,10.126.126.0/24,DIRECT,no-resolve
   - IP-CIDR,100.100.100.101/32,DIRECT,no-resolve
-  # 本机测速与私有内网
   - PROCESS-NAME,cfst,DIRECT
   - PROCESS-NAME,CloudflareST,DIRECT
   - RULE-SET,private,DIRECT
   - RULE-SET,private-ip,DIRECT,no-resolve
-  # 拦截即将走 AI / Google 代理链路的 QUIC（UDP 443）与 DoQ（UDP 853），
-  # 避免代理承载 QUIC 降速，同时不影响下方国内直连站点的 QUIC。
   - AND,((NETWORK,UDP),(DST-PORT,443),(OR,((RULE-SET,ai),(RULE-SET,google)))),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,853),(OR,((RULE-SET,ai),(RULE-SET,google)))),REJECT
-  # 明确走代理的核心服务（位于国内直连之前，防止 dl.google.com / gvt* 等被判直连）
   - RULE-SET,ai,AI
   - RULE-SET,google,Google
   - RULE-SET,google-ip,Google,no-resolve
@@ -216,12 +201,9 @@ rules:
   - DOMAIN-SUFFIX,browserleaks.com,PROXY
   - DOMAIN-SUFFIX,ip.sb,PROXY
   - DOMAIN-SUFFIX,ip-api.com,PROXY
-  # 国内直连
   - RULE-SET,apple-cn,DIRECT
   - RULE-SET,cn,DIRECT
   - RULE-SET,cn-ip,DIRECT
-  # 拦截其余即将落入 MATCH,PROXY 的 QUIC / DoQ
   - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,853)),REJECT
-  # 白名单兜底
   - MATCH,PROXY

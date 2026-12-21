@@ -13,12 +13,9 @@ in {
     dbBackend = "postgresql";
     configureNginx = true;
     inherit domain;
-    # ADMIN_TOKEN（argon2id PHC）通过 environmentFile 注入，不进入 Nix store
     environmentFile = config.sops.secrets.vaultwarden.path;
     config = {
       DATABASE_URL = "postgresql:///vaultwarden?host=/run/postgresql";
-      # 客户端不能自助注册：首个账号需临时放开 SIGNUPS_ALLOWED 创建，
-      # 之后保持 false。
       SIGNUPS_ALLOWED = false;
     };
   };

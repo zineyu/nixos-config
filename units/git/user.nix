@@ -4,9 +4,6 @@
   ...
 }: {
   config = {
-    # LFS filter 与 customtransfer 指向的二进制必须在 PATH 里：`filter "lfs"`
-    # 带 required = true，缺 git-lfs 时带 LFS 指针的仓库会在 add/checkout 阶段
-    # 直接失败，而不是降级成警告。
     home.packages = with pkgs; [
       git-lfs
       git-xet

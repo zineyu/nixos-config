@@ -7,22 +7,12 @@ import { getRegistry, type Task, updateFooter } from "./registry.ts";
 type RenderResult = NonNullable<ReturnType<typeof createBashToolDefinition>["renderResult"]>;
 type Args = Parameters<RenderResult>;
 
-/**
- * The row's timer line: when the task started, or how it ended and after how long. A running row
- * shows no live runtime: changing a line that has scrolled off screen makes Pi's renderer clear and
- * repaint the whole screen and scrollback, so a ticking row flickers once it is out of view.
- */
 export function timerText(task: Task): string {
 	if (task.state === "running") return `Running since ${new Date(task.startedAt).toLocaleTimeString()}`;
 	const state = stateText(task);
 	return `${state[0].toUpperCase()}${state.slice(1)} after ${runtimeText(task)}`;
 }
 
-/**
- * Pi's bash result renderer, with Pi's `Took` line replaced by the task's own timer line on a row whose
- * call started or became a background task. Pi's line would show how long the call took, which
- * for `background: true` is no time at all.
- */
 export function withTaskTimer(builtin: RenderResult): RenderResult {
 	return (result: Args[0], options: Args[1], theme: Args[2], context: Args[3]) => {
 		const registry = getRegistry();

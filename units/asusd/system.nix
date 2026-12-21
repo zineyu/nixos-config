@@ -1,5 +1,3 @@
-# ASUS 笔记本硬件控制守护进程（风扇模式、电源限制、键盘背光等）。
-# https://asus-linux.org/manual/asusctl-manual/
 {lib, ...}: {
   services.asusd.enable = true;
 

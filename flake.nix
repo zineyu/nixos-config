@@ -33,7 +33,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # 预构建的 nix-index 数据库（每周更新）：comma 与 command-not-found 都从这里取库。
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -53,7 +52,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # pi 官方 flake（stable 分支）。
     pi = {
       url = "github:earendil-works/pi/stable";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -104,8 +102,6 @@
               else throw "Unsupported host platform '${host.platform}' for '${hostname}'"
           )
           hosts;
-        # flake 求值/构建的系统词表；checks.update-scripts 也读它，让"包能在
-        # 哪些系统上更新"和 packages 输出用同一份列表。
         systemNames = [
           "x86_64-linux"
           "aarch64-darwin"
@@ -116,11 +112,6 @@
       in {
         systems = systemNames;
 
-        # CI 的单点构建目标（build.yml 的一条腿跑一次 nix-fast-build）：本系统的
-        # 整机闭包、自定义包、checks 与 formatter 全在里面，比逐个 `nix build .#<host>`
-        # 多覆盖 checks 与自定义包。`lint` 不进去：已在独立的 lint job 里构建过
-        # （两条腿都再建一遍没收益）。
-        # 开发环境也不在里面：devenv.nix 不属于 flake 输出（见文件末尾的 NOTE）。
         imports = [
           ({self, ...}: {
             flake.cacheable = inputs.nixpkgs.lib.genAttrs systemNames (system: let
@@ -143,8 +134,6 @@
           system,
           ...
         }: let
-          # 共享的 Nix daemon 设置：既作为 packages.nix-conf 供 `nix.conf` 分发，
-          # 也作为 checks.nix-conf 的输入，让"求值通过但文件写坏"在 CI 里失败。
           nixConf = let
             shared = import ./lib/nix-settings.nix;
           in
@@ -185,10 +174,6 @@
           };
 
           checks = {
-            # Host Inventory 的校验只有一处：lib/mkSystem.nix 的 mkHost（缺
-            # platform / facts.gpu 直接 throw）。这个 check 不做别
-            # 的事，只逼那次求值发生，让缺字段在秒级的 lint job 里失败，而不是等
-            # 某台机构建到一半。
             host-metadata = pkgs.runCommand "host-metadata" {
               metadata = builtins.deepSeq (pkgs.lib.mapAttrs mkHost hosts) "ok";
             } "touch $out";
@@ -198,8 +183,6 @@
               then throw "包定义缺少 passthru.updateScript，CI 永远不会更新它们：${builtins.concatStringsSep ", " customPackages.packagesWithoutUpdateScript}（确属无上游可更新的包请加 passthru.noUpstream = true）"
               else pkgs.writeText "update-scripts.json" (builtins.toJSON customPackages.packageMatrix);
 
-            # 生成的 nix.conf 只有被构建时才会暴露格式错误（字段名拼错、取值非法），
-            # 求值期发现不了。`nix flake check` 与 lint job 都会构建这个 check。
             nix-conf =
               pkgs.runCommand "nix-conf" {}
               ''
@@ -210,7 +193,6 @@
                 touch $out
               '';
 
-            # 防止修改 mihomo 配置时把 EasyTier 共存规则删掉（引导节点直连 + MagicDNS 切分）。
             easytier-coexistence =
               pkgs.runCommand "easytier-coexistence" {}
               ''
@@ -256,17 +238,11 @@
             // {
               nix-conf = nixConf;
             }
-            # 只暴露当前系统能构建的包定义。nixpkgs 对 meta.platforms 不含当前系统的包在
-            # 求 drvPath 时就 throw，而 `nix flake check` 会遍历每个
-            # packages.<system>.<name>，所以不过滤会让仅 darwin 的包（squirrel）
-            # 在 ubuntu runner 上把检查打红。
             // pkgs.lib.filterAttrs (
               _: pkg: pkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform pkg
             )
             customPkgs;
         };
-
-        # NOTE: 开发环境的唯一来源是 devenv.nix（见根 AGENTS.md）；此处不提供 devShells。
 
         flake = {
           inherit nixosConfigurations darwinConfigurations;

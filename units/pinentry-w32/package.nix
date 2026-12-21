@@ -1,11 +1,3 @@
-# pinentry-w32 是 Windows 程序：WSL2 里的 gpg-agent 调它弹出原生的 Windows
-# 密码框，不依赖 WSLg（WAYLAND_DISPLAY / DISPLAY），避免 WSLg 合成器异常或
-# 焦点/输入法/DPI 问题。
-#
-# 与 units/win32yank/ 相同，这里用 mingw 目标交叉编译出 x86_64-pc-windows-gnu
-# 的 PE 可执行文件，产物由 WSL interop 直接执行（`/nix/store/…/bin/pinentry-w32.exe`）。
-# 源码与补丁直接复用 nixpkgs 的 pinentry-tty，随 flake.lock 自动同步上游版本，
-# 因此标记 passthru.noUpstream = true。
 {
   lib,
   pkgs,

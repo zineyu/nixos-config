@@ -63,26 +63,16 @@ const BTW_THINKING_OVERRIDE_TYPE = "btw-thinking-override";
 const BTW_DEFAULT_FOCUS_SHORTCUTS: readonly KeyId[] = [Key.alt("/"), Key.super("/"), Key.ctrlAlt("w")];
 const BTW_FOCUS_KEYS_ENV = "PI_BTW_FOCUS_KEYS";
 const BTW_FOCUS_MODIFIERS = new Set(["ctrl", "shift", "alt", "super"]);
-// Mirrors the SpecialKey union in @earendil-works/pi-tui keys.d.ts (lower-cased).
 const BTW_FOCUS_SPECIAL_KEYS = new Set([
   "escape", "esc", "enter", "return", "tab", "space", "backspace", "delete", "insert", "clear",
   "home", "end", "pageup", "pagedown", "up", "down", "left", "right",
   "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12",
 ]);
-// Symbols from the SymbolKey union (letters/digits are matched directly).
 const BTW_FOCUS_SYMBOL_KEYS = new Set([
   "`", "-", "=", "[", "]", "\\", ";", "'", ",", ".", "/", "!", "@", "#", "$", "%", "^", "&", "*",
   "(", ")", "_", "+", "|", "~", "{", "}", ":", "<", ">", "?",
 ]);
 
-/**
- * Resolve the BTW overlay focus-toggle shortcuts.
- *
- * Users whose window manager or terminal claims the default shortcuts can override them by
- * setting PI_BTW_FOCUS_KEYS to a comma-separated list of pi-tui key identifiers
- * (e.g. "ctrl+/,ctrl+alt+b"). Blank, duplicate, or unparseable entries are ignored; if no
- * usable entries remain, the defaults are kept so focus toggling never becomes impossible.
- */
 export function resolveBtwFocusShortcuts(env: NodeJS.ProcessEnv = process.env): KeyId[] {
   const raw = env[BTW_FOCUS_KEYS_ENV];
   if (typeof raw !== "string" || raw.trim() === "") {
@@ -103,11 +93,6 @@ export function resolveBtwFocusShortcuts(env: NodeJS.ProcessEnv = process.env): 
   return shortcuts.length > 0 ? shortcuts : [...BTW_DEFAULT_FOCUS_SHORTCUTS];
 }
 
-/**
- * Validate a candidate against the pi-tui KeyId grammar: zero or more distinct recognized
- * modifiers followed by exactly one base key (letter, digit, symbol, or named special key).
- * Rejects typos like "cmd+/" or "control+x" and duplicate/empty segments.
- */
 export function isValidFocusShortcut(candidate: string): boolean {
   const segments = candidate.split("+");
   const base = segments.pop();
@@ -168,7 +153,6 @@ function matchesBtwFocusShortcut(data: string): boolean {
   return BTW_FOCUS_SHORTCUTS.some((shortcut) => matchesKey(data, shortcut));
 }
 
-/** Toggles the overlay between framed "window" width and edge-to-edge "full" width. */
 const BTW_WIDTH_TOGGLE_SHORTCUT: KeyId = Key.alt("w");
 
 function matchesBtwWidthToggle(data: string): boolean {
@@ -194,10 +178,6 @@ const BTW_CONTINUE_THREAD_ASSISTANT_TEXT = "Understood, continuing our side conv
 type SessionThinkingLevel = "off" | AiThinkingLevel;
 type BtwThreadMode = "contextual" | "tangent" | "readonly";
 type SessionModel = NonNullable<ExtensionCommandContext["model"]>;
-/**
- * Loose model reference parsed from `/btw:model <provider> <id> <api>` and persisted to
- * session entries. Resolved to a full SessionModel via ctx.modelRegistry.find(...).
- */
 type BtwModelRef = Pick<SessionModel, "provider" | "id" | "api">;
 
 type BtwDetails = {
@@ -328,8 +308,6 @@ function createBtwResourceLoader(
 ): ResourceLoader {
   const extensionsResult = extensionResources?.getExtensions() ?? { extensions: [], errors: [], runtime: createExtensionRuntime() };
   const systemPrompt = stripDynamicSystemPromptFooter(ctx.getSystemPrompt());
-  // Preserve the parent's project/custom instructions, but override capability
-  // claims in its rendered prompt and in the history seeded into this child.
   const capabilities = () => {
     const availableTools = typeof tools === "function" ? tools() : tools;
     return [
@@ -486,11 +464,6 @@ function formatModelRef(model: Pick<SessionModel, "provider" | "id" | "api">): s
   return `${model.provider}/${model.id} (${model.api})`;
 }
 
-/**
- * Tool surfaces keyed by BTW mode. Read-only mode exposes only pi's built-in
- * read-only tools so the child session cannot mutate the workspace; every other
- * mode matches pi's default coding-agent toolset (read/bash/edit/write).
- */
 const BTW_TOOLS_BY_MODE: Record<BtwThreadMode, readonly string[]> = {
   contextual: ["read", "bash", "edit", "write"],
   tangent: ["read", "bash", "edit", "write"],
@@ -1293,9 +1266,7 @@ function notify(ctx: ExtensionContext | ExtensionCommandContext, message: string
   }
 }
 
-/** Fixed overlay rows outside the transcript viewport (must match render() structure). */
 const BTW_OVERLAY_CHROME_LINES = 9;
-/** Indent applied to transcript block bodies. */
 const BTW_BLOCK_INDENT = "    ";
 
 function getOverlayTitle(mode: BtwThreadMode): string {
@@ -1483,9 +1454,6 @@ export class BtwOverlayComponent extends Container implements Focusable {
   }
 
   private get borderless(): boolean {
-    // Full-width mode drops the vertical bars and corner glyphs so a terminal
-    // Shift+drag selection captures only the dialog's own text — with side
-    // borders, the leftmost/rightmost columns would land inside the drag.
     return this.getWidthMode() === "full";
   }
 
@@ -1807,11 +1775,8 @@ export default function (pi: ExtensionAPI) {
       nonCapturing: true,
     };
     if (overlayWidthMode === "full") {
-      // Edge-to-edge so a terminal Shift+drag selection captures only the
-      // dialog's own text — nothing from the main screen sits beside it.
       return { ...base, width: "100%", margin: { top: 1 } };
     }
-    // Framed "window" look: narrower, inset from the terminal edges.
     return { ...base, width: "78%", margin: { top: 1, left: 2, right: 2 } };
   }
 
@@ -1844,7 +1809,6 @@ export default function (pi: ExtensionAPI) {
     try {
       unsubscribe();
     } catch {
-      // Ignore unsubscribe errors during BTW session replacement/shutdown.
     }
   }
 
@@ -1906,7 +1870,6 @@ export default function (pi: ExtensionAPI) {
     sessionRuntime.abortPromise ??= Promise.resolve()
       .then(() => sessionRuntime.session.abort())
       .catch(() => {
-        // Ignore abort errors during BTW cancellation/replacement/shutdown.
       });
     return sessionRuntime.abortPromise;
   }
@@ -1943,15 +1906,6 @@ export default function (pi: ExtensionAPI) {
     await disposeBtwSession();
   }
 
-  /**
-   * Escape behaves differently depending on whether the BTW side session is
-   * currently doing work:
-   *
-   * - streaming: the first Escape aborts the in-flight request but keeps the
-   *   overlay open (so the partial transcript stays readable and the thread
-   *   remains usable). A second Escape dismisses, even while cancellation settles.
-   * - idle: Escape dismisses the overlay immediately (previous behavior).
-   */
   async function dismissOrAbortOverlaySession(): Promise<void> {
     const sessionRuntime = activeBtwSession;
     if (sessionRuntime?.session.isStreaming && !sessionRuntime.abortPromise) {
@@ -2124,8 +2078,6 @@ export default function (pi: ExtensionAPI) {
     const sessionManager = SessionManager.inMemory(ctx.cwd);
     const { messages: seedMessages, sideThreadStartIndex } = buildBtwSeedState(ctx, pendingThread, mode, settings.model);
 
-    // The session manager is the source of provider context. Seed it before
-    // creating the AgentSession so its initial context includes these messages.
     for (const message of seedMessages) {
       sessionManager.appendMessage(message);
     }
@@ -2146,8 +2098,6 @@ export default function (pi: ExtensionAPI) {
       ...modelRuntimeOptions,
       thinkingLevel: settings.thinkingLevel,
       ...(workspace ? { customTools: workspace.tools } : {}),
-      // Extension sessions need a live registry for tools registered at startup
-      // or later. Read-only sessions keep the structural built-in allowlist.
       ...(extensionResources ? { noTools: "builtin" as const } : { tools: [...builtinTools] }),
       resourceLoader: createBtwResourceLoader(
         ctx, () => childSession?.getActiveToolNames() ?? builtinTools, [BTW_SYSTEM_PROMPT], extensionResources, workspace?.label,
@@ -2209,8 +2159,6 @@ export default function (pi: ExtensionAPI) {
 
   function ensureBtwSession(ctx: ExtensionCommandContext, mode: BtwThreadMode): Promise<BtwSessionRuntime | null> {
     const generation = btwLifecycleGeneration;
-    // Composer-only commands can overlap while npm resolution is in flight.
-    // Serialize creation so they reuse one child and never race package installs.
     const creation = btwSessionCreationQueue.then(() => createOrReuseBtwSession(ctx, mode, generation));
     btwSessionCreationQueue = creation.then(() => {}, () => {});
     return creation;
@@ -2412,8 +2360,6 @@ export default function (pi: ExtensionAPI) {
         return true;
       }
 
-      // Read-only mode is a distinct capability boundary, so switching into it
-      // resets the thread and lets ensureBtwSession recreate the child session.
       if (pendingMode !== "readonly") {
         await resetThread(ctx, true, "readonly");
       }
@@ -2643,7 +2589,6 @@ export default function (pi: ExtensionAPI) {
           if (resolved) {
             btwModelOverride = resolved;
           } else {
-            // Configured override is no longer in the registry; drop it on restore.
             btwModelOverride = null;
           }
         } else if (details?.action === "clear") {
@@ -2958,7 +2903,6 @@ export default function (pi: ExtensionAPI) {
       try {
         await session.abort();
       } catch {
-        // Ignore abort errors during summarize session shutdown.
       }
       session.dispose();
     }

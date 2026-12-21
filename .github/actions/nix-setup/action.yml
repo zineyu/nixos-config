@@ -12,10 +12,6 @@ inputs:
 runs:
   using: composite
   steps:
-    # 与 lib/nix-settings.nix 的 substituters 对齐（TUNA 镜像对海外托管 runner
-    # 反而更慢，故 CI 不启用）。cache.numtide.com 提供 llm-agents.nix（codex 等）
-    # 的预构建二进制，缺这一条，runner 会从源码编译 codex，单次约 50 分钟。
-    # ezkea.cachix.org 对应 aagl-gtk-on-nix（anime-game-launcher 等）。
     - uses: cachix/install-nix-action@v31
       with:
         extra_nix_config: |

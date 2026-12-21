@@ -1,15 +1,11 @@
-# 配置与 NixOS 侧共用 ./config.yaml，代理凭据由 sops 注入。
 {
   config,
   lib,
   pkgs,
   ...
 }: let
-  # 运行时状态目录（cache.db、geodata、ruleset 缓存），root 所有：
-  # 配置文件已由仓库管理，用户不会再就地编辑它。
   stateDir = "/var/lib/mihomo";
 
-  # 代理凭据由 sops 解密（secrets/mihomo.yaml，binary 格式）。
   proxiesFile = config.sops.secrets.mihomo_proxies.path;
 
   configFile = pkgs.writeText "mihomo-config.yaml" (
@@ -19,9 +15,6 @@
   launcher = pkgs.writeShellScript "mihomo-launcher" ''
     set -eu
 
-    # LaunchDaemon 可能在 Wi-Fi、默认路由与 sops secret 就绪前启动，先等待。
-    # 三条判断必须用 && 串起来：大括号组的退出码只取最后一条命令，
-    # 分行并列会让 secret 检查形同虚设。
     while ! {
       [ -r "${proxiesFile}" ] \
         && /sbin/route -n get default >/dev/null 2>&1 \
@@ -45,8 +38,6 @@ in {
       install -d -m 0700 ${stateDir}
     '';
 
-    # TUN 需要 root，因此以系统 LaunchDaemon 运行。
-    #
     # 可执行文件必须经 `command` 交付，不能直接写
     # `serviceConfig.ProgramArguments`。nix-darwin 只对 `command` 注入
     # `/bin/wait4path /nix/store` 包装；直接写 ProgramArguments 会让 plist

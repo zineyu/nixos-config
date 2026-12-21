@@ -16,8 +16,6 @@
     plugins = {
       treesitter = {
         enable = true;
-        # 只安装常用语法；需要更多时追加，或改为
-        # pkgs.vimPlugins.nvim-treesitter.allGrammars 安装全部
         grammarPackages = with pkgs.vimPlugins.nvim-treesitter.builtGrammars; [
           nix
           lua
@@ -48,8 +46,6 @@
         };
       };
 
-      # 文本对象：vif/daf（函数）、vic/dac（类）、via/daa（参数）等
-      # 同时也是 flash.treesitter（S 键）的依赖
       treesitter-textobjects = {
         enable = true;
         settings.select = {

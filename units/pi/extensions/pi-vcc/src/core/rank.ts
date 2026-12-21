@@ -3,32 +3,11 @@ import { extractPath } from "./tool-args";
 import { compileBrief, heredocCloseIndex } from "./brief";
 
 export interface BriefRankingOptions {
-  /** Maximum normalized blocks used to build the brief transcript. */
   maxBlocks?: number;
-  /** Always keep this many latest blocks to preserve local continuity. */
   preserveRecentBlocks?: number;
-  /** Hook-provided file activity, used as structural signal instead of prose guessing. */
   fileOps?: FileOps;
-  /**
-   * Optional size budget (in characters of rendered brief) for the selected
-   * blocks. When set, this is the PRIMARY limit: blocks are added by score
-   * until the budget is reached, and lower-value blocks are skipped rather
-   * than truncating the tail. maxBlocks still applies as a safety upper bound.
-   * Callers derive this from a token budget via charsPerToken.
-   * When maxBriefCharsCeiling + briefCharsPerBlock are also set, this acts as
-   * the FLOOR of a size-relative budget (see below).
-   */
   maxBriefChars?: number;
-  /**
-   * Optional upper bound for a size-relative char budget. When set together
-   * with maxBriefChars (floor) and briefCharsPerBlock (slope), the effective
-   * budget becomes clamp(briefCharsPerBlock * blockCount, maxBriefChars,
-   * maxBriefCharsCeiling): larger transcripts (which carry more high-value
-   * long-tail -- edits, commands, tests) get more brief budget, while small
-   * sessions stay at the floor and this hard ceiling prevents unbounded growth.
-   */
   maxBriefCharsCeiling?: number;
-  /** Per-block slope (chars) for the size-relative budget. Requires the ceiling. */
   briefCharsPerBlock?: number;
 }
 
@@ -46,16 +25,10 @@ const EDIT_TOOL_RE = /^(edit|write|multiedit|quick_edit|target_edit|apply_patch)
 const READ_TOOL_RE = /^(read|glob|grep|ls|find|semantic_query|semantic_grep|semantic_show)$/i;
 const TEST_COMMAND_RE = /\b(?:bun|npm|pnpm|yarn|node|pytest|cargo|go|mvn|gradle)\b[^\n]*(?:test|spec|check|lint|build|tsc)/i;
 const GH_PR_POLL_RE = /(?:^|\s)gh\s+pr\s+(?:view|checks)\s+(\d+)\b/i;
-// Durable workflow facts: which PR/issue was acted on, and git state changes.
-// Structural (command shape), not prose — same spirit as TEST_COMMAND_RE.
 const WORKFLOW_COMMAND_RE =
   /(?:^|\s)(?:gh\s+(?:pr|issue)\s+[a-z-]+|git\s+(?:commit|push|merge|rebase|revert|cherry-pick|tag|reset|checkout|branch)\b)/i;
 const MIN_SEGMENT_CLOSING_ASSISTANT_CHARS = 120;
 
-// A bash block whose every meaningful line is pure scaffolding (set -e, cd,
-// export, ls, echo, sleep, pwd, comments, heredoc bodies) carries no durable
-// fact. Such blocks get a score penalty so the size-relative budget never
-// pulls them in ahead of real edits/commands when spare chars appear.
 const TRIVIAL_BASH_LINE_RE =
   /^(?:set\s+[-+]|cd(?:\s+\S+)?$|export\s+\w+=|(?:source|\.)\s+\S+|pwd$|true$|:$|#|ls(?:\s|$)|echo\b|clear$|sleep\b)/;
 const TRIVIAL_BASH_PENALTY = 16;
@@ -65,9 +38,6 @@ const isTrivialOnlyBash = (raw: string): boolean => {
   const kept: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     kept.push(lines[i]);
-    // Skip heredoc bodies (they are content, not scaffolding) using the same
-    // hardened detection as brief.ts: only skip when the terminator exists
-    // downstream, so a stray `<<` never swallows a later real command.
     const close = heredocCloseIndex(lines, i);
     if (close !== -1) i = close;
   }
@@ -129,8 +99,6 @@ const scoreBlock = (
     if (block.exitCode != null && block.exitCode !== 0) add(ranked, 24, "nonzero-exit");
     if (TEST_COMMAND_RE.test(block.command)) add(ranked, 22, "test-command");
     if (WORKFLOW_COMMAND_RE.test(block.command)) add(ranked, 14, "workflow-command");
-    // Penalize scaffolding-only commands, but not ones that failed (a failed
-    // `ls`/`cd` still records a real state fact via nonzero-exit).
     if (isTrivialOnlyBash(block.command) && !(block.exitCode != null && block.exitCode !== 0)) {
       add(ranked, -TRIVIAL_BASH_PENALTY, "trivial-bash");
     }
@@ -221,10 +189,6 @@ export const selectRankedBriefBlocks = (
   options: BriefRankingOptions = {},
 ): NormalizedBlock[] => {
   const maxBlocks = options.maxBlocks ?? DEFAULT_MAX_BLOCKS;
-  // Size-relative budget: when a ceiling + slope are provided, the effective
-  // char budget scales with transcript length (block count) between the floor
-  // (maxBriefChars) and the ceiling. Larger transcripts carry more high-value
-  // long-tail, so they earn more brief budget; small sessions stay at the floor.
   const maxBriefChars =
     options.maxBriefChars != null && options.maxBriefCharsCeiling != null && options.briefCharsPerBlock != null
       ? Math.round(
@@ -234,7 +198,6 @@ export const selectRankedBriefBlocks = (
           ),
         )
       : options.maxBriefChars;
-  // Fast path: nothing to trim by count and no char budget to enforce.
   if (blocks.length <= maxBlocks && maxBriefChars == null) return blocks;
 
   const preserveRecentBlocks = Math.min(options.preserveRecentBlocks ?? DEFAULT_RECENT_BLOCKS, maxBlocks);
@@ -242,17 +205,11 @@ export const selectRankedBriefBlocks = (
   const selected = new Set<number>();
   const seenKeys = new Set<string>();
 
-  // Per-block rendered size, only computed when a char budget is active.
   const costs = maxBriefChars == null
     ? null
     : blocks.map((b) => (b.kind === "tool_result" ? 0 : compileBrief([b]).length + 1));
   let usedChars = 0;
 
-  // Keep the latest blocks to preserve local continuity, iterating NEWEST first
-  // so the most recent context is guaranteed. When a char budget is active these
-  // are charged against it too and over-budget blocks are skipped -- otherwise a
-  // run of large recent blocks could blow past maxBriefChars (the old bug on very
-  // long transcripts, where preserve-recent alone exceeded the budget).
   for (let i = blocks.length - 1; i >= Math.max(0, blocks.length - preserveRecentBlocks); i--) {
     if (blocks[i].kind === "tool_result") continue;
     if (selected.has(i)) continue;
@@ -271,7 +228,6 @@ export const selectRankedBriefBlocks = (
     const key = dedupKey(item.block);
     if (key && seenKeys.has(key)) continue;
     if (costs) {
-      // Skip (not break) so smaller high-value blocks can still fit the budget.
       if (usedChars + costs[item.index] > maxBriefChars!) continue;
       usedChars += costs[item.index];
     }

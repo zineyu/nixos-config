@@ -90,12 +90,9 @@ class TodoListComponent {
 }
 
 export default function (pi: ExtensionAPI) {
-	// 内存状态，从 session entries 重建
 	let todos: Todo[] = [];
 	let nextId = 1;
 
-	// 状态存放在 tool result 的 details 中，沿当前分支顺序重放即可重建；
-	// 切换分支时状态自动对应该分支的历史位置
 	const reconstructState = (ctx: ExtensionContext) => {
 		todos = [];
 		nextId = 1;

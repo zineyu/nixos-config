@@ -1,10 +1,3 @@
-/**
- * pi-fff: FFF-powered file search extension for pi
- *
- * Overrides built-in `find` and `grep` tools with FFF and adds FFF-backed
- * @-mention autocomplete suggestions to the interactive editor.
- */
-
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
   DEFAULT_MAX_BYTES,
@@ -33,10 +26,6 @@ import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { buildQuery, normalizeExcludes, normalizePathConstraint } from "./lib/query";
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
 const DEFAULT_GREP_LIMIT = 20;
 const DEFAULT_FIND_LIMIT = 30;
 const GREP_MAX_LINE_LENGTH = 500;
@@ -44,10 +33,6 @@ const GREP_MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 const VALID_MODES = ["tools-and-ui", "tools-only", "override"] as const;
 type FffMode = (typeof VALID_MODES)[number];
-
-// ---------------------------------------------------------------------------
-// Cursor store — simple bounded Map for pagination cursors
-// ---------------------------------------------------------------------------
 
 export class BoundedMap<V> {
   private map = new Map<string, V>();
@@ -64,7 +49,6 @@ export class BoundedMap<V> {
   }
   get(id: string): V | undefined {
     const value = this.map.get(id);
-    // LRU: re-insert so a live cursor never becomes the eviction candidate.
     if (value !== undefined) {
       this.map.delete(id);
       this.map.set(id, value);
@@ -107,9 +91,6 @@ interface MultiGrepCursorState {
 type StoredGrepCursor = GrepCursorState | MultiGrepCursorState;
 const cursorStore = new BoundedMap<StoredGrepCursor>(200, "grep");
 
-// Find pagination uses a page-index cursor: native `fileSearch` takes
-// pageIndex/pageSize, so the cursor is just the next page index paired with
-// the query+limit that produced it. Stored tokens are opaque IDs to the agent.
 interface FindCursor {
   cwd: string;
   query: string;
@@ -121,10 +102,6 @@ interface FindCursor {
 }
 
 const findCursorStore = new BoundedMap<FindCursor>(200, "find");
-
-// ---------------------------------------------------------------------------
-// Output formatting helpers
-// ---------------------------------------------------------------------------
 
 function truncateLine(line: string, max = GREP_MAX_LINE_LENGTH): string {
   const trimmed = line.trimEnd();
@@ -157,11 +134,6 @@ function boundedText(text: string): { text: string; truncation?: TruncationResul
 const HOT_FRECENCY = 25;
 const WARM_FRECENCY = 20;
 
-// Shared annotation helper for both find-output paths and grep-output file
-// headers. Returns at most ONE tag so output stays scannable. Priority:
-// git-dirty (most actionable — file is changing right now) beats frecency
-// (historically often-touched). Keeping one function ensures the two tools
-// never drift in how they surface git/frecency signal.
 function fffFileAnnotation(item: {
   gitStatus?: string;
   totalFrecencyScore?: number;
@@ -179,16 +151,6 @@ function fffFileAnnotation(item: {
   return "";
 }
 
-// fff-core native definition classifier (byte-level scanner in Rust) is enabled
-// via GrepOptions.classifyDefinitions. Each GrepMatch carries isDefinition for
-// downstream consumers; pi-fff does NOT use it to re-sort.
-//
-// Ordering policy: NO CUSTOM SORTING. The engine already returns items in
-// frecency order (most-accessed files first). pi-fff only groups consecutive
-// matches into per-file blocks and preserves whatever order the engine
-// provided — inside a file we keep matches in source-line order because the
-// engine emits them that way.
-
 function formatGrepOutput(
   result: GrepResult,
   options?: { outputMode?: GrepOutputMode; explicitContext?: number },
@@ -196,7 +158,6 @@ function formatGrepOutput(
   if (result.items.length === 0) return "No matches found";
   const outputMode = options?.outputMode ?? "content";
 
-  // count mode: file: count per file
   if (outputMode === "count") {
     const counts = new Map<string, number>();
     const order: string[] = [];
@@ -207,7 +168,6 @@ function formatGrepOutput(
     return order.map((p) => `${p}: ${counts.get(p)}`).join("\n");
   }
 
-  // files_with_matches mode: one preview per file, with definition auto-expand
   if (outputMode === "files_with_matches") {
     const seen = new Set<string>();
     const lines: string[] = [];
@@ -228,7 +188,6 @@ function formatGrepOutput(
     return lines.join("\n");
   }
 
-  // content mode (default) — with definition auto-expand
   const hasExplicitContext = options?.explicitContext !== undefined;
   const explicitContext = options?.explicitContext ?? 0;
   const lines: string[] = [];
@@ -335,8 +294,6 @@ function formatFindOutput(
     };
   }
 
-  // Peek at the top native score to decide whether results are scattered
-  // fuzzy noise (query length-scaled threshold from score.rs).
   const topScore = result.scores[0]?.total ?? 0;
   const weak = topScore < weakScoreThreshold(pattern);
   const effective = weak ? Math.min(FIND_WEAK_SAMPLE_SIZE, limit) : limit;
@@ -344,7 +301,6 @@ function formatFindOutput(
 
   const items: string[] = [];
 
-  // On first page, add a "→ Read" hint when the top candidate strongly dominates
   if (pageIndex === 0 && shown.length > 0 && scoreDominates(result.scores[0], result.scores[1])) {
     const label = result.scores[0]?.matchType === "exact" || result.scores[0]?.exactMatch ? "exact match!" : "best match";
     items.push(`→ Read ${shown[0].relativePath} (${label})`);
@@ -358,10 +314,6 @@ function formatFindOutput(
     shownCount: shown.length,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Mention autocomplete helpers
-// ---------------------------------------------------------------------------
 
 function extractAtPrefix(textBeforeCursor: string): string | null {
   const match = textBeforeCursor.match(/(?:^|[ \t])(@(?:"[^"]*|[^\s]*))$/);
@@ -400,10 +352,6 @@ function createFffMentionProvider(
   };
 }
 
-// ---------------------------------------------------------------------------
-// Extension
-// ---------------------------------------------------------------------------
-
 export default function fffExtension(pi: ExtensionAPI) {
   // Deferred tier: fff_multi_grep register `exposure: "deferred"`
   // — discovered via tool_search. Pi only auto-activates tool_search for MCP
@@ -417,8 +365,6 @@ export default function fffExtension(pi: ExtensionAPI) {
 
   let finder: FileFinder | null = null;
   let finderCwd: string | null = null;
-  // Scoped hidden-dir finders, keyed by resolved scope — created once, reused
-  // across repeated hidden searches, destroyed on session_shutdown.
   const scopedFinders = new Map<string, FileFinder>();
   // Concurrent ensureFinder() callers share the same in-flight promise so
   // FileFinder.create() (which takes native DB locks) runs at most once per
@@ -549,7 +495,6 @@ export default function fffExtension(pi: ExtensionAPI) {
     if (!scopedFinder || scopedFinder.isDestroyed) {
       const created = FileFinder.create({
         basePath: resolved.absoluteScope,
-        // ponytail: scoped fallback is ephemeral; sharing workspace DBs risks native lock contention.
         aiMode: true,
         enableHomeDirScanning: true,
         enableFsRootScanning,
@@ -557,9 +502,6 @@ export default function fffExtension(pi: ExtensionAPI) {
       if (!created.ok) return null;
 
       scopedFinder = created.value;
-      // Register BEFORE waitForScan: a rejection must leave the finder in the
-      // map so session_shutdown can destroy it (and so it's reusable), not
-      // abandoned un-destroyed.
       scopedFinders.set(resolved.scope, scopedFinder);
       await scopedFinder.waitForScan(15000);
     }
@@ -923,7 +865,6 @@ export default function fffExtension(pi: ExtensionAPI) {
               );
               if (mentionResult) return mentionResult;
             } catch {
-              // Delegate when FFF lookup is unavailable.
             }
           }
 
@@ -940,8 +881,6 @@ export default function fffExtension(pi: ExtensionAPI) {
       };
     });
   }
-
-  // --- Flags / lifecycle ---
 
   pi.registerFlag("fff-mode", {
     description: "FFF mode: tools-and-ui | tools-only | override",
@@ -965,10 +904,7 @@ export default function fffExtension(pi: ExtensionAPI) {
   });
 
   pi.on("before_agent_start", async (event) => {
-    // Skip in override mode: the tools already carry builtin grep/find names there.
     if (currentMode === "override") return;
-    // Skip when the fff tools aren't active for this turn (user disabled via
-    // /tools) or init failed — don't advertise tools that can't run.
     const active = pi.getActiveTools();
     if (!active.includes("ffgrep") && !active.includes("fffind")) return;
     return {
@@ -1010,8 +946,6 @@ export default function fffExtension(pi: ExtensionAPI) {
   function registerTools() {
     if (toolsRegistered) return;
     toolsRegistered = true;
-
-  // --- Shared render helpers ---
 
   const renderTextResult = (
     result: { content?: { type: string; text?: string }[] },
@@ -1063,8 +997,6 @@ export default function fffExtension(pi: ExtensionAPI) {
       },
     });
   };
-
-  // --- grep tool ---
 
   const grepSchema = currentMode === "override"
     ? Type.Object({
@@ -1298,7 +1230,6 @@ export default function fffExtension(pi: ExtensionAPI) {
             result = fuzzy.value;
           }
         } catch {
-          // Keep the exact-search result when fuzzy fallback is unavailable.
         }
       }
 
@@ -1357,8 +1288,6 @@ export default function fffExtension(pi: ExtensionAPI) {
       return renderTextResult(result, options, theme, context, 15);
     },
   });
-
-  // --- find tool ---
 
   const findSchema = currentMode === "override"
     ? Type.Object({
@@ -1428,8 +1357,6 @@ export default function fffExtension(pi: ExtensionAPI) {
         }
       }
 
-      // Resume from a prior cursor if supplied — cursor owns query+pageSize so
-      // the agent can't accidentally mix patterns across pages.
       const effectiveLimit = resumed
         ? resumed.pageSize
         : Math.max(1, Math.floor(params.limit ?? DEFAULT_FIND_LIMIT));
@@ -1484,9 +1411,6 @@ export default function fffExtension(pi: ExtensionAPI) {
       const formatted = formatFindOutput(result, effectiveLimit, pattern, pageIndex);
       let output = formatted.output;
 
-      // Infer hasMore: native fileSearch fills pageSize when more results
-      // exist, so if we got a full page AND totalMatched exceeds what we've
-      // shown so far there's another page to fetch.
       const shownSoFar = pageIndex * effectiveLimit + result.items.length;
       const hasMore =
         result.items.length >= effectiveLimit && result.totalMatched > shownSoFar;
@@ -1545,8 +1469,6 @@ export default function fffExtension(pi: ExtensionAPI) {
       return renderTextResult(result, options, theme, context, 20);
     },
   });
-
-  // --- resolve_file tool ---
 
   const resolveFileSchema = Type.Object({
     pattern: Type.String({
@@ -1617,7 +1539,6 @@ export default function fffExtension(pi: ExtensionAPI) {
       const topScore = result.value.scores[0];
       const secondScore = result.value.scores[1];
 
-      // Auto-resolve when top candidate dominates or is an exact match
       if (scoreDominates(topScore, secondScore)) {
         return {
           content: [
@@ -1633,7 +1554,6 @@ export default function fffExtension(pi: ExtensionAPI) {
         };
       }
 
-      // Ambiguous — return ranked candidates
       const candidates = result.value.items
         .slice(0, limit)
         .map(
@@ -1656,8 +1576,6 @@ export default function fffExtension(pi: ExtensionAPI) {
       };
     },
   });
-
-  // --- fff_multi_grep tool ---
 
   const multiGrepSchema = Type.Object({
     patterns: Type.Array(Type.String({ description: "Literal pattern" }), {
@@ -1849,8 +1767,6 @@ export default function fffExtension(pi: ExtensionAPI) {
     },
   });
 
-  // --- related_files tool ---
-
   const relatedFilesSchema = Type.Object({
     path: Type.String({
       description:
@@ -1892,7 +1808,6 @@ export default function fffExtension(pi: ExtensionAPI) {
       const limit = params.limit ?? DEFAULT_RESOLVE_LIMIT;
       const referenceQuery = stripLeadingAt(params.path);
 
-      // Resolve the reference file first
       let refResult;
       try {
         refResult = f.fileSearch(referenceQuery, { pageSize: limit * 2 });
@@ -1921,7 +1836,6 @@ export default function fffExtension(pi: ExtensionAPI) {
 
       const referenceDir = path.posix.dirname(referencePath);
 
-      // Search only the reference directory for files with the same stem.
       let relatedResult;
       try {
         relatedResult = f.fileSearch(
@@ -1941,8 +1855,6 @@ export default function fffExtension(pi: ExtensionAPI) {
         };
       }
 
-      // Filter out the reference file and keep normalized-stem companions in
-      // the same directory only.
       const related = relatedResult.value.items
         .filter((item) => item.relativePath !== referencePath)
         .filter((item) => {
@@ -1981,8 +1893,6 @@ export default function fffExtension(pi: ExtensionAPI) {
   });
   }
 
-  // --- commands ---
-
   pi.registerCommand("fff-mode", {
     description: "Show or set FFF mode: /fff-mode [tools-and-ui | tools-only | override]",
     getArgumentCompletions: (prefix) => {
@@ -1994,13 +1904,11 @@ export default function fffExtension(pi: ExtensionAPI) {
     handler: async (args, ctx) => {
       const arg = (args || "").trim();
 
-      // No args - show current mode
       if (!arg) {
         ctx.ui.notify(`Current mode: '${currentMode}' (flag: ${pi.getFlag("fff-mode") ?? "unset"})`, "info");
         return;
       }
 
-      // Validate and set mode
       if (!VALID_MODES.includes(arg as FffMode)) {
         ctx.ui.notify(`Usage: /fff-mode [${VALID_MODES.join(" | ")}]`, "warning");
         return;

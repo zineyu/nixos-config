@@ -2,9 +2,6 @@ name: Update flake.lock
 
 on:
   schedule:
-    # 每天 01:00 UTC（北京时间 09:00），必须早于 update-pkgs.yml(02:00)：
-    # nixpkgs 升级 sqlite 等输入会让 FOD hash 失效，自定义包的 hash 修复
-    # 只能在 lock 更新之后进行。
     - cron: "0 1 * * *"
   workflow_dispatch:
 
@@ -26,9 +23,6 @@ jobs:
 
       - uses: ./.github/actions/free-disk
 
-      # `nix flake check` 会构建全部 packages.x86_64-linux（含整机闭包与自定义包），
-      # 因此既要 numtide 的预构建二进制（否则掉进从源码编译 Rust 的坑），也要
-      # 登录 cache：否则每轮都重建同一批路径，3 小时后 build.yml 再建一遍。
       - uses: ./.github/actions/nix-setup
         with:
           cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
@@ -36,8 +30,6 @@ jobs:
       - name: Update flake.lock
         run: |
           set -euo pipefail
-          # 见 scripts/update-flake.sh：nixpkgs 钉到 nixos-unstable 的频道修订
-          # （Hydra 已构建、cache.nixos.org 有产物的 commit），其余 input 按分支更新。
           rev=$(./scripts/update-flake.sh)
           echo "nixos-unstable channel rev: $rev"
           echo "NIXPKGS_REV=$rev" >> "$GITHUB_ENV"
@@ -51,9 +43,6 @@ jobs:
             echo "updated=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # 更新后的 nixpkgs 可能带上新大版本的格式化工具（例如 alejandra 4.x → 5.x），
-      # 规则变化会让按旧版排版的源码在新版下 lint 失败。先把整棵树按更新后 flake
-      # 里的 formatter 重排一遍，重排结果和 flake.lock 进同一个提交。
       - name: Format with updated formatter
         if: steps.changes.outputs.updated == 'true'
         run: nix fmt

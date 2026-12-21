@@ -9,27 +9,19 @@ const SEGMENT_CLOSING_ASSISTANT_TAIL_WORDS = 120;
 const ASSISTANT_HEAD_WORDS = 80;
 const ASSISTANT_TAIL_WORDS = 120;
 
-// Strip common self-reflective assistant prefixes that carry no semantic info.
-// Conservative list: only removes the leading filler, preserves the actual content.
 const SELF_TALK_PREFIX_RE =
   /^\s*(?:hmm|wait|actually|oh|okay|ok|well|so)[,.!\s-]+/i;
-
-// ── noise filtering ──
 
 const isNoiseUser = (text: string): boolean => {
   return !text.trim();
 };
 
-// ── truncation ──
-
-// Unicode-aware word segmentation via Intl.Segmenter (built-in, zero dependency)
 const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
 
 /** Check if segment is a word (Bun's isWordLike is unreliable for alphanumeric tokens) */
 const isWord = (seg: { segment: string; isWordLike?: boolean }): boolean =>
   seg.isWordLike || /[\p{L}\p{N}]/u.test(seg.segment);
 
-// Common stop words — don't count toward budget
 const STOP_WORDS = new Set([
   "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
   "have", "has", "had", "do", "does", "did", "will", "would", "could",
@@ -105,35 +97,14 @@ const isSegmentClosingAssistant = (blocks: NormalizedBlock[], index: number): bo
   return !next || next.kind === "user";
 };
 
-// ── bash command compression ──
-
 const BASH_CAP = 240;
 const PIPE_TAIL_RE = /\s*\|\s*(?:head|tail|sort|wc|column|tr|cut|awk|uniq|python3|node|bun)(?:\s[^|]*)?$/;
-// Preamble/boilerplate lines that carry no durable fact on their own. Dropped
-// when a script has more informative lines, so `set -euo pipefail\ngit commit`
-// renders the commit rather than the shell option.
 const TRIVIAL_LINE_RE = /^(?:set\s+[-+]|cd\s+\S+$|export\s+\w+=|(?:source|\.)\s+\S+|pwd$|true$|:$|#)/;
-// A real heredoc opener: `<<` at a command boundary — not preceded by a word
-// char or `)`, so shift ops (`8 << 20`, `Rd<<8`) are not misread — with an
-// identifier terminator starting [A-Za-z_], so numeric `<< 10` is rejected too.
 export const HEREDOC_OPEN_RE = /(?<![\w)])<<-?\s*["']?([A-Za-z_]\w*)["']?/;
-// File-writer heredocs (`cat > f <<EOF`, tee, dd) already name their target, so
-// the opener alone is informative → body-only. EVERY other heredoc has a
-// content-free opener (interpreters python3/node, remote shells `ssh host <<CMD`,
-// sqlite3, ...) → we surface a one-line body preview. This denylist replaces an
-// interpreter allowlist that missed ssh/sqlite3/etc. and mis-handled heredocs
-// combined with a `>` redirect.
 const FILEWRITER_HEREDOC_RE = /(?:^|[|&;]\s*)(?:cat|tee|dd)\b/;
 const HEREDOC_BODY_CAP = 80;
-// Body lines that are pure boilerplate and make a poor preview.
 const BODY_NOISE_RE = /^(?:import\s|from\s+\S+\s+import|require\(|const\s+\w+\s*=\s*require|#|\/\/|"""|'''|"use strict"|use\s+strict|<\?php)/;
 
-/**
- * If `lines[i]` opens a heredoc whose terminator actually appears on a later
- * line, return that terminator's line index; otherwise -1. Callers use -1 to
- * leave following lines intact instead of treating a stray `<<` (a shift op, a
- * quoted string, or a truncated body) as a heredoc and skipping real commands.
- */
 export const heredocCloseIndex = (lines: string[], i: number): number => {
   const hd = lines[i].match(HEREDOC_OPEN_RE);
   if (!hd) return -1;
@@ -155,30 +126,14 @@ const stripPipeTail = (line: string): string => {
   return c.trim();
 };
 
-/**
- * Semantic compression of a (possibly multi-line) bash command.
- * 1. Drop heredoc BODIES (keep the opener line, e.g. `cat > f <<EOF` or
- *    `python3 - <<PY`): the body is prose/script content that bloats the brief
- *    without adding countable facts, while the opener still records what ran.
- * 2. Drop trivial preamble lines (set -euo pipefail, cd-only, export, source,
- *    comments) unless they are the ONLY line, so real work below them surfaces.
- * 3. Strip `cd <path> &&` prefixes and pipe-tail formatting per line.
- * 4. Join the remaining meaningful lines with `; ` and cap length.
- */
 const compressBash = (raw: string): string => {
-  // Pass 1: keep heredoc opener lines, skip their bodies + terminators.
   const rawLines = raw.split("\n");
   const withoutHeredocBodies: string[] = [];
   for (let i = 0; i < rawLines.length; i++) {
     const line = rawLines[i];
     withoutHeredocBodies.push(line);
-    // Only treat this as a heredoc when its terminator appears downstream; a
-    // stray `<<` (string/expression or truncated body) leaves later lines intact.
     const close = heredocCloseIndex(rawLines, i);
     if (close === -1) continue;
-    // File-writer heredocs (`cat > f <<EOF`) name their target → keep opener only.
-    // Every other heredoc has a content-free opener → grab the first meaningful
-    // body line as a preview (`python3 - <<PY`, `ssh host <<CMD`, `sqlite3 <<SQL`).
     const wantPreview = !FILEWRITER_HEREDOC_RE.test(line);
     let preview = "";
     for (let j = i + 1; wantPreview && !preview && j < close; j++) {
@@ -189,7 +144,7 @@ const compressBash = (raw: string): string => {
       const clipped = preview.length > HEREDOC_BODY_CAP ? preview.slice(0, HEREDOC_BODY_CAP - 1) + "\u2026" : preview;
       withoutHeredocBodies[withoutHeredocBodies.length - 1] = `${line.trim()} ${clipped}`;
     }
-    i = close; // for-loop's i++ then skips past the terminator line
+    i = close;
   }
 
   const lines = withoutHeredocBodies.map(l => l.trim()).filter(Boolean);
@@ -199,8 +154,6 @@ const compressBash = (raw: string): string => {
     .filter(l => !TRIVIAL_LINE_RE.test(l))
     .map(l => stripPipeTail(stripCdPrefix(l)))
     .filter(Boolean);
-  // If everything was trivial (e.g. a bare `set -e` or `ls`), fall back to the
-  // first line so we never emit an empty marker.
   const chosen = meaningful.length ? meaningful : [stripPipeTail(stripCdPrefix(lines[0]))].filter(Boolean);
 
   const cmd = chosen.join("; ");
@@ -209,8 +162,6 @@ const compressBash = (raw: string): string => {
   }
   return cmd;
 };
-
-// ── tool summary ──
 
 const TOOL_SUMMARY_FIELDS: Record<string, string> = {
   Read: "file_path", Edit: "file_path", Write: "file_path",
@@ -237,15 +188,10 @@ const toolOneLiner = (name: string, args: Record<string, unknown>): string => {
 };
 
 export interface BriefLine {
-  /** Section header like "[user]" or "[assistant]" */
   header: string;
-  /** Content lines for this section */
   lines: string[];
 }
 
-/**
- * Build BriefLine sections from NormalizedBlocks.
- */
 export const buildBriefSections = (blocks: NormalizedBlock[]): BriefLine[] => {
   const sections: BriefLine[] = [];
   let lastHeader = "";
@@ -291,7 +237,6 @@ export const buildBriefSections = (blocks: NormalizedBlock[]): BriefLine[] => {
       }
       case "assistant": {
         let raw = b.text;
-        // Strip leading self-talk prefix (up to 2x; assistants sometimes chain "Hmm, actually, ...")
         for (let i = 0; i < 2; i++) {
           const stripped = raw.replace(SELF_TALK_PREFIX_RE, "");
           if (stripped === raw) break;
@@ -307,7 +252,6 @@ export const buildBriefSections = (blocks: NormalizedBlock[]): BriefLine[] => {
         break;
       }
       case "tool_call": {
-        // Skip malformed tool calls from streaming providers (empty name / fragmented args).
         if (!b.name || b.name.trim() === "") break;
         const ref = b.sourceIndex != null ? ` (#${b.sourceIndex})` : "";
         const summary = toolOneLiner(b.name, b.args) + ref;
@@ -315,21 +259,16 @@ export const buildBriefSections = (blocks: NormalizedBlock[]): BriefLine[] => {
         break;
       }
       case "tool_result":
-        // Tool result bodies are intentionally omitted from compact briefs.
         break;
     }
   }
 
-  // Collapse consecutive identical tool lines (same text, different #ref)
   for (const sec of sections) {
     if (sec.header !== "[assistant]") continue;
     const out: string[] = [];
     for (const line of sec.lines) {
       if (!line.startsWith("* ")) { out.push(line); continue; }
       const ref = line.match(/\(#(\d+)\)$/)?.[1] ?? "";
-      // A ref-less line never joins a ref'd collapse group — merging it would
-      // emit a malformed "(#12, #) x2" once mixed ref/no-ref lines can occur
-      // (global indices: unresolved positions render no ref).
       if (!ref) { out.push(line); continue; }
       const base = line.slice(0, -(ref.length + 3)).trimEnd();
       const last = out.length > 0 ? out[out.length - 1] : "";
@@ -346,8 +285,6 @@ export const buildBriefSections = (blocks: NormalizedBlock[]): BriefLine[] => {
     sec.lines = out;
   }
 
-  // Cap tool calls per [assistant] turn — keep tail (latest actions tend to
-  // be the deciding edits/writes; head is usually exploration noise).
   const TOOL_CALLS_PER_TURN = 8;
   for (const sec of sections) {
     if (sec.header !== "[assistant]") continue;
@@ -374,12 +311,8 @@ export const buildBriefSections = (blocks: NormalizedBlock[]): BriefLine[] => {
   return sections;
 };
 
-/**
- * Stringify BriefLine sections into text format.
- */
 export const stringifyBrief = (sections: BriefLine[]): string => {
 
-  // Emit sections -- suppress blank lines between consecutive tool summaries
   const out: string[] = [];
   for (let i = 0; i < sections.length; i++) {
     const sec = sections[i];
@@ -402,6 +335,5 @@ export const stringifyBrief = (sections: BriefLine[]): string => {
   return out.join("\n");
 };
 
-/** Convenience: build sections from blocks and stringify to text */
 export const compileBrief = (blocks: NormalizedBlock[]): string =>
   stringifyBrief(buildBriefSections(blocks));

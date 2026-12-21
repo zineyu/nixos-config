@@ -12,8 +12,6 @@
 }: let
   version = "1.6.7";
 
-  # Upstream publishes self-contained per-platform bundles (bundled Node.js
-  # runtime + JS lib + native Rust kernel addon).
   platform =
     {
       aarch64-darwin = "darwin-arm64";
@@ -38,7 +36,6 @@ in
       hash = hashes.${platform};
     };
 
-    # The bundled Node.js binary and kernel addon are prebuilt ELF on Linux.
     nativeBuildInputs = lib.optionals stdenvNoCC.hostPlatform.isLinux [autoPatchelfHook];
 
     buildInputs =
@@ -70,7 +67,6 @@ in
         git
         nix
       ];
-      # 多平台 hash 表无法由 nix-update 处理，脚本与包定义共置于本目录
       text = builtins.readFile ./update.sh;
     };
 

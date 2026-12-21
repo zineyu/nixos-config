@@ -35,7 +35,6 @@ export const renderMessage = (msg: Message, index: number, full = false): Render
       summary: `[${msg.toolName}] ${text}`,
     };
   }
-  // bashExecution has command+output instead of content
   if ((msg as any).role === "bashExecution") {
     const cmd = (msg as any).command ?? "";
     const out = (msg as any).output ?? "";

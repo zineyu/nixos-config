@@ -10,8 +10,6 @@ runs:
     - name: Free disk space and add swap
       if: runner.os == 'Linux'
       shell: bash
-      # set -euo pipefail：任何一步失败都让 job 立刻失败，而不是带着满磁盘/无 swap
-      # 的状态继续构建（那会以 runner 失联、exit 143 的形式暴露）。
       run: |
         set -euo pipefail
         sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \

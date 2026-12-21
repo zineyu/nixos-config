@@ -1,8 +1,3 @@
-# EasyTier 去中心化 P2P Mesh 虚拟网络（nix-darwin，DHCP + MagicDNS）。
-#
-# 配置结构与 NixOS 侧一致：共享 secrets/easytier.yaml 经 sops.templates 渲染为
-# TOML，由系统 LaunchDaemon 以 root 运行 easytier-core（创建 utun 设备需要 root）。
-# macOS 上不指定 dev_name，由系统自动分配可用的 utun 接口。
 {
   config,
   lib,
@@ -17,7 +12,6 @@
   launcher = pkgs.writeShellScript "easytier-launcher" ''
     set -eu
 
-    # LaunchDaemon 可能在 Wi-Fi、默认路由与 sops 模板就绪前启动，先等待。
     while ! {
       [ -r "${configPath}" ] \
         && /sbin/route -n get default >/dev/null 2>&1

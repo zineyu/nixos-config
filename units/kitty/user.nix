@@ -38,7 +38,6 @@ in {
           term = "xterm-256color";
         }
         // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-          # Send both Option keys as Alt so Zellij's Alt-based bindings work on macOS.
           macos_option_as_alt = "both";
         };
 

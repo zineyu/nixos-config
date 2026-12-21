@@ -1,8 +1,3 @@
-# Noctalia 的声明式配置（生成 ~/.config/noctalia/config.toml）。
-#
-# 界面上改的设置在运行期写到 ~/.local/state/noctalia/settings.toml，并且覆盖这里的值；
-# 这个文件保存的是"当前已经调好的一套默认值"，让新会话从它开始。
-# 选项参考见 https://docs.noctalia.dev/noctalia/configuration/
 {
   shell = {
     time_format = "{:%H:%M}";
@@ -15,7 +10,6 @@
 
     umbriel_overview_type_to_launch_enabled = true;
 
-    # 原来由 niri-flake 提供的 polkit 认证代理；现在交给 Noctalia 自己。
     polkit_agent = true;
 
     panel = {
@@ -44,8 +38,6 @@
     };
   };
 
-  # theme.mode / source / custom 配色由 Stylix（catppuccin-macchiato）自动注入，
-  # 这里只保留内建 umbriel 模板，让合成器边框与焦点环继续跟随 Noctalia 配色。
   theme = {
     templates.builtin_ids = ["umbriel"];
   };
@@ -58,7 +50,6 @@
     default.path = "${../../wallpaper.jpg}";
   };
 
-  # 顶栏：布局对齐原 DMS 顶栏（启动器 / 工作区 / 活动窗口 + 时钟 + 状态区）。
   bar.main = {
     position = "top";
     thickness = 34;
@@ -93,7 +84,6 @@
 
   widget.media.hide_when_no_media = true;
 
-  # 改用独立的 hyprlock + hypridle，关闭 Noctalia 内置锁屏与部件。
   lockscreen = {
     enabled = false;
     lock_before_suspend = false;
@@ -101,7 +91,6 @@
 
   lockscreen_widgets.enabled = false;
 
-  # 空闲锁屏与熄屏统一交由 hypridle 管理，避免与 hyprlock 冲突。
   idle.behavior = {
     lock = {
       enabled = false;

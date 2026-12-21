@@ -1,32 +1,19 @@
-// The log as the agent sees it: the file without the exit marker. The marker
-// carries a per-task nonce, so output that merely looks like one is never
-// mistaken for it, and it is found wherever it sits: a grandchild that outlives
-// the command keeps writing after it. Offsets in this view ("virtual" offsets)
-// skip the marker's bytes, so read positions stay valid whether or not the
-// marker has appeared yet.
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 
 import type { Task } from "./registry.ts";
 
-/** Where the marker sits in the file, and the exit code it carries. */
 export type Marker = { start: number; end: number; code: number };
 
 const CHUNK = 64 * 1024;
-/** Longest marker after its needle: digits and the newline. */
 const TAIL = 16;
 
-/** The prefix every marker line starts with, including the separating newline. */
 export function markerNeedle(nonce: string): Buffer {
 	return Buffer.from(`\n__PI_BG_EXIT__:${nonce}:`);
 }
 
-/** Find the task's marker in the log, scanning only what earlier calls had not. Throws when the log cannot be read. */
 export function locateMarker(task: Task): Marker | undefined {
 	if (task.marker !== undefined) return task.marker;
-	// A gzipped log cannot be scanned as a plain one. The state is deliberately not
-	// consulted: a settled task may still gain an exit marker written during the
-	// kill's grace period, and that marker must be cut out of the view too.
 	if (task.logPath.endsWith(".gz")) return undefined;
 	const needle = markerNeedle(task.nonce);
 	const overlap = needle.length + TAIL;
@@ -47,10 +34,9 @@ export function locateMarker(task: Task): Marker | undefined {
 					return task.marker;
 				}
 				if (pos + length >= size) {
-					task.scanFrom = pos + index; // written but not finished: look again from here
+					task.scanFrom = pos + index;
 					return undefined;
 				}
-				// The window ends inside the marker: the next window starts before it and holds all of it.
 			}
 			if (pos + CHUNK >= size) break;
 			pos += CHUNK;
@@ -62,12 +48,9 @@ export function locateMarker(task: Task): Marker | undefined {
 	}
 }
 
-/** An open log with the marker cut out. */
 export type View = {
-	/** Size of the log without the marker. */
 	size: number;
 	marker: Marker | undefined;
-	/** Bytes `[start, end)` of the view. */
 	read(start: number, end: number): Buffer;
 	close(): void;
 };
@@ -76,7 +59,6 @@ export function openView(task: Task): View {
 	if (task.logPath.endsWith(".gz")) return openGzView(task);
 	const fd = openSync(task.logPath, "r");
 	try {
-		// Size first, then the marker: a marker written in between lies past `physicalSize`.
 		const physicalSize = fstatSync(fd).size;
 		return viewFor(
 			task,
@@ -94,10 +76,8 @@ export function openView(task: Task): View {
 	}
 }
 
-/** A region of the physical log the view removes. */
 type Region = { start: number; end: number };
 
-/** The regions the view cuts out, in file order: the exit marker and the log-limit marker. Both can be present. */
 function cutRegions(task: Task): Region[] {
 	const regions: Region[] = [];
 	locateMarker(task);
@@ -106,12 +86,6 @@ function cutRegions(task: Task): Region[] {
 	return regions.sort((a, b) => a.start - b.start);
 }
 
-/**
- * A view over kept segments of the physical log. Offsets the reader sees skip
- * every cut region, so read positions stay valid whether or not a marker has
- * appeared yet; two markers (a command that exited during the limit kill) are
- * both cut.
- */
 function viewFor(
 	task: Task,
 	physicalSize: number,
@@ -147,7 +121,6 @@ function viewFor(
 	};
 }
 
-/** A finished, gzipped log read whole into memory. The limit is checked per tick, so this can exceed 100 MiB. */
 function openGzView(task: Task): View {
 	const buffer = gunzipSync(readFileSync(task.logPath));
 	return viewFor(

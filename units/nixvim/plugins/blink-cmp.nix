@@ -3,8 +3,6 @@
     blink-cmp = {
       enable = true;
       settings = {
-        # default preset: <C-n>/<C-p> 选择，<C-y> 确认，<C-Space> 打开菜单
-        # 可选 "enter"（回车确认）或 "super-tab"（Tab 导航/确认）
         keymap.preset = "super-tab";
 
         completion = {

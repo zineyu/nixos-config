@@ -8,10 +8,6 @@ export const DEFAULT_STATUS_LINE_LIMIT = 4;
 export const MAX_STATUS_NAME_LENGTH = 72;
 export const MAX_STATUS_LINE_LENGTH = 120;
 
-// config.json 随扩展源码同目录分发（Nix 部署下经符号链接进入 store，只读）。
-// 优先从扩展自身目录解析（import.meta.url），兼容两种安装方式：
-// 松散扩展（~/.pi/agent/extensions/subagents）与 pi package（~/.pi/agent/packages/<pkg>/extensions/subagents）。
-// 保留 agentDir 下的旧路径作为 fallback，兼容部署期间的旧世代链接。
 const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
 const LEGACY_EXTENSION_DIR = join(
   process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent"),

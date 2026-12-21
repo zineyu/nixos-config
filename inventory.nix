@@ -1,5 +1,3 @@
-# Host Inventory：hostname → 这台机器的差异。字段含义、轴与“新增主机”的流程见
-# AGENTS.md 与 GLOSSARY.md；主机名的唯一来源就是这里的 attr key。
 {
   tianxuan = {
     system = "x86_64-linux";
@@ -8,8 +6,6 @@
     userEnvironment = true;
 
     facts = {
-      # 双显卡（AMD APU + NVIDIA）；bus id 的字段名跟 nixpkgs 选项走，
-      # 说明见 units/nvidia/system.nix。
       gpu = {
         vendors = [
           "amd"

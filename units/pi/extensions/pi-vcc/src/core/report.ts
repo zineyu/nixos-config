@@ -154,7 +154,6 @@ const probesOf = (messages: Message[], summary: string): RecallProbe[] => {
   const blocks = normalize(messages);
   const data = buildSections({ blocks });
 
-  // Find first file from tool calls
   let firstFile = "";
   for (const b of blocks) {
     if (b.kind === "tool_call") {

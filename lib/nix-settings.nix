@@ -1,5 +1,3 @@
-# 共享 Nix daemon 设置，被 `env/base/nixos/nix.nix`、`packages.nix-conf`、
-# `checks.nix-conf` 共用。
 {
   substituters = [
     "https://zineyu.cachix.org"

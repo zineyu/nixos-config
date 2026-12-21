@@ -3,7 +3,6 @@ import { normalizeRecallMode, normalizeRecallScope, parseRecallScope, type Recal
 
 export type DrillTarget = NonNullable<ReturnType<typeof parseDrillDown>>;
 
-/** The one thing a recall call does. Exactly one action runs per call. */
 export type RecallAction =
   | { kind: "drill"; target: DrillTarget }
   | { kind: "touched"; page?: number }
@@ -15,9 +14,7 @@ export type RecallAction =
 export interface RecallRequest {
   scope: RecallScope;
   action: RecallAction;
-  /** Params the caller set that this action does not use. Defaults (page:1, expand:[]) are not listed. */
   ignored?: string[];
-  /** Values normalizeToolParams could not repair and removed. */
   dropped?: string[];
 }
 
@@ -30,12 +27,10 @@ export interface RecallToolParams {
   mode?: string;
 }
 
-/** Where normalizeToolParams records values it had to drop; read by parseToolRequest. */
 export const DROPPED_KEY = "_vccDropped";
 
 const KNOWN_PARAMS = new Set(["query", "range", "expand", "page", "scope", "mode"]);
 
-/** 12, "12", "#12", " 12 " -> 12. Anything else -> undefined. */
 const toIndex = (v: unknown): number | undefined => {
   if (typeof v === "number") return Number.isInteger(v) ? v : undefined;
   if (typeof v === "string") {
@@ -45,21 +40,12 @@ const toIndex = (v: unknown): number | undefined => {
   return undefined;
 };
 
-/** "12", "#12, #15", "12 15" -> numbers; undefined unless the whole string is #N tokens. */
 const indexList = (s: string): number[] | undefined => {
   const t = s.trim().replace(/^\[|\]$/g, "");
   if (!/^\s*#?\d+(\s*[,\s]\s*#?\d+)*\s*$/.test(t)) return undefined;
   return (t.match(/\d+/g) ?? []).map(Number);
 };
 
-/**
- * Repair argument mistakes whose meaning is certain, before pi validates the
- * schema: numbers sent as strings or with a leading #, a single index where a
- * list is expected, a range written as "10-20" or reversed, enum values in
- * the wrong case, and a scope value put in mode. Values that cannot be
- * repaired are removed and listed under DROPPED_KEY, so the output names them
- * instead of pi rejecting the whole call or recall dropping them silently.
- */
 export const normalizeToolParams = (raw: unknown): Record<string, unknown> => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const p: Record<string, unknown> = { ...(raw as Record<string, unknown>) };
@@ -89,7 +75,6 @@ export const normalizeToolParams = (raw: unknown): Record<string, unknown> => {
       const m = p.range.trim().match(/^\[?\s*#?(\d+)\s*(?:(?:-|\.\.|,|to)\s*#?(\d+)\s*)?\]?$/i);
       pair = m ? [Number(m[1]), Number(m[2] ?? m[1])] : undefined;
     } else pair = [toIndex(p.range)];
-    // A single index reads just that entry.
     if (pair?.length === 1) pair = [pair[0], pair[0]];
     if (pair && pair.length === 2 && pair.every((n) => n !== undefined)) {
       const [a, b] = pair as number[];
@@ -112,11 +97,6 @@ export const normalizeToolParams = (raw: unknown): Record<string, unknown> => {
   return p;
 };
 
-/**
- * Tool params -> request. The precedence lives here and only here:
- * #N:path drill-down, then mode:'touched', then expand, then range, then
- * query search, then the most recent entries.
- */
 export const parseToolRequest = (params: RecallToolParams): RecallRequest => {
   const scope = normalizeRecallScope(params.scope);
   const q = params.query?.trim();
@@ -148,7 +128,6 @@ export const parseToolRequest = (params: RecallToolParams): RecallRequest => {
   return req({ kind: "recent", query: params.query }, []);
 };
 
-/** /pi-vcc-recall args -> request. A person types a query, scope:all and page:N only. */
 export const parseCommandRequest = (args: string): RecallRequest => {
   const parsed = parseRecallScope(args.trim());
   const scope = parsed.scope;

@@ -1,7 +1,3 @@
-# 独立锁屏与空闲守护（hyprlock + hypridle），替代 Noctalia 内置锁屏。
-#
-# 配色由 catppuccin/nix（macchiato / blue）提供变量（关闭其默认布局以免覆盖），
-# 字体、圆角与磨砂质感对齐 Umbriel 与 Noctalia 的桌面风格。
 {
   config,
   pkgs,
@@ -76,7 +72,6 @@ in {
         ];
 
         label = [
-          # 日期
           {
             monitor = "";
             text = ''cmd[update:43200000] date +"%A, %B %d"'';
@@ -87,7 +82,6 @@ in {
             halign = "center";
             valign = "center";
           }
-          # 时钟
           {
             monitor = "";
             text = "$TIME";
@@ -98,7 +92,6 @@ in {
             halign = "center";
             valign = "center";
           }
-          # 用户名
           {
             monitor = "";
             text = ''<span foreground="##$accentAlpha"></span>  $USER'';
@@ -109,7 +102,6 @@ in {
             halign = "center";
             valign = "center";
           }
-          # 底部状态（键盘布局 + 电池）
           {
             monitor = "";
             text = ''cmd[update:30000] echo "󰌌 $LAYOUT  •  $(${batteryStatus})"'';

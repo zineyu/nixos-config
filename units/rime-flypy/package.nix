@@ -15,7 +15,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     hash = "sha256-Lw54pNXUzsVv9OFp7c5Bf+pCCA0DWTslSTrN/raX9CM=";
   };
 
-  # 不预编译码表，首次部署时由 Rime 在用户目录自动编译（与 rime-ice 一致）
   dontBuild = true;
   installPhase = ''
     runHook preInstall

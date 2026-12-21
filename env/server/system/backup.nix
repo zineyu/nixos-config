@@ -1,12 +1,3 @@
-# 服务器数据备份：
-# 1. 本机 PostgreSQL 每日逻辑全量导出（/var/backup/postgresql/all.sql.gz），
-#    覆盖 Vaultwarden、Atuin Server 及角色/全局对象。
-# 2. Restic 异地加密备份至 S3 兼容存储（如 Cloudflare R2 / Backblaze B2 / 阿里云 OSS），
-#    同步 /var/backup/postgresql 与 /var/lib/vaultwarden。
-#
-# 凭据由 sops-nix 从主机 defaultSopsFile（secrets/aliyun-01.yaml）的
-# `restic_s3` 字段解密并通过 EnvironmentFile 注入，包含：
-#   RESTIC_REPOSITORY / RESTIC_PASSWORD / AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY
 {
   config,
   lib,
@@ -102,7 +93,6 @@ in {
       wants = ["network-online.target"];
       restartIfChanged = false;
       unitConfig.OnFailure = ["notify-gotify@%n.service"];
-      # systemd system 服务默认不设置 HOME / XDG_CACHE_HOME，显式提供 restic 缓存目录。
       environment.RESTIC_CACHE_DIR = "/var/cache/restic-s3-backup";
       serviceConfig = {
         Type = "oneshot";

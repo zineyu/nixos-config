@@ -1,16 +1,7 @@
-# 键盘重映射（Darwin）：与 NixOS 侧共用 units/kanata/layers.kbd 的图层定义。
-#
 # macOS 上 kanata 不能直接用 IOHIDEventTap 抓键盘，它通过
 # Karabiner-DriverKit-VirtualHIDDevice 驱动取得按键，且进程必须以 root 运行
 # （驱动的 IPC 只对 root 开放）。系统扩展不能从 Nix store 里激活，因此驱动里的
 # Manager 应用要复制到 /Applications 后再触发一次激活。
-#
-# 首次部署仍需手动完成两件事，无法脚本化：
-#   - 系统设置 → 通用 → 登录项与扩展 → 驱动扩展，打开
-#     org.pqrs.Karabiner-DriverKit-VirtualHIDDevice，可能需要重启；
-#   - 系统设置 → 隐私与安全性 → 输入监视 与 辅助功能，加入
-#     ${pkgs.kanata}/bin/kanata。
-# 两者缺任一，kanata 会以 `connect_failed` 或 filesystem_error 退出。
 {pkgs, ...}: let
   driver = pkgs.kanata.passthru.darwinDriver;
 
