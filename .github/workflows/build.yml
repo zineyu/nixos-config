@@ -6,8 +6,8 @@ on:
     # 之后运行，以缓存最新 lock 与最新包
     - cron: "0 4 * * *"
   workflow_dispatch:
-  # 配置本身的改动也要触发：push 跑 inventory 求值 + lint + eval；整机闭包仍只在
-  # schedule / dispatch 上构建。
+  # 配置本身的改动也要触发：push 跑 checks（inventory + lint + eval checks）与
+  # 整机求值；整机闭包仍只在 schedule / dispatch 上构建。
   push:
     branches: [main]
     paths: &watch-paths
@@ -27,18 +27,20 @@ on:
 
 permissions:
   contents: read
+  # cache-nix-action 的 purge 需要删除 Actions cache
+  actions: write
 
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:
-  # 矩阵从 inventory.nix 派生，而不是手写：新注册的主机自动进入 CI。
-  # inventory.nix 只含字面量，不依赖任何 flake 输入，因此可以直接求值。
-  inventory:
-    name: inventory
+  # 矩阵派生 + 结构门禁合并到一个 runner：原本 inventory 与 lint 各占一次
+  # checkout / 安装 Nix / 冷启动，合并后少一个实例。矩阵仍从 flake 的 ciMatrix 派生。
+  checks:
+    name: checks
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       systems: ${{ steps.matrix.outputs.systems }}
@@ -58,16 +60,6 @@ jobs:
           echo "systems=$systems" >> "$GITHUB_OUTPUT"
           echo "$matrix"
           echo "$systems"
-
-  # 结构门禁：格式化、deadnix、statix、技能树与差异轴 lint。
-  # 单独一个轻量 job，不依赖任何主机构建，几十秒内失败。
-  lint:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: ./.github/actions/nix-setup
 
       - name: Lint
         run: >-
@@ -90,15 +82,20 @@ jobs:
           done
 
   # push 与 pull_request 只做求值：完整解析每台机的模块树（拼错的 option、类型错误、
-  # 缺失的 assertion 前置）而不构建闭包。lint job 里的 host-metadata 只逼 mkHost 求值，
-  # 碰不到模块体；没有这一步，配置错误要等到次日 04:00 的 schedule 才暴露。
+  # 缺失的 assertion 前置）而不构建闭包。按系统合并成一个 job 串行求值该系统的
+  # 所有主机，2 个 runner 取代原来的每主机一个 runner。
   eval:
-    name: eval ${{ matrix.host }}
-    needs: inventory
+    name: eval ${{ matrix.system }}
+    needs: checks
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.inventory.outputs.matrix) }}
+      matrix:
+        include:
+          - system: x86_64-linux
+            os: ubuntu-latest
+          - system: aarch64-darwin
+            os: macos-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -106,19 +103,32 @@ jobs:
 
       - uses: ./.github/actions/nix-setup
 
-      - name: Evaluate ${{ matrix.host }}
+      - name: Evaluate hosts (${{ matrix.system }})
+        env:
+          MATRIX: ${{ needs.checks.outputs.matrix }}
+          SYSTEM: ${{ matrix.system }}
         run: |
           set -euo pipefail
-          # packages.<host> 就是整机 toplevel（NixOS）或 system（Darwin）。
-          nix eval --raw ".#${{ matrix.host }}.drvPath"
+          hosts=$(jq -r --arg sys "$SYSTEM" '.include[] | select(.system == $sys) | .host' <<<"$MATRIX")
+          if [ -z "$hosts" ]; then
+            echo "no hosts for $SYSTEM"
+            exit 0
+          fi
+          for host in $hosts; do
+            echo "::group::nix eval .#$host.drvPath"
+            # packages.<host> 就是整机 toplevel（NixOS）或 system（Darwin）。
+            nix eval --raw ".#$host.drvPath"
+            echo
+            echo "::endgroup::"
+          done
 
   build:
-    needs: [inventory, lint]
-    # push 与 pull_request 只跑 inventory + lint + eval；整机闭包只在 schedule / dispatch 上构建。
+    needs: checks
+    # push 与 pull_request 只跑 checks + eval；整机闭包只在 schedule / dispatch 上构建。
     if: github.event_name != 'push' && github.event_name != 'pull_request'
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.inventory.outputs.systems) }}
+      matrix: ${{ fromJSON(needs.checks.outputs.systems) }}
     name: build ${{ matrix.system }}
     runs-on: ${{ matrix.os }}
     # runner 失联时不要一直挂着：正常情况 tianxuan/macbook 约 20-40 分钟。
@@ -132,6 +142,8 @@ jobs:
       - uses: ./.github/actions/nix-setup
         with:
           cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          # 整机闭包远超 GitHub Actions 10GB cache 配额，产物由 cachix 承载。
+          store-cache: "false"
 
       # 一条腿构建本系统所有值得进 cache 的输出（整机闭包、自定义包、checks、
       # formatter），而不是逐个 `nix build .#<host>`：check 与包以前从不进 cache，
@@ -151,7 +163,7 @@ jobs:
   # 检查里显示，不另外开 issue。
   report:
     name: report
-    needs: [inventory, lint, eval, build]
+    needs: [checks, eval, build]
     if: always() && !cancelled() && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5

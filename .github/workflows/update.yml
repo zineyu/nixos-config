@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  # cache-nix-action 的 purge 需要删除 Actions cache
+  actions: write
 
 concurrency:
   group: ${{ github.workflow }}

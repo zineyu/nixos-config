@@ -1,13 +1,21 @@
 name: Nix setup
 description: >-
-  安装 Nix 并配置 substituter；传入 cachix-token 时同时登录 zineyu cache。
-  三个 workflow 共用同一份配置，避免与 lib/nix-settings.nix 之外的第三、第四份副本漂移。
+  安装 Nix、配置 substituter，并默认用 cache-nix-action 复用 GitHub Actions 缓存里的
+  /nix（flake 输入与工具链），减少每次冷启动从网络拉取；传入 cachix-token 时登录
+  zineyu cache 并推送构建产物。三个 workflow 共用同一份配置，避免与
+  lib/nix-settings.nix 之外的第三、第四份副本漂移。
 
 inputs:
   cachix-token:
     description: Cachix auth token；留空则不登录 cache（只读拉取）
     required: false
     default: ""
+  store-cache:
+    description: >-
+      是否启用 cache-nix-action 缓存 /nix。构建整机闭包或大包的 job 应设为 false，
+      那些产物交给 cachix，避免 GC 截断与 10GB Actions cache 配额互相挤压。
+    required: false
+    default: "true"
 
 runs:
   using: composite
@@ -15,11 +23,25 @@ runs:
     - uses: cachix/install-nix-action@v31
       with:
         extra_nix_config: |
-          extra-substituters = https://cache.numtide.com https://ezkea.cachix.org
-          extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g= ezkea.cachix.org-1:ioBmUbJTZIKsHmWWXPe1FSFbeVe+afhfgqgTSNd34eI=
+          extra-substituters = https://zineyu.cachix.org https://cache.numtide.com https://ezkea.cachix.org
+          extra-trusted-public-keys = zineyu.cachix.org-1:4kqwIJ5aUfEIKoqyUi2K5C0faktcdHt3BTMs/P3QYnI= niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g= ezkea.cachix.org-1:ioBmUbJTZIKsHmWWXPe1FSFbeVe+afhfgqgTSNd34eI=
           max-jobs = auto
           http-connections = 50
           fallback = true
+
+    - if: inputs.store-cache == 'true'
+      uses: nix-community/cache-nix-action@v7
+      with:
+        primary-key: nix-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-prefixes-first-match: |
+          nix-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
+        purge: true
+        purge-prefixes: |
+          nix-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
+        purge-last-accessed: P1D
+        purge-primary-key: never
+        gc-max-store-size-linux: 1G
+        gc-max-store-size-macos: 1G
 
     - if: inputs.cachix-token != ''
       uses: cachix/cachix-action@v17

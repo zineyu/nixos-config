@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  # cache-nix-action 的 purge 需要删除 Actions cache
+  actions: write
 
 concurrency:
   group: ${{ github.workflow }}
@@ -25,26 +27,36 @@ jobs:
 
       - uses: ./.github/actions/nix-setup
 
-      - name: Derive per-package update and verify matrices
+      - name: Derive update and verify matrices
         id: matrix
         run: |
           set -euo pipefail
           nix eval --raw .#checks.x86_64-linux.update-scripts.drvPath
           json=$(nix eval --json .#packageMatrix)
-          echo "update=$(jq -c '{include: .update}' <<<"$json")" >> "$GITHUB_OUTPUT"
-          echo "verify=$(jq -c '{include: .verify}' <<<"$json")" >> "$GITHUB_OUTPUT"
+          # 每个系统一个 update job（job 内串行跑该系统所有包的 updateScript），
+          # 每个系统一个 verify job（job 内串行构建该系统所有受影响包），取代原来的
+          # 每包（每系统）一个 runner。
+          echo "update=$(jq -c '{include: ([.update[] | {system, runner}] | unique_by(.system))}' <<<"$json")" >> "$GITHUB_OUTPUT"
+          echo "verify=$(jq -c '{include: ([.verify[] | {system, runner}] | unique_by(.system))}' <<<"$json")" >> "$GITHUB_OUTPUT"
           jq '.' <<<"$json"
 
   update:
-    name: update ${{ matrix.name }}
+    name: update ${{ matrix.system }}
     needs: discover
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.discover.outputs.update) }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+
+      - name: Prepare output directory
+        run: |
+          set -euo pipefail
+          mkdir -p _out/patches _out/failed _out/changed
+          # meta 文件保证即使后续步骤失败也会上传 artifact，下游下载不会落空。
+          printf '{}\n' > "_out/meta-${{ matrix.system }}.json"
 
       - uses: ./.github/actions/free-disk
         if: runner.os == 'Linux'
@@ -52,115 +64,149 @@ jobs:
       - uses: ./.github/actions/nix-setup
         with:
           cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          # updateScript 会校验甚至重建 FOD，store 体积交给 cachix。
+          store-cache: "false"
 
-      - name: Run updateScript for ${{ matrix.name }}
-        id: run_update
+      - name: Run updateScript for ${{ matrix.system }} packages
         env:
-          PKG_NAME: ${{ matrix.name }}
-          PKG_DIR: ${{ matrix.dir }}
+          SYSTEM: ${{ matrix.system }}
         run: |
-          set -uo pipefail
-          mkdir -p artifacts
-          if ! nix run ".#${PKG_NAME}.updateScript"; then
-            echo "::error::${PKG_NAME} updateScript 执行失败"
-            printf '%s\n' "updateScript failed" > artifacts/fail.txt
-            echo "failed=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git add -N -- "$PKG_DIR"
-          if ! git diff --quiet -- "$PKG_DIR"; then
-            git diff --binary -- "$PKG_DIR" > "artifacts/${PKG_NAME}.patch"
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
+          set -euo pipefail
+          json=$(nix eval --json .#packageMatrix)
+          while IFS=$'\t' read -r name dir; do
+            [ -n "$name" ] || continue
+            echo "::group::update ${name}"
+            if nix run ".#${name}.updateScript"; then
+              git add -N -- "$dir"
+              if ! git diff --quiet -- "$dir"; then
+                git diff --binary -- "$dir" > "_out/patches/${name}.patch"
+                jq -c --arg n "$name" '[.verify[] | select(.name == $n) | .system]' <<<"$json" \
+                  > "_out/changed/${name}.json"
+                echo "changed: ${name}"
+              else
+                echo "unchanged: ${name}"
+              fi
+            else
+              echo "::error::${name} updateScript 执行失败"
+              printf '%s\n' "updateScript failed" > "_out/failed/${name}.txt"
+            fi
+            # 每个包跑完都恢复到干净工作区，避免某个 updateScript 中途失败
+            # 留下的半成品 package.nix 让后续包的 flake 求值连带失败。
+            git reset -q -- "$dir" >/dev/null 2>&1 || true
+            git checkout -- "$dir" >/dev/null 2>&1 || true
+            git clean -fdq -- "$dir" >/dev/null 2>&1 || true
+            echo "::endgroup::"
+          done < <(jq -r --arg sys "$SYSTEM" '.update[] | select(.system == $sys) | [.name, .dir] | @tsv' <<<"$json")
 
-      - name: Upload patch artifact
-        if: steps.run_update.outputs.changed == 'true'
+      - name: Upload update results
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: patch-${{ matrix.name }}
-          path: artifacts/${{ matrix.name }}.patch
+          name: updates-${{ matrix.system }}
+          path: _out
           if-no-files-found: error
 
-      - name: Upload failure marker
-        if: steps.run_update.outputs.failed == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: fail-${{ matrix.name }}
-          path: artifacts/fail.txt
-          if-no-files-found: error
-
-      - name: Fail job if updateScript failed
-        if: steps.run_update.outputs.failed == 'true'
-        run: exit 1
+      - name: Fail job if any updateScript failed
+        if: always()
+        run: |
+          shopt -s nullglob
+          failed=(_out/failed/*.txt)
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::以下包的 updateScript 失败: ${failed[*]}"
+            exit 1
+          fi
 
   verify:
-    name: verify ${{ matrix.name }} (${{ matrix.system }})
+    name: verify ${{ matrix.system }}
     needs: [discover, update]
     if: always() && needs.discover.result == 'success'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.discover.outputs.verify) }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check for patch artifact
+      - name: Download update results
         uses: actions/download-artifact@v4
         with:
-          pattern: patch-${{ matrix.name }}
-          path: _artifacts
+          pattern: updates-*
+          path: _updates
 
-      - name: Apply patch if present
-        id: patch
+      - name: Apply patches and select packages for ${{ matrix.system }}
+        id: prepare
         env:
-          PKG_NAME: ${{ matrix.name }}
+          SYSTEM: ${{ matrix.system }}
         run: |
           set -euo pipefail
-          patch_file="_artifacts/patch-${PKG_NAME}/${PKG_NAME}.patch"
-          if [ -f "$patch_file" ]; then
-            git apply "$patch_file"
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
+          mkdir -p _verify_fail
+          to_build=()
+          shopt -s nullglob
+          for meta in _updates/updates-*/changed/*.json; do
+            name=$(basename "$meta" .json)
+            if ! jq -e --arg sys "$SYSTEM" 'index($sys) != null' "$meta" >/dev/null; then
+              continue
+            fi
+            patch=""
+            for candidate in _updates/updates-*/patches/"${name}.patch"; do
+              if [ -f "$candidate" ]; then
+                patch="$candidate"
+                break
+              fi
+            done
+            if [ -n "$patch" ] && git apply "$patch"; then
+              to_build+=("$name")
+            else
+              echo "::error::${name} patch 应用失败"
+              printf '%s\n' "patch apply failed" > "_verify_fail/fail-${name}.txt"
+            fi
+          done
+          echo "to_build=${to_build[*]}" >> "$GITHUB_OUTPUT"
+          echo "to_build=${to_build[*]}"
 
       - uses: ./.github/actions/free-disk
-        if: steps.patch.outputs.present == 'true' && runner.os == 'Linux'
+        if: steps.prepare.outputs.to_build != '' && runner.os == 'Linux'
 
       - uses: ./.github/actions/nix-setup
-        if: steps.patch.outputs.present == 'true'
+        if: steps.prepare.outputs.to_build != ''
         with:
           cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          store-cache: "false"
 
-      - name: Build ${{ matrix.name }} (${{ matrix.system }})
-        id: build
-        if: steps.patch.outputs.present == 'true'
+      - name: Build changed packages (${{ matrix.system }})
+        if: steps.prepare.outputs.to_build != ''
         env:
-          PKG_NAME: ${{ matrix.name }}
-          PKG_SYS: ${{ matrix.system }}
+          TO_BUILD: ${{ steps.prepare.outputs.to_build }}
+          SYSTEM: ${{ matrix.system }}
         run: |
           set -uo pipefail
-          mkdir -p _fail
-          if ! nix build ".#${PKG_NAME}" -L --no-link; then
-            echo "::error::${PKG_NAME} 在 ${PKG_SYS} 上构建失败"
-            printf '%s\n' "${PKG_SYS}" > _fail/fail.txt
-            echo "failed=true" >> "$GITHUB_OUTPUT"
-          fi
+          for name in $TO_BUILD; do
+            echo "::group::build ${name} (${SYSTEM})"
+            if ! nix build ".#${name}" -L --no-link; then
+              echo "::error::${name} 在 ${SYSTEM} 上构建失败"
+              printf '%s\n' "${SYSTEM}" > "_verify_fail/fail-${name}.txt"
+            fi
+            echo "::endgroup::"
+          done
 
-      - name: Upload failure marker
-        if: steps.build.outputs.failed == 'true'
+      - name: Upload verify failures
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fail-${{ matrix.name }}-${{ matrix.system }}
-          path: _fail/fail.txt
-          if-no-files-found: error
+          name: verify-${{ matrix.system }}
+          path: _verify_fail
+          if-no-files-found: ignore
 
-      - name: Fail job if build failed
-        if: steps.build.outputs.failed == 'true'
-        run: exit 1
+      - name: Fail job if any build failed
+        if: always()
+        run: |
+          shopt -s nullglob
+          failed=(_verify_fail/fail-*.txt)
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::以下包在 ${{ matrix.system }} 上验证失败: ${failed[*]}"
+            exit 1
+          fi
 
   commit:
     name: Commit verified updates
@@ -173,33 +219,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download all update and failure artifacts
+      - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
           path: _artifacts
 
       - name: Apply verified patches and collect blocked packages
         id: apply
-        env:
-          UPDATE_MATRIX: ${{ needs.discover.outputs.update }}
         run: |
           set -euo pipefail
+          failed=$(find _artifacts -type f \( -path '*/failed/*.txt' -o -name 'fail-*.txt' \) -print \
+            | while IFS= read -r f; do basename "$f" .txt; done \
+            | sed 's/^fail-//' | sort -u)
           applied=""
-          blocked=""
-          while IFS= read -r pkg; do
-            if compgen -G "_artifacts/fail-${pkg}" > /dev/null || compgen -G "_artifacts/fail-${pkg}-*" > /dev/null; then
-              blocked="${blocked} ${pkg}"
+          while IFS= read -r patch; do
+            [ -n "$patch" ] || continue
+            pkg=$(basename "$patch" .patch)
+            if grep -qxF "$pkg" <<<"$failed"; then
               continue
             fi
-            patch_file="_artifacts/patch-${pkg}/${pkg}.patch"
-            if [ -f "$patch_file" ]; then
-              git apply "$patch_file"
-              applied="${applied} ${pkg}"
-            fi
-          done < <(jq -r '.include[].name' <<<"$UPDATE_MATRIX")
+            git apply "$patch"
+            applied="${applied} ${pkg}"
+          done < <(find _artifacts -type f -path '*/patches/*.patch' -print | sort -u)
 
           applied="${applied# }"
-          blocked="${blocked# }"
+          blocked=$(tr '\n' ' ' <<<"$failed")
+          blocked="${blocked% }"
           echo "applied=$applied" >> "$GITHUB_OUTPUT"
           echo "blocked=$blocked" >> "$GITHUB_OUTPUT"
           echo "applied=[$applied]"
