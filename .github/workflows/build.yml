@@ -146,3 +146,22 @@ jobs:
             --flake ".#cacheable.${{ matrix.system }}" \
             --skip-cached \
             --no-nom
+
+  # 失败汇总成 issue（按 workflow 去重），下一次成功运行后自动关闭。PR 的失败只在 PR
+  # 检查里显示，不另外开 issue。
+  report:
+    name: report
+    needs: [inventory, lint, eval, build]
+    if: always() && !cancelled() && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/ci-issue
+        with:
+          mode: ${{ contains(needs.*.result, 'failure') && 'fail' || 'success' }}

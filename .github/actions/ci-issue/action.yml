@@ -1,0 +1,84 @@
+name: Report CI result to issue
+description: >-
+  把一次 workflow 运行的失败汇总成一个 issue，按 workflow 名去重：已有 open issue
+  （label ci-failure）时追加评论，没有则新建；mode=success 时关闭对应的 open issue。
+  正文包含 run 链接、run id、commit、失败 job 列表（job id、失败 step 与 job 日志链接）。
+  只依赖内置 github.token，调用方 job 需具备 issues: write 与 actions: read 权限。
+
+inputs:
+  mode:
+    description: fail 创建或评论 issue；success 关闭已有的 open issue
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Report
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        MODE: ${{ inputs.mode }}
+        WORKFLOW: ${{ github.workflow }}
+        EVENT: ${{ github.event_name }}
+        RUN_ID: ${{ github.run_id }}
+        RUN_ATTEMPT: ${{ github.run_attempt }}
+        SHA: ${{ github.sha }}
+        REPO: ${{ github.repository }}
+        SERVER: ${{ github.server_url }}
+      run: |
+        set -euo pipefail
+        label=ci-failure
+        title="CI 失败: ${WORKFLOW}"
+        run_url="${SERVER}/${REPO}/actions/runs/${RUN_ID}"
+        short_sha="${SHA:0:7}"
+
+        gh label create "$label" --color d73a4a \
+          --description "CI 运行失败自动创建的 issue" >/dev/null 2>&1 || true
+
+        existing=$(gh issue list --state open --label "$label" --limit 100 \
+          --json number,title \
+          | jq -r --arg t "$title" '.[] | select(.title == $t) | .number' \
+          | head -n 1 || true)
+
+        if [ "$MODE" = success ]; then
+          if [ -z "$existing" ]; then
+            echo "no open issue for ${WORKFLOW}, nothing to close"
+            exit 0
+          fi
+          gh issue close "$existing" \
+            --comment "本次运行已通过：${run_url}。自动关闭。"
+          exit 0
+        fi
+
+        jobs=$(gh api --paginate "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" \
+          | jq -s 'map(.jobs) | add // []')
+        rows=$(jq -r '
+          map(select(.conclusion == "failure"))
+          | map(
+              ((.steps // []) | map(select(.conclusion == "failure") | .name) | join(" / ")) as $steps
+              | "| \(.name) | \(if $steps == "" then "（未记录到 step）" else $steps end) | `\(.id)` | [job 日志](\(.html_url)) |"
+            )
+          | .[]
+        ' <<<"$jobs")
+
+        body=$(mktemp)
+        {
+          echo "workflow \`${WORKFLOW}\` 在 \`${EVENT}\` 上运行失败。"
+          echo
+          echo "- 运行: [#${RUN_ID} 第 ${RUN_ATTEMPT} 次尝试](${run_url})"
+          echo "- 提交: [\`${short_sha}\`](${SERVER}/${REPO}/commit/${SHA})"
+          if [ -n "$rows" ]; then
+            echo
+            echo "| job | 失败的 step | job id | 日志 |"
+            echo "|---|---|---|---|"
+            printf '%s\n' "$rows"
+          fi
+          echo
+          echo "<sub>该 issue 由 CI 自动创建；此 workflow 下一次运行成功后自动关闭。</sub>"
+        } > "$body"
+
+        if [ -n "$existing" ]; then
+          gh issue comment "$existing" --body-file "$body"
+        else
+          gh issue create --title "$title" --label "$label" --body-file "$body"
+        fi

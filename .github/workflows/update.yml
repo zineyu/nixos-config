@@ -85,3 +85,20 @@ jobs:
           title: flake.lock 更新失败
           message: 更新或 nix flake check 未通过
           priority: "8"
+
+  report:
+    name: report
+    needs: [update]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/ci-issue
+        with:
+          mode: ${{ contains(needs.*.result, 'failure') && 'fail' || 'success' }}
