@@ -13,6 +13,9 @@
   clipboardExe = "${wslClipboard}/bin/win32yank.exe";
 in {
   programs.nixvim = {
+    enableMan = false;
+    nixpkgs.useGlobalPackages = true;
+
     clipboard = {
       register = "unnamedplus";
       providers.wl-copy.enable = isLinux && !isWsl;
