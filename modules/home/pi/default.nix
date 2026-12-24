@@ -16,6 +16,7 @@
   # 带 npm 运行时依赖的扩展要构建出 node_modules 再链接，覆盖同名源码目录的链接。
   builtExtensionDirs = {
     pi-fff = pkgs.callPackage ../../../pkgs/pi-fff/package.nix {};
+    penro-loop = pkgs.callPackage ../../../pkgs/penro-loop/package.nix {};
   };
   builtExtensionLinks =
     pkgs.lib.mapAttrs' (

@@ -1,0 +1,100 @@
+{
+  "name": "penro-loop",
+  "version": "1.2.0",
+  "description": "Penro Loop: The Endless Ascent Inside a Finite Context Window — cache-economic context self-management for LLM agents",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muzhi-xie/penro-loop.git"
+  },
+  "homepage": "https://github.com/muzhi-xie/penro-loop#readme",
+  "bugs": {
+    "url": "https://github.com/muzhi-xie/penro-loop/issues"
+  },
+  "keywords": [
+    "pi-package",
+    "llm-agents",
+    "context-management",
+    "kv-cache",
+    "coding-agent"
+  ],
+  "pi": {
+    "extensions": [
+      "./integrations/pi.ts"
+    ]
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-renderer"
+      ]
+    }
+  },
+  "files": [
+    "src",
+    "integrations",
+    "cordis.patch.yml",
+    "dist/src",
+    "dist/integrations",
+    "docs/assets",
+    "examples",
+    "CHANGELOG.md",
+    "SECURITY.md"
+  ],
+  "exports": {
+    ".": "./dist/src/index.js",
+    "./pi": "./dist/integrations/pi.js",
+    "./dsh": "./dist/integrations/dsh.js",
+    "./client": "./integrations/dsh-client.js",
+    "./package.json": "./package.json",
+    "./spi": "./dist/src/spi.js",
+    "./policy": "./dist/src/policy.js"
+  },
+  "engines": {
+    "node": ">=22.18.0",
+    "dsh": ">=0.3.0-rc.4"
+  },
+  "scripts": {
+    "build": "tsc",
+    "prepare": "node -e \"import('node:module').then(m=>{let t;try{t=m.createRequire(process.cwd()+'/package.json').resolve('typescript/bin/tsc')}catch{return}return import('node:child_process').then(c=>c.execFileSync(process.execPath,[t],{stdio:'inherit'}))})\"",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "verify:paper": "node scripts/verify_paper_v1_invariants.ts",
+    "verify:latest": "node scripts/verify_latest_vs_paper.ts",
+    "verify:all": "npm run build && npm run typecheck && npm test && npm run verify:paper && npm run verify:latest && node examples/custom-agent-loop.ts && python3 scripts/security_audit.py"
+  },
+  "dependencies": {
+    "js-tiktoken": "^1.0.21"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/node": "^24.0.0"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-agent-core": "*",
+    "@earendil-works/pi-ai": "*",
+    "typebox": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "@earendil-works/pi-agent-core": {
+      "optional": true
+    },
+    "@earendil-works/pi-ai": {
+      "optional": true
+    },
+    "typebox": {
+      "optional": true
+    }
+  }
+}
