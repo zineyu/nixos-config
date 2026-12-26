@@ -35,6 +35,17 @@ in {
       enable = true;
       enableBashIntegration = true;
       enableFishIntegration = true;
+      # TODO: nixpkgs 修复 nixComponents_git 的 libgit2 版本后移除此覆盖。
+      # nixpkgs 给 nixComponents_git 配了 libgit2 2.0，而 devenv 2.4.0 仍用 Nix 2.35 源码，编译不过。
+      package = pkgs.devenv.override {
+        nixVersions =
+          pkgs.nixVersions
+          // {
+            nixComponents_git = pkgs.nixVersions.nixComponents_git.overrideScope (
+              _: _: {libgit2 = pkgs.libgit2;}
+            );
+          };
+      };
     };
 
     programs.zoxide = {
