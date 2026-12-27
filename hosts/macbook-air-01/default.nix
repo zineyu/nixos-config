@@ -4,7 +4,6 @@
     ../../profiles/home/cli.nix
     ../../profiles/home/gui.nix
     ../../modules/system/easytier-darwin.nix
-    ../../modules/system/kanata
     ../../modules/system/mihomo-darwin.nix
     ../../modules/system/sshd-darwin.nix
   ];
@@ -35,6 +34,7 @@
     casks = [
       "orbstack"
       "jordanbaird-ice"
+      "karabiner-elements"
     ];
     masApps = {
       Xcode = 497799835;
@@ -43,6 +43,7 @@
   };
 
   home-manager.users.zine.imports = [
+    ../../modules/home/karabiner
     ../../modules/home/rime-darwin.nix
   ];
 
