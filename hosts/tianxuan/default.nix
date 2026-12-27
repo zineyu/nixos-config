@@ -4,6 +4,22 @@
   ...
 }: let
   llmAgents = inputs.llm-agents-nix.packages.${pkgs.stdenv.hostPlatform.system};
+  # WPS 自带 Qt 不认识桌面会话的 wayland 平台插件，也读不到系统全局之外的输入法配置；
+  # 在入口脚本里固定走 XWayland 和 fcitx，避免 Wayland 会话下输入法失效。
+  wps-office-cn = pkgs.wpsoffice-cn.overrideAttrs (old: {
+    nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.makeWrapper];
+    postFixup =
+      (old.postFixup or "")
+      + ''
+        for prog in wps wpp et wpspdf; do
+          wrapProgram "$out/bin/$prog" \
+            --set QT_QPA_PLATFORM xcb \
+            --set QT_IM_MODULE fcitx \
+            --set GTK_IM_MODULE fcitx \
+            --set XMODIFIERS "@im=fcitx"
+        done
+      '';
+  });
 in {
   imports = [
     ./hardware.nix
@@ -73,6 +89,7 @@ in {
     home.packages = [
       llmAgents.antigravity-cli
       llmAgents.antigravity-hub
+      wps-office-cn
     ];
 
     # eDP 面板为 1.5 缩放：kitty 字号略小，hyprlock 字体按 1.5 倍放大。
