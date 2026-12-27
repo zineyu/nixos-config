@@ -24,7 +24,8 @@
 in {
   sops.secrets.mihomo_proxies = {
     sopsFile = ../../secrets/mihomo.yaml;
-    format = "binary";
+    format = "yaml";
+    key = "data";
   };
 
   system.activationScripts.mihomo.text = ''

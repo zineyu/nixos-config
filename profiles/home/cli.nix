@@ -42,7 +42,7 @@ in {
           pkgs.nixVersions
           // {
             nixComponents_git = pkgs.nixVersions.nixComponents_git.overrideScope (
-              _: _: {libgit2 = pkgs.libgit2;}
+              _: _: {inherit (pkgs) libgit2;}
             );
           };
       };

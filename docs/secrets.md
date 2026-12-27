@@ -20,7 +20,7 @@
 | `secrets/aliyun-01.yaml` | `zine_desktop`、`aliyun-01` | `luogo_checkin` 环境变量、Vaultwarden `ADMIN_TOKEN`、Gotify 初始管理员密码、`gotify_notify` 告警 token、`restic_s3` 异地备份凭据 |
 | `secrets/ssh-hosts.yaml` | `zine_desktop` | `aliyun-01` 的真实 SSH 地址，由 `modules/home/ssh.nix` 渲染成 SSH alias |
 | `secrets/easytier.yaml` | `zine_desktop`、`aliyun-01` | EasyTier 网络凭据（`network_name`、`network_secret`）与引导节点地址（`bootstrap_host`），repo 管理的 host 共用 |
-| `secrets/mihomo.yaml` | `zine_desktop`、`aliyun-01` | mihomo 代理凭据（sops **binary** 格式，即 `proxies:` 文档），`tianxuan` 与 `macbook-air-01` 本机使用，`aliyun-01` 用于 EasyTier 内网订阅托管 |
+| `secrets/mihomo.yaml` | `zine_desktop`、`aliyun-01` | mihomo 代理凭据（sops yaml 格式的单个 `data` 键，解密内容为 `proxies:` 文档），`tianxuan` 与 `macbook-air-01` 本机使用，`aliyun-01` 用于 EasyTier 内网订阅托管 |
 | `secrets/cachix.yaml` | `zine_desktop` | `auth_token`，`just push-cachix` 推送系统 closure 时使用 |
 | `secrets/macbook-air-01.yaml` | `zine_desktop` | 空占位 |
 
