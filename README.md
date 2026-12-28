@@ -24,5 +24,6 @@ nix flake check --print-build-logs       # 格式、死代码、statix 与求值
 - `modules/`：原子能力模块（`shared/`、`system/`、`home/`）
 - `profiles/`：可组合角色与平台基线（`base/`、`home/`、`desktop-wayland/`、`server.nix`）
 - `hosts/`：每台机器的唯一入口（`hosts/<host>/default.nix`）
+- `docs/`：架构规范与演进文档（含 [secrets.md](docs/secrets.md)）
 
 详细约定见 `AGENTS.md`。
