@@ -10,7 +10,7 @@
     ../../modules/system/atuin-server.nix
     ../../modules/system/easytier-nixos.nix
     ../../modules/system/gotify.nix
-    ../../modules/system/luogo-checkin.nix
+    ../../modules/system/luogu-checkin.nix
     ../../modules/system/mihomo-sub
     ../../modules/system/sshd-nixos.nix
     ../../modules/system/vaultwarden.nix

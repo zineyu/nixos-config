@@ -40,7 +40,7 @@ no custom dispatcher or external structural linter.
 | `hosts/<hostname>/` | Single source of truth for each machine: `default.nix` (profiles, extra modules, hardware/boot/sops wiring, per-host overrides) plus optional `hardware.nix`. |
 | `lib/` | Minimal helpers (`scanPaths`, `mime-defaults`, `nix-settings`, `mkUpdateScript`). |
 | `vars/` | Shared identity only (`git`, `ssh`). |
-| `secrets/` | sops-nix encrypted secrets (see `docs/secrets.md`). |
+| `secrets/` | sops-nix encrypted secrets. |
 | `scripts/` | `lint-skills.py` and `update-flake.sh`. |
 
 ## Rules for changes

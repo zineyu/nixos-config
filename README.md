@@ -25,4 +25,4 @@ nix flake check --print-build-logs       # 格式、死代码、statix 与求值
 - `profiles/`：可组合角色与平台基线（`base/`、`home/`、`desktop-wayland/`、`server.nix`）
 - `hosts/`：每台机器的唯一入口（`hosts/<host>/default.nix`）
 
-详细约定见 `AGENTS.md`，Secret 管理见 `docs/secrets.md`。
+详细约定见 `AGENTS.md`。

@@ -8,7 +8,7 @@
     ../../modules/system/sshd-darwin.nix
   ];
 
-  # 首次启用前需将管理员 age identity 复制到 /var/lib/sops-nix/key.txt（见 docs/secrets.md）。
+  # 首次启用前需将管理员 age identity 复制到 /var/lib/sops-nix/key.txt。
   sops = {
     defaultSopsFile = ../../secrets/macbook-air-01.yaml;
     age = {
