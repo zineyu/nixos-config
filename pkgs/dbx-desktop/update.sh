@@ -3,9 +3,10 @@
 #
 # hash 修复模式参考上游 .github/workflows/update-nix-pnpm-hash.yml：
 #   将 FOD hash 置为 fake → nix build → 从日志解析 "got:" → 写回。
-# 之所以不能直接 `nix build` 判断：FOD 的输出路径只由声明的 hash 决定（与 src
-# 无关），旧 hash 的输出只要在 store / cache 里就能让构建假性通过；必须先用
-# fake hash 破坏缓存键，才会真正重新抓取并暴露新 hash。
+# 不能直接用当前声明的 hash `nix build` 判断 FOD 是否仍可用：FOD 的输出路径
+# 只由声明的 hash 与名字决定，与上游 URL / rev 无关。旧 hash 的输出只要还在
+# store 或 substituter 里，构建就会直接成功，根本不会去抓新源码，从而假性通过。
+# 必须先用 fake hash 破坏缓存键，才会真正重新抓取并暴露真实 hash。
 # 本脚本处理的 hash：darwin 预编译 .app、linux src、pnpmDeps、cargoDeps
 # （fetchCargoVendor 的 vendor 目录：整份 Cargo.lock 对应一条 cargoHash）。
 # 版本未变时也会校验构建：nixpkgs 升级 pnpm/sqlite 会让 pnpmDeps hash 失效，
@@ -55,40 +56,21 @@ fix_fod_hash() {
   echo "$attr hash -> $got"
 }
 
-# 只重建真正失效的 FOD hash。FOD 的输出路径由声明的 hash 决定：旧 hash 的输出
-# 只要还在 store/cache 里就能构建成功，那说明这条 hash 仍可用，无需重建；只有
-# 构建失败的那一条才走 fix_fod_hash（置 fake hash 强制重取）。
-fod_broken() {
-  ! nix build "$FLAKE_ROOT#$1" --no-link >/dev/null 2>&1
-}
-
 # src / pnpmDeps / cargoDeps 只属于 linux 分支，在 darwin 上既无法验证也无法修复
 # （锚点不匹配且需要交叉构建），跳过并把该事项留给 Linux 上的运行。
+# 三个 hash 一律用 fake hash 重算：不能用当前 hash 做可用性检查，否则旧输出
+# 命中 store / substituter 时会假性通过并跳过真正的新源码 hash。
 repair_fods() {
   if [[ "$(uname -s)" != Linux ]]; then
     echo "非 Linux 平台：跳过 linux 分支 FOD hash 重建，请在 Linux 上重跑本脚本" >&2
     return 0
   fi
 
-  if fod_broken "dbx-desktop.src"; then
-    fix_fod_hash "dbx-desktop.src" 'rev = "[0-9a-f]{40}";\s*'
-  else
-    echo "dbx-desktop.src hash 仍可用，跳过"
-  fi
-
-  if fod_broken "dbx-desktop.pnpmDeps"; then
-    fix_fod_hash "dbx-desktop.pnpmDeps" 'fetcherVersion = 4;\s*'
-  else
-    echo "dbx-desktop.pnpmDeps hash 仍可用，跳过"
-  fi
-
+  fix_fod_hash "dbx-desktop.src" 'rev = "[0-9a-f]{40}";\s*'
+  fix_fod_hash "dbx-desktop.pnpmDeps" 'fetcherVersion = 4;\s*'
   # cargoDeps 是 useFetchCargoVendor 的 vendor 目录，上游 bump Cargo.lock 里的
   # 任何依赖（包括 git 依赖）都会让它变，但不再需要按 crate-version 逐条对齐键名。
-  if fod_broken "dbx-desktop.cargoDeps"; then
-    fix_fod_hash "dbx-desktop.cargoDeps" 'useFetchCargoVendor = true;\s*' cargoHash
-  else
-    echo "dbx-desktop.cargoDeps hash 仍可用，跳过"
-  fi
+  fix_fod_hash "dbx-desktop.cargoDeps" 'useFetchCargoVendor = true;\s*' cargoHash
 }
 
 # 文件中有两处 version（darwin / linux 分支），linux 分支的为准（行尾出现更晚）

@@ -53,14 +53,14 @@ if stdenv.hostPlatform.isDarwin
 then
   stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "dbx-desktop";
-    version = "0.6.85-beta.20261224.1";
+    version = "0.6.86-beta.20261229.1";
     # 上游 release tag 与资产名中的版本可能不同（tag v0.6.65 对应资产
     # DBX_0.6.65-beta.20261103.1_arm64.app.tar.gz），故单独声明 tag。
-    releaseTag = "0.6.85";
+    releaseTag = "0.6.86";
 
     src = fetchurl {
       url = "https://github.com/t8y2/dbx/releases/download/v${finalAttrs.releaseTag}/DBX_${finalAttrs.version}_arm64.app.tar.gz";
-      hash = "sha256-RF6xae/Xk1eXlGEvE+QFddUz2pC/PeLThNaLXls4MlY=";
+      hash = "sha256-ClLTiX4DPFLr+T19tFd/2WA0ccZQMesRN7tDNv0vrjI=";
     };
 
     sourceRoot = ".";
@@ -89,14 +89,14 @@ then
 else
   rustPlatform.buildRustPackage (finalAttrs: {
     pname = "dbx-desktop";
-    version = "0.6.85-beta.20261224.1";
+    version = "0.6.86-beta.20261229.1";
 
     # 上游 release tag 对应的 commit；version/rev/hash 由本目录 update.sh 自动更新
     src = fetchFromGitHub {
       owner = "t8y2";
       repo = "dbx";
-      rev = "98d85d34e7c9213fc0508220984380da577523a1";
-      hash = "sha256-A7VfYBBneytw6nQtED15EhNXn+Gl4Sp7DtxhzkqXJm4=";
+      rev = "9969a1d3c8dc77cd998a944e8b902832c2fd2c60";
+      hash = "sha256-Ece8gZOSx+RkP/PcP3m9my9XBZvH2Z7+GvpukZK7hjo=";
     };
 
     # 上游 packageManager 为 pnpm@10.34.x，其 package.json 里的 pnpm.overrides
@@ -110,7 +110,7 @@ else
       inherit (finalAttrs) pname version src;
       pnpm = pnpm_10;
       fetcherVersion = 4;
-      hash = "sha256-hQyJQvIhZ7XsX4kOWvfbLbNJ0GM5IwMs338WRO6H1LM=";
+      hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
     };
 
     # 上游 Cargo.lock 含 git 依赖（libsqlite3-hotbundle / mysql_common /
