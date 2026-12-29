@@ -31,10 +31,10 @@
           vim.diagnostic.open_float({
             border = "rounded",
             format = function(d)
-              if not vim.bo[vim.api.nvim_get_current_buf()].filetype == "rust" then
+              if vim.bo[0].filetype ~= "rust" then
                 return d.message
               end
-              return d.message:find("\\n`$") and d.message:gsub("\\n`$", "`") or d.message
+              return d.message:find("\n`$") and d.message:gsub("\n`$", "`") or d.message
             end,
             header = "",
             prefix = { "• ", "Title" },

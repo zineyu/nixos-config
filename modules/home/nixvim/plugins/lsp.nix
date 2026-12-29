@@ -11,15 +11,16 @@ in {
   programs.nixvim.plugins.lsp = {
     enable = true;
     inlayHints = true;
+    onAttach = ''
+      if client.name == "ruff" then
+        client.server_capabilities.hoverProvider = false
+      end
+    '';
     servers = {
-      nil_ls = {
-        enable = true;
-        package = null;
-      };
       nixd = {
         enable = true;
         package = pkgs.nixd;
-        settings.nixd = {
+        settings = {
           nixpkgs.expr = "import (builtins.getFlake \"${config.home.homeDirectory}/nixos-config\").inputs.nixpkgs { }";
           options =
             if pkgs.stdenv.hostPlatform.isDarwin

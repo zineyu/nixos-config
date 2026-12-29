@@ -52,7 +52,6 @@ in {
           indent_blankline.enabled = true;
           lsp_saga = true;
           mini.enabled = true;
-          neotree = true;
           noice = true;
           notify = true;
           rainbow_delimiters = true;

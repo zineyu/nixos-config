@@ -261,39 +261,53 @@
       colorful-winsep.enable = true;
     };
 
+    keymaps = [
+      {
+        mode = "n";
+        key = "zR";
+        action.__raw = ''function() require("ufo").openAllFolds() end'';
+        options.desc = "Open all folds";
+      }
+      {
+        mode = "n";
+        key = "zM";
+        action.__raw = ''function() require("ufo").closeAllFolds() end'';
+        options.desc = "Close all folds";
+      }
+    ];
+
     autoCmd = [
       {
         event = ["FileType" "User"];
         pattern = ["snacks_dashboard" "SnacksDashboardOpened"];
         callback.__raw = ''
           function(ev)
-            -- Stylix 的 mini.base16 会在 catppuccin 之后执行 hi clear，
-            -- 在启动页打开时重新注入与 Catppuccin Mocha 协调的高亮组。
+            -- 为自定义启动页高亮组注入与 Catppuccin Macchiato 协调的配色
             local hl = {
-              DashboardLogo1 = { fg = "#cba6f7" },
-              DashboardLogo2 = { fg = "#b4befe" },
-              DashboardLogo3 = { fg = "#89b4fa" },
-              DashboardLogo4 = { fg = "#74c7ec" },
-              DashboardLogo5 = { fg = "#89dceb" },
-              DashboardLogo6 = { fg = "#94e2d5" },
-              DashboardNixIcon = { fg = "#74c7ec" },
-              DashboardVimIcon = { fg = "#a6e3a1" },
-              DashboardTagline = { fg = "#bac2de" },
-              DashboardDot = { fg = "#585b70" },
-              DashboardDivider = { fg = "#45475a" },
-              DashboardCwdIcon = { fg = "#89b4fa" },
-              DashboardCwdText = { fg = "#cdd6f4" },
-              DashboardGitIcon = { fg = "#cba6f7" },
-              DashboardGitBranch = { fg = "#b4befe", bold = true },
-              DashboardHint = { fg = "#7f849c", italic = true },
-              DashboardBracket = { fg = "#6c7086" },
-              SnacksDashboardTitle = { fg = "#b4befe", bold = true },
-              SnacksDashboardIcon = { fg = "#89b4fa" },
-              SnacksDashboardDesc = { fg = "#cdd6f4" },
-              SnacksDashboardKey = { fg = "#fab387", bold = true },
-              SnacksDashboardDir = { fg = "#7f849c" },
-              SnacksDashboardFile = { fg = "#cdd6f4" },
-              SnacksDashboardFooter = { fg = "#7f849c", italic = true },
+              DashboardLogo1 = { fg = "#c6a0f6" },
+              DashboardLogo2 = { fg = "#b7bdf8" },
+              DashboardLogo3 = { fg = "#8aadf4" },
+              DashboardLogo4 = { fg = "#7dc4e4" },
+              DashboardLogo5 = { fg = "#91d7e3" },
+              DashboardLogo6 = { fg = "#8bd5ca" },
+              DashboardNixIcon = { fg = "#7dc4e4" },
+              DashboardVimIcon = { fg = "#a6da95" },
+              DashboardTagline = { fg = "#b8c0e0" },
+              DashboardDot = { fg = "#5b6078" },
+              DashboardDivider = { fg = "#494d64" },
+              DashboardCwdIcon = { fg = "#8aadf4" },
+              DashboardCwdText = { fg = "#cad3f5" },
+              DashboardGitIcon = { fg = "#c6a0f6" },
+              DashboardGitBranch = { fg = "#b7bdf8", bold = true },
+              DashboardHint = { fg = "#8087a2", italic = true },
+              DashboardBracket = { fg = "#6e738d" },
+              SnacksDashboardTitle = { fg = "#b7bdf8", bold = true },
+              SnacksDashboardIcon = { fg = "#8aadf4" },
+              SnacksDashboardDesc = { fg = "#cad3f5" },
+              SnacksDashboardKey = { fg = "#f5a97f", bold = true },
+              SnacksDashboardDir = { fg = "#8087a2" },
+              SnacksDashboardFile = { fg = "#cad3f5" },
+              SnacksDashboardFooter = { fg = "#8087a2", italic = true },
             }
             for name, opts in pairs(hl) do
               vim.api.nvim_set_hl(0, name, opts)

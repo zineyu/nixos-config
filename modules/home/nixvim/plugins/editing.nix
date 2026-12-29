@@ -3,18 +3,41 @@
     # 自动括号配对（补全确认的函数括号由 blink.cmp auto_brackets 处理）
     nvim-autopairs.enable = true;
 
-    # mini.surround：ysiw" 加包围、cs"' 改包围、ds" 删包围
+    # mini.surround：gsaiw" 加包围、gsr"' 改包围、gsd" 删包围（使用 gs 前缀避免与 flash.nvim 的 s 冲突）
     # mini.icons：为 blink.cmp / which-key 提供更精致的图标
     # mini.files：米勒柱式文件管理器，目录即 buffer，编辑文本即文件操作
     mini = {
       enable = true;
       modules = {
-        surround = {};
+        surround = {
+          mappings = {
+            add = "gsa";
+            delete = "gsd";
+            find = "gsf";
+            find_left = "gsF";
+            highlight = "gsh";
+            replace = "gsr";
+          };
+        };
         icons = {};
         # 关闭 buffer 但保留窗口布局（原生 :bd 会连窗口一起关）
         bufremove = {};
-        # 增强文本对象：van/cin,、va)/da） 等，支持 next/last（如 cin)）
-        ai = {};
+        # 增强文本对象：支持 next/last（如 cin) / danf），并接入 treesitter 文本对象：
+        # af/if（函数）、ac/ic（类）、aa/ia（参数）、ao/io（条件/循环块）
+        ai = {
+          n_lines = 500;
+          custom_textobjects = {
+            f.__raw = ''require("mini.ai").gen_spec.treesitter({ a = "@function.outer", i = "@function.inner" })'';
+            c.__raw = ''require("mini.ai").gen_spec.treesitter({ a = "@class.outer", i = "@class.inner" })'';
+            a.__raw = ''require("mini.ai").gen_spec.treesitter({ a = "@parameter.outer", i = "@parameter.inner" })'';
+            o.__raw = ''
+              require("mini.ai").gen_spec.treesitter({
+                a = { "@conditional.outer", "@loop.outer" },
+                i = { "@conditional.inner", "@loop.inner" },
+              })
+            '';
+          };
+        };
         # Alt+h/j/k/l 移动当前行或选区
         move = {};
         files = {

@@ -9,7 +9,6 @@
       formatters_by_ft = {
         nix = ["alejandra"];
         lua = ["stylua"];
-        "_" = ["trim_whitespace"];
       };
       # formatter 二进制固定到 nix store，不依赖 devenv 提供
       formatters = {

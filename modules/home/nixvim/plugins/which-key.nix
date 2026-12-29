@@ -31,6 +31,14 @@
           __unkeyed-1 = "<leader>b";
           group = "Buffer";
         }
+        {
+          __unkeyed-1 = "<leader>h";
+          group = "Git Hunk";
+        }
+        {
+          __unkeyed-1 = "gs";
+          group = "Surround";
+        }
       ];
     };
   };

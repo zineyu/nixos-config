@@ -39,6 +39,12 @@
           css
           rust
           go
+          c
+          cpp
+          zig
+          diff
+          gitcommit
+          just
           regex
           kdl
         ];
@@ -48,23 +54,8 @@
         };
       };
 
-      # 文本对象：vif/daf（函数）、vic/dac（类）、via/daa（参数）等
-      # 同时也是 flash.treesitter（S 键）的依赖
-      treesitter-textobjects = {
-        enable = true;
-        settings.select = {
-          enable = true;
-          lookahead = true;
-          keymaps = {
-            "af" = "@function.outer";
-            "if" = "@function.inner";
-            "ac" = "@class.outer";
-            "ic" = "@class.inner";
-            "aa" = "@parameter.outer";
-            "ia" = "@parameter.inner";
-          };
-        };
-      };
+      # 提供 queries/*/textobjects.scm 查询文件，由 editing.nix 中的 mini.ai 消费
+      treesitter-textobjects.enable = true;
 
       treesitter-context = {
         enable = true;
