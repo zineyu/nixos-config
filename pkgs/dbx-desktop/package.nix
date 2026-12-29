@@ -110,7 +110,7 @@ else
       inherit (finalAttrs) pname version src;
       pnpm = pnpm_10;
       fetcherVersion = 4;
-      hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+      hash = "sha256-PdBU+0nsuKtQN2WLoMlAvhlzSsVg7sLUUnybdIpIjco=";
     };
 
     # 上游 Cargo.lock 含 git 依赖（libsqlite3-hotbundle / mysql_common /
@@ -121,7 +121,7 @@ else
     # hash 失效时（本目录 update.sh 会自动重建）：
     #   nix build .#dbx-desktop.cargoDeps 2>&1 | grep 'got:'
     useFetchCargoVendor = true;
-    cargoHash = "sha256-TachYmf+BRpawrkKuKyDbKb+4qa4uB4o0iBl9V8HiLk=";
+    cargoHash = "sha256-mVl04u3n05SiLFp1ilgZ0Hb3/sfXS2fY3WtplqdBzVw=";
 
     nativeBuildInputs = [
       nodejs_22
