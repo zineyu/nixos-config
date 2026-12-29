@@ -20,7 +20,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: cachix/install-nix-action@v31
+    - uses: cachix/install-nix-action@v32
       with:
         extra_nix_config: |
           extra-substituters = https://zineyu.cachix.org https://cache.numtide.com https://ezkea.cachix.org
@@ -44,7 +44,7 @@ runs:
         gc-max-store-size-macos: 1G
 
     - if: inputs.cachix-token != ''
-      uses: cachix/cachix-action@v17
+      uses: cachix/cachix-action@v18
       with:
         name: zineyu
         authToken: ${{ inputs.cachix-token }}

@@ -45,7 +45,7 @@ jobs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       systems: ${{ steps.matrix.outputs.systems }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/nix-setup
 
@@ -99,7 +99,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/nix-setup
 
@@ -134,7 +134,7 @@ jobs:
     # runner 失联时不要一直挂着：正常情况 tianxuan/macbook 约 20-40 分钟。
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/free-disk
         if: runner.os == 'Linux'
@@ -172,7 +172,7 @@ jobs:
       actions: read
       issues: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/ci-issue
         with:
