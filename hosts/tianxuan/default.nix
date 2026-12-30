@@ -26,7 +26,7 @@ in {
     ../../profiles/base/nixos.nix
     ../../profiles/home/cli.nix
     ../../profiles/home/gui.nix
-    ../../profiles/desktop-wayland
+    ../../profiles/wayland
     ../../modules/system/aagl.nix
     ../../modules/system/android-tools.nix
     ../../modules/system/asusd.nix

@@ -35,7 +35,7 @@ no custom dispatcher or external structural linter.
 | `modules/home/` | Cross-platform Home Manager modules that carry real configuration or state (`fish`, `git`, `gnupg`, `kitty`, `nixvim`, `pi`, `ssh`, `yazi`, `zellij`, `zen-browser`, etc.). |
 | `profiles/base/` | Runtime baselines: `nixos.nix`, `darwin.nix`, `wsl.nix` (inherits `nixos.nix`), and `home-manager.nix`. |
 | `profiles/home/` | Reusable user role bundles: `cli.nix` (shared by all dev hosts; zero-config CLI tools live here as grouped package lists) and `gui.nix` (cross-platform GUI workstation apps). |
-| `profiles/desktop-wayland/` | Complete Linux Wayland desktop bundle (NixOS + Home Manager). |
+| `profiles/wayland/` | Complete Linux Wayland desktop bundle (NixOS + Home Manager). |
 | `profiles/server.nix` | Server infrastructure base (`nginx`/ACME, PostgreSQL, `fail2ban`, firewall, `backup`, `notify`). |
 | `hosts/<hostname>/` | Single source of truth for each machine: `default.nix` (profiles, extra modules, hardware/boot/sops wiring, per-host overrides) plus optional `hardware.nix`. |
 | `lib/` | Minimal helpers (`scanPaths`, `mime-defaults`, `nix-settings`, `mkUpdateScript`). |
