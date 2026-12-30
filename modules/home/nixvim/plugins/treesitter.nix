@@ -16,45 +16,13 @@
     plugins = {
       treesitter = {
         enable = true;
-        # 只安装常用语法；需要更多时追加，或改为
-        # pkgs.vimPlugins.nvim-treesitter.allGrammars 安装全部
-        grammarPackages = with pkgs.vimPlugins.nvim-treesitter.builtGrammars; [
-          nix
-          lua
-          luadoc
-          vim
-          vimdoc
-          markdown
-          markdown_inline
-          bash
-          fish
-          python
-          javascript
-          typescript
-          tsx
-          json
-          yaml
-          toml
-          html
-          css
-          rust
-          go
-          c
-          cpp
-          zig
-          diff
-          gitcommit
-          just
-          regex
-          kdl
-        ];
+        grammarPackages = pkgs.vimPlugins.nvim-treesitter.allGrammars;
         settings = {
           highlight.enable = true;
           indent.enable = true;
         };
       };
 
-      # 提供 queries/*/textobjects.scm 查询文件，由 editing.nix 中的 mini.ai 消费
       treesitter-textobjects.enable = true;
 
       treesitter-context = {

@@ -2,9 +2,7 @@
   programs.nixvim = {
     opts = {
       cursorline = true;
-      # Neovim 0.11+ 全局浮窗圆角（补全菜单、hover、which-key 等均生效）
       winborder = "rounded";
-      # nvim-ufo 推荐的折叠选项
       foldcolumn = "1";
       foldlevel = 99;
       foldlevelstart = 99;
@@ -20,7 +18,6 @@
     };
 
     plugins = {
-      # 缩进参考线 + 当前作用域高亮（scope 依赖 treesitter）
       indent-blankline = {
         enable = true;
         settings = {
@@ -35,7 +32,6 @@
 
       rainbow-delimiters.enable = true;
 
-      # 折叠增强：treesitter 提供折叠范围，折叠处显示行数预览
       nvim-ufo = {
         enable = true;
         settings.provider_selector.__raw = ''
@@ -52,7 +48,6 @@
           width = 48;
           pane_gap = 6;
           formats = {
-            # 快捷键渲染为键帽样式 [e]
             key.__raw = ''
               function(item)
                 return {
@@ -115,8 +110,6 @@
               }
             ];
           };
-          # 左栏放渐变 NIXVIM 标志与当前工作区信息，右栏放分组操作与列表；
-          # 窄终端下 snacks 自动将两栏纵向堆叠。
           sections = [
             {
               __raw = ''
@@ -130,7 +123,6 @@
                     { "╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝  ╚═══╝  ╚═╝╚═╝     ╚═╝", hl = "DashboardLogo6" },
                   }
 
-                  -- 读取当前工作目录与 git 分支（纯 Lua 读 .git/HEAD，无子进程开销）
                   local cwd = vim.uv.cwd() or ""
                   local short_cwd = vim.fn.fnamemodify(cwd, ":~")
                   if #short_cwd > 32 then
@@ -161,7 +153,6 @@
                   local two_pane = self._size.width >= (self.opts.width * 2 + self.opts.pane_gap)
 
                   local left = {}
-                  -- 双栏时用等宽空白行把左栏视觉居中，避免 snacks top-padding 造成右栏前几行左偏
                   if two_pane then
                     for _ = 1, 4 do
                       table.insert(left, {
@@ -251,10 +242,8 @@
         };
       };
 
-      # 颜色代码内联显示色块（#ff6600、rgb(...) 等）
       highlight-colors = {
         enable = true;
-        # 色值前显示小色块，不遮挡文字
         settings.render = "virtual";
       };
 
@@ -282,7 +271,6 @@
         pattern = ["snacks_dashboard" "SnacksDashboardOpened"];
         callback.__raw = ''
           function(ev)
-            -- 为自定义启动页高亮组注入与 Catppuccin Macchiato 协调的配色
             local hl = {
               DashboardLogo1 = { fg = "#c6a0f6" },
               DashboardLogo2 = { fg = "#b7bdf8" },

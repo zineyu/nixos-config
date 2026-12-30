@@ -1,5 +1,3 @@
-# 大部分 LSP server 二进制由各项目的 devenv.nix 提供（devShell 进入后进入 PATH），
-# package = null 表示不通过 nixvim 安装二进制；例外是 nixd。
 {
   config,
   osConfig ? {},

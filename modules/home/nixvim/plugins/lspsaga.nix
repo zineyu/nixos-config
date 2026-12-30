@@ -3,9 +3,7 @@
     enable = true;
     settings = {
       ui.border = "rounded";
-      # 关闭 code action 灯泡提示（<leader>ca 仍可随时手动打开）
       lightbulb.enable = false;
-      # hover 窗口内用 <C-d>/<C-u> 滚动（配合 hover_doc ++keep 保持窗口打开）
       scroll_preview = {
         scroll_down = "<C-d>";
         scroll_up = "<C-u>";
@@ -24,8 +22,6 @@
     {
       mode = "n";
       key = "gl";
-      # 与 ]d/[d 落点后的 float 完全一致：复刻 lspsaga goto_pos 里的
-      # vim.diagnostic.open_float 调用（含其原样的 format 函数）
       action.__raw = ''
         function()
           vim.diagnostic.open_float({
