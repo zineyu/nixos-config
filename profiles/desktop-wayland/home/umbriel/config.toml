@@ -1,11 +1,3 @@
-# Umbriel 配置：由 niri 的 config.kdl 迁移而来。
-# 改完用 `umbriel config validate -c <file>` 校验；nix build 时也会校验一次
-# （见 env/desktop/home/umbriel/default.nix）。
-#
-# 完整选项见 https://docs.noctalia.dev/umbriel/
-
-# Noctalia 把壁纸调色板渲染成 noctalia.toml（内建模板 umbriel）；文件不存在时
-# 这个 include 直接忽略，合成器用内建配色。
 [include.optional]
 files = ["noctalia.toml"]
 
@@ -17,8 +9,6 @@ files = ["noctalia.toml"]
 # programs.noctalia.systemd），这里不重复写 autostart。
 show_cheatsheet = false
 
-# 原来写在 niri 的 environment 块里；Umbriel 会把这些变量同时发布给 systemd user
-# manager，Noctalia 等会话服务也能看到。改动这里需要重启会话。
 [environment]
 ELECTRON_OZONE_PLATFORM_HINT = "auto"
 QT_QPA_PLATFORMTHEME = "gtk3"

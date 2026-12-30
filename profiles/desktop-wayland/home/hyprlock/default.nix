@@ -1,7 +1,3 @@
-# 独立锁屏与空闲守护（hyprlock + hypridle），替代 Noctalia 内置锁屏。
-#
-# 配色由 catppuccin/nix（macchiato / blue）提供变量（关闭其默认布局以免覆盖），
-# 字体、圆角与磨砂质感对齐 Umbriel 与 Noctalia 的桌面风格。
 {
   config,
   pkgs,

@@ -1,5 +1,3 @@
-# SSH 客户端基础配置（主机真实地址来自 sops-nix；EasyTier *.et.net 别名由
-# modules/shared/easytier.nix 在启用 EasyTier 的机器上自动注入）。
 {
   config,
   vars,

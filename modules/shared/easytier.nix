@@ -1,7 +1,3 @@
-# EasyTier 跨平台共享层（NixOS + nix-darwin）：
-# - 网络凭据（secrets/easytier.yaml）与运行时 TOML 模板渲染；
-# - 通过 home-manager.sharedModules 自动向用户环境注入 *.et.net SSH 别名
-#   （无用户环境的服务器如 aliyun-01 上该列表惰性不生效）。
 {
   config,
   lib,
@@ -66,8 +62,6 @@ in {
       '';
     };
 
-    # 启用 EasyTier 的主机自动获得 *.et.net MagicDNS SSH 别名；未启用 EasyTier 的
-    # 主机（如 work-hp-laptop）天然不包含这些不可达别名。
     home-manager.sharedModules = [
       {
         programs.ssh.extraConfig = lib.mkAfter ''

@@ -1,7 +1,3 @@
-# Luogu 每日签到工具。
-#
-# package.nix 放在 pkgs/ 下才会被 flake 暴露为 `.#luogu-checkin`，
-# `checks.update-scripts` 从 flake 派生更新清单，nix-update 才能升级它。
 {
   buildGoModule,
   fetchFromGitHub,

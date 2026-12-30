@@ -1,4 +1,3 @@
-# Android 调试（udev USB 权限规则 + adb/fastboot CLI）。
 {pkgs, ...}: {
   services.udev.extraRules = ''
     # Xiaomi

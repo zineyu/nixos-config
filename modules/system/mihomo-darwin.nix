@@ -1,4 +1,3 @@
-# Mihomo 代理内核（nix-darwin 侧，同时通过 home-manager.sharedModules 交付 CLI）。
 {
   config,
   lib,

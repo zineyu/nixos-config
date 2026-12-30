@@ -1,4 +1,3 @@
-# macOS Rime 输入法（Squirrel + 雾凇拼音 + 小鹤双拼）。
 {
   lib,
   pkgs,

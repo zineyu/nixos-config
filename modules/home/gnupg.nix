@@ -22,8 +22,6 @@
 
   pinentryW32 = pkgs.callPackage ../../pkgs/pinentry-w32/package.nix {};
 
-  # 图形化 pinentry 需要 DISPLAY 或 WAYLAND_DISPLAY 指向一个活着的合成器。
-  # 先用无害的 BYE 探测 pinentry-qt 能否初始化显示，失败则回退到终端 curses。
   pinentryDispatch = pkgs.writeShellScriptBin "pinentry" ''
     if [ -n "''${WAYLAND_DISPLAY:-}''${DISPLAY:-}" ]; then
       if (printf 'BYE\n' | ${pkgs.coreutils}/bin/timeout 1 ${pkgs.pinentry-qt}/bin/pinentry-qt) >/dev/null 2>&1; then
@@ -143,7 +141,6 @@ in {
 
   programs.ssh = {
     enableDefaultConfig = false;
-    # HM 要求关闭 enableDefaultConfig 后显式声明默认 host 块才能写 extraConfig。
     settings."*" = lib.mkDefault {};
   };
 

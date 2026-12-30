@@ -1,8 +1,3 @@
-# 服务器数据备份：
-# 1. 本机 PostgreSQL 每日逻辑全量导出（/var/backup/postgresql/all.sql.gz）。
-# 2. Restic 异地加密备份至 S3 兼容存储，路径由各服务通过 my.backup.paths 自行注册。
-#
-# 凭据由 sops-nix 从主机 defaultSopsFile 的 `restic_s3` 字段解密并通过 EnvironmentFile 注入。
 {
   config,
   lib,
@@ -30,7 +25,6 @@
         exit 0
       fi
 
-      # 首次运行自动初始化仓库（退出码 10 表示仓库尚不存在，其他错误直接暴露）。
       status=0
       restic cat config --no-lock >/dev/null || status=$?
       if [ "$status" -eq 10 ]; then

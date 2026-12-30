@@ -33,7 +33,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # 预构建的 nix-index 数据库（每周更新）：comma 与 command-not-found 都从这里取库。
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -42,7 +41,6 @@
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
       inputs = {
-        # IMPORTANT: To ensure compatibility with the latest Firefox version, use nixpkgs-unstable.
         nixpkgs.follows = "nixpkgs";
         home-manager.follows = "home-manager";
       };
@@ -53,7 +51,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # pi 官方 flake（stable 分支）。
     pi = {
       url = "github:earendil-works/pi/stable";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -191,12 +188,11 @@
               inherit nixosConfigurations darwinConfigurations ciMatrix;
               inherit (pkgMatrix) packageMatrix;
 
-              # CI 单点构建目标（build.yml）：本系统的整机闭包、自定义包、checks 与 formatter。
               cacheable = lib.genAttrs systemNames (
                 system:
                   self.packages.${system}
                   // lib.mapAttrs' (name: drv: lib.nameValuePair "check-${name}" drv) (
-                    builtins.removeAttrs self.checks.${system} ["lint"]
+                    removeAttrs self.checks.${system} ["lint"]
                   )
                   // {
                     formatter = self.formatter.${system};

@@ -1,4 +1,3 @@
-# EasyTier 去中心化 P2P Mesh 虚拟网络（nix-darwin 侧）。
 {
   config,
   pkgs,

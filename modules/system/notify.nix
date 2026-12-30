@@ -1,4 +1,3 @@
-# 服务端 systemd OnFailure 通用 Gotify 告警模板（notify-gotify@%n.service）。
 {
   config,
   lib,

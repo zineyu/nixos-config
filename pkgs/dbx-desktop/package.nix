@@ -1,6 +1,3 @@
-# DBX Desktop：按平台分别打包。
-# - Darwin：上游 release 的预编译 .app（保留签名与公证）
-# - Linux ：从源码构建（Tauri 2 + Vue 3 + Rust），不再依赖上游 flake
 {
   lib,
   stdenv,
@@ -54,8 +51,6 @@ then
   stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "dbx-desktop";
     version = "0.6.86-beta.20261229.1";
-    # 上游 release tag 与资产名中的版本可能不同（tag v0.6.65 对应资产
-    # DBX_0.6.65-beta.20261103.1_arm64.app.tar.gz），故单独声明 tag。
     releaseTag = "0.6.86";
 
     src = fetchurl {
@@ -74,7 +69,6 @@ then
       runHook postInstall
     '';
 
-    # Keep the upstream Developer ID signature and notarization ticket intact.
     dontFixup = true;
 
     meta = {
@@ -91,7 +85,6 @@ else
     pname = "dbx-desktop";
     version = "0.6.86-beta.20261229.1";
 
-    # 上游 release tag 对应的 commit；version/rev/hash 由本目录 update.sh 自动更新
     src = fetchFromGitHub {
       owner = "t8y2";
       repo = "dbx";
@@ -99,13 +92,6 @@ else
       hash = "sha256-Ece8gZOSx+RkP/PcP3m9my9XBZvH2Z7+GvpukZK7hjo=";
     };
 
-    # 上游 packageManager 为 pnpm@10.34.x，其 package.json 里的 pnpm.overrides
-    # 与 pnpm-lock.yaml 的 overrides 段匹配；pnpm 11+ 只读 pnpm-workspace.yaml
-    # 的 overrides，会报 ERR_PNPM_LOCKFILE_CONFIG_MISMATCH，故显式钉 pnpm_10。
-    # fetcherVersion = 4 的 FOD 产物随 pnpm 大版本变化；本 hash 基于 pnpm_10 计算，
-    # 换 pnpm 大版本或 nixpkgs 升级 sqlite 时需重新生成
-    # （本目录 update.sh 会在版本未变但构建失败时自动重建）：
-    #   nix build .#dbx-desktop.pnpmDeps 2>&1 | grep 'got:'
     pnpmDeps = fetchPnpmDeps {
       inherit (finalAttrs) pname version src;
       pnpm = pnpm_10;
@@ -113,13 +99,6 @@ else
       hash = "sha256-PdBU+0nsuKtQN2WLoMlAvhlzSsVg7sLUUnybdIpIjco=";
     };
 
-    # 上游 Cargo.lock 含 git 依赖（libsqlite3-hotbundle / mysql_common /
-    # mysql_async / tokio-postgres）。之前用 cargoLock.outputHashes，需按
-    # "crate-version" 逐条维护，上游 bump 依赖时得人工对齐键名。
-    # useFetchCargoVendor 把整份 vendor 目录当作单个 FOD，只有一条 hash；
-    # 且求值期不读 src 里的 Cargo.lock（不再是 IFD，`--no-build` 求值可用）。
-    # hash 失效时（本目录 update.sh 会自动重建）：
-    #   nix build .#dbx-desktop.cargoDeps 2>&1 | grep 'got:'
     useFetchCargoVendor = true;
     cargoHash = "sha256-mVl04u3n05SiLFp1ilgZ0Hb3/sfXS2fY3WtplqdBzVw=";
 
@@ -140,11 +119,6 @@ else
 
     buildInputs = [
       openssl
-      # rustls 的 aws-lc-rs 后端会编译 aws-lc-sys；nixpkgs 的 cargo setup hook
-      # 全局导出 AWS_LC_SYS_USE_SYSTEM=1（见 pkgs/build-support/rust/hooks/
-      # cargo-setup-hook.sh），即要求链接系统 AWS-LC，否则 build script panic。
-      # aws-lc-sys >= 0.42 靠 pkg-config 发现它（模块 aws-lc / libcrypto-awslc，
-      # 需要 dev 输出里的 share/rust/aws_lc_bindings.rs）。
       aws-lc
       webkitgtk_4_1
       gtk3
@@ -167,24 +141,11 @@ else
     ];
 
     env = {
-      # 不要设 OPENSSL_DIR / OPENSSL_INCLUDE_DIR / OPENSSL_LIB_DIR：aws-lc-sys 的
-      # system 探测只在"这些变量全未设置"时才回退到 pkg-config，否则只会拿
-      # OPENSSL_* 指向的普通 OpenSSL 当候选并因缺少 AWS-LC 标记而失败。
-      # openssl-sys 本身由 cargo setup hook 的 OPENSSL_NO_VENDOR=1 + pkg-config 处理。
-      #
-      # Tauri 构建期读取，跳过 dev server 检查
       TAURI_SKIP_DEVSERVER_CHECK = "true";
-
-      # 上游 release profile 是 `lto = true` + `codegen-units = 1`（全程序 fat LTO），
-      # 实测编译/链接阶段只吃满一个核，是构建时长的绝对大头。这里用 cargo 的
-      # 环境变量覆盖而不是改 Cargo.toml（源码不可变）：thin LTO 可并行，运行性能
-      # 与 fat LTO 差异在个位数百分比，对 DB 客户端无感。
-      # 想完全对齐上游产物（体积最小）时删掉这两行即可。
       CARGO_PROFILE_RELEASE_LTO = "thin";
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "16";
     };
 
-    # mold 经 gcc 包装器以 -fuse-ld=mold 使用；rustPlatform 支持列表形式 RUSTFLAGS。
     RUSTFLAGS = [
       "-C"
       "link-arg=-fuse-ld=mold"
@@ -234,8 +195,6 @@ else
 
     preConfigure = ''
       export HOME=$TMPDIR
-      # package.json 的 "packageManager" 字段会让 pnpm 通过 corepack 联网
-      # 校验版本，沙箱内必须移除（用 jq 避免留下尾逗号）。
       if [ -f package.json ]; then
         jq 'del(.packageManager)' package.json > package.json.tmp \
           && mv package.json.tmp package.json
@@ -245,8 +204,6 @@ else
     buildPhase = ''
       runHook preBuild
 
-      # 必须用 `tauri build --no-bundle`（内部执行 beforeBuildCommand = pnpm build），
-      # 裸 cargo build 不会嵌入前端资源，运行时 WebView 无 UI 可加载。
       cargo tauri build --no-bundle
 
       runHook postBuild
@@ -258,7 +215,6 @@ else
       mkdir -p $out/bin
       cp target/release/dbx $out/bin/dbx
 
-      # hicolor 图标：覆盖常用尺寸，保证各桌面环境可用
       if [ -d src-tauri/icons ]; then
         for size in 32 128; do
           if [ -f "src-tauri/icons/''${size}x''${size}.png" ]; then
@@ -302,8 +258,6 @@ else
       runHook postInstall
     '';
 
-    # libappindicator-sys 运行时 dlopen 库文件，dlopen 不读 RPATH，
-    # 需经 wrapGAppsHook3 的 gappsWrapperArgs 注入 LD_LIBRARY_PATH。
     preFixup = ''
       gappsWrapperArgs+=(
         --prefix LD_LIBRARY_PATH : "${
@@ -317,9 +271,6 @@ else
 
     doCheck = false;
 
-    # 多源 + FOD hash 重建逻辑超出 nix-update 能力，参考上游
-    # .github/workflows/update-nix-pnpm-hash.yml 的模式由脚本维护。
-    # 运行：nix run .#dbx-desktop.updateScript
     passthru.updateScript = writeShellApplication {
       name = "update-dbx-desktop";
       runtimeInputs = [
@@ -327,8 +278,6 @@ else
         jq
         git
         nix
-        # update.sh 用 perl -0pi 改写 FOD hash；本机 PATH 没有 perl，
-        # 只有靠 runtimeInputs 才能让修复路径在开发机上可用。
         perl
       ];
       text = builtins.readFile ./update.sh;

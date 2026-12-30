@@ -22,8 +22,6 @@
   callAll = pkgs:
     lib.mapAttrs (_: entry: pkgs.callPackage entry.file {}) entries;
 
-  # 直接从 perSystem 已求值的 self.packages 派生 CI 矩阵与 updateScript 覆盖校验，
-  # 不再额外实例化一套 nixpkgs。
   mkMatrix = {
     selfPackages,
     systemNames,
