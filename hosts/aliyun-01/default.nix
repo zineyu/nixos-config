@@ -23,7 +23,10 @@
   sops = {
     defaultSopsFile = ../../secrets/aliyun-01.yaml;
     defaultSopsFormat = "yaml";
-    age.sshKeyPaths = ["/etc/ssh/ssh_host_ed25519_key"];
+    age = {
+      keyFile = "/var/lib/sops-nix/key.txt";
+      sshKeyPaths = [];
+    };
   };
 
   # Workaround for https://github.com/NixOS/nix/issues/8502
@@ -33,7 +36,7 @@
   zramSwap.enable = true;
   networking.domain = "";
   users.users.root.openssh.authorizedKeys.keys = [
-    vars.ssh.zinePublicKey
+    vars.ssh.personalPublicKey
   ];
 
   # 公网服务器：允许非虚拟网段经密钥登录（仍禁用密码）。

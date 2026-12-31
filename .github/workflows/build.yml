@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths: &watch-paths
       - .github/**
+      - .sops.yaml
       - flake.lock
       - flake.nix
       - lib/**
@@ -16,6 +17,7 @@ on:
       - pkgs/**
       - profiles/**
       - scripts/**
+      - secrets/**
       - vars/**
   pull_request:
     branches: [main]

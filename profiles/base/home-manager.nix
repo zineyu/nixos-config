@@ -14,8 +14,5 @@
     extraSpecialArgs = {
       inherit inputs vars extraLibs;
     };
-    sharedModules = [
-      inputs.sops-nix.homeManagerModules.sops
-    ];
   };
 }

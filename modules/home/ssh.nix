@@ -1,25 +1,27 @@
 {
   config,
+  lib,
   vars,
   ...
 }: {
-  programs.ssh.enable = true;
-
-  home.file.".ssh/authorized_keys".text = "${vars.ssh.zinePublicKey}\n";
-
-  sops.secrets.aliyun-01 = {
-    sopsFile = ../../secrets/ssh-hosts.yaml;
+  options.my.ssh.enableAliyunHost = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = "是否写入 aliyun-01 的 SSH 主机别名（工作本关闭）。";
   };
 
-  sops.templates.ssh-hosts = {
-    content = ''
-      Host aliyun-01
-        HostName ${config.sops.placeholder.aliyun-01}
-        User root
-    '';
-  };
+  config = {
+    programs.ssh = {
+      enable = true;
+      enableDefaultConfig = false;
+      settings."*" = lib.mkDefault {};
+      extraConfig = lib.mkIf config.my.ssh.enableAliyunHost ''
+        Host aliyun-01
+          HostName et.zineyu.cn
+          User root
+      '';
+    };
 
-  programs.ssh.extraConfig = ''
-    Include ${config.sops.templates.ssh-hosts.path}
-  '';
+    home.file.".ssh/authorized_keys".text = "${vars.ssh.personalPublicKey}\n";
+  };
 }

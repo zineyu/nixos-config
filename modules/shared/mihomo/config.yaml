@@ -97,7 +97,7 @@ tun:
 proxy-providers:
   nodes:
     type: file
-    # 由 units/mihomo/{system,darwin}.nix 注入：sops 解密的代理凭据（secrets/mihomo.yaml）。
+    # 由 modules/system/mihomo-{nixos,darwin}.nix 注入：sops 解密的代理凭据（secrets/mihomo.yaml）。
     path: "@proxies_file@"
 
 proxy-groups:

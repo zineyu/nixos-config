@@ -117,10 +117,6 @@ push-cachix host=`hostname`:
 cachix-token:
     sops secrets/cachix.yaml
 
-# Edit the encrypted SSH hosts alias file
-ssh-hosts:
-    sops secrets/ssh-hosts.yaml
-
 # Edit an encrypted host secret (e.g. just sops-edit aliyun-01)
 sops-edit host:
     sops secrets/{{host}}.yaml

@@ -280,7 +280,7 @@
                       pkgs.alejandra
                       pkgs.deadnix
                       pkgs.statix
-                      pkgs.python3
+                      (pkgs.python3.withPackages (ps: [ps.pyyaml]))
                     ];
                   }
                   ''
@@ -293,6 +293,8 @@
                     statix check .
                     echo "Linting the vendored pstack skills..."
                     python3 scripts/lint-skills.py --root modules/home/pi/extensions/pi-pstack/pstack/skills --flat
+                    echo "Linting SOPS encrypted files and recipients..."
+                    python3 scripts/lint-sops.py --root .
                     touch $out
                   '';
               };

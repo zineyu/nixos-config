@@ -1,4 +1,8 @@
-{vars, ...}: {
+{
+  config,
+  vars,
+  ...
+}: {
   config = {
     programs.jujutsu = {
       enable = true;
@@ -9,7 +13,7 @@
         };
 
         signing = {
-          key = "23D4E0D603C3F90E";
+          key = config.my.gnupg.signingKey;
           backend = "gpg";
           behavior = "own";
         };

@@ -25,6 +25,7 @@ in {
     description = "Luogu daily check-in";
     after = ["network-online.target"];
     wants = ["network-online.target"];
+    unitConfig.OnFailure = ["notify-gotify@%n.service"];
     serviceConfig = {
       Type = "oneshot";
       TimeoutStartSec = "2min";
@@ -32,6 +33,10 @@ in {
       EnvironmentFile = config.sops.secrets.luogu_checkin.path;
       User = "luogu-checkin";
       Group = "luogu-checkin";
+      NoNewPrivileges = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateTmp = true;
     };
   };
 

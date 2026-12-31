@@ -22,12 +22,24 @@
       files = "^modules/home/pi/extensions/pi-pstack/pstack/skills/";
       pass_filenames = false;
     };
+
+    lint-sops = {
+      enable = true;
+      name = "lint-sops";
+      entry = "${pkgs.python3.withPackages (ps: [ps.pyyaml])}/bin/python3 scripts/lint-sops.py --root .";
+      language = "system";
+      files = "^(\\.sops\\.yaml|secrets/.*\\.yaml)$";
+      pass_filenames = false;
+    };
+
+    gitleaks.enable = true;
   };
 
   packages = with pkgs; [
     cachix
     curl
     git
+    gitleaks
     alejandra
     deadnix
     statix

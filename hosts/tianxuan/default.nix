@@ -42,9 +42,12 @@ in {
 
   time.timeZone = "Asia/Shanghai";
 
-  # System activation runs before /home is mounted, so keep the system copy
-  # of the administrator age identity on the root filesystem.
-  sops.age.keyFile = "/var/lib/sops-nix/key.txt";
+  # 本机独立后量子 age host key（ML-KEM-768 + X25519，0400 root:root），
+  # 放根分区确保系统激活在挂载独立 /home 之前可正常解密。
+  sops.age = {
+    keyFile = "/var/lib/sops-nix/key.txt";
+    sshKeyPaths = [];
+  };
 
   boot.kernelPackages = pkgs.linuxPackages_latest;
 

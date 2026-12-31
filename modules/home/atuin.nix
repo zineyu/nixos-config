@@ -1,9 +1,5 @@
-{config, ...}: {
-  sops.secrets.atuin_key = {
-    sopsFile = ../../secrets/atuin.yaml;
-    mode = "0400";
-  };
-
+# 新机初始化时执行 `atuin login`（或从冷备 U 盘恢复 ~/.local/share/atuin/key）。
+{...}: {
   programs.atuin = {
     enable = true;
     enableFishIntegration = true;
@@ -13,7 +9,4 @@
       keymap_mode = "vim-insert";
     };
   };
-
-  home.file.".local/share/atuin/key".source =
-    config.lib.file.mkOutOfStoreSymlink config.sops.secrets.atuin_key.path;
 }

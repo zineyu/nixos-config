@@ -47,6 +47,6 @@ in {
     isNormalUser = true;
     extraGroups = ["wheel"];
     shell = pkgs.fish;
-    openssh.authorizedKeys.keys = [vars.ssh.zinePublicKey];
+    openssh.authorizedKeys.keys = [vars.ssh.personalPublicKey];
   };
 }

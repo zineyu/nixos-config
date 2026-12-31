@@ -4,5 +4,7 @@
     email = "zine.xlws@gmail.com";
   };
 
-  ssh.zinePublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG9FM2h9+ysNfpHf0p2714ZijVYCPJyjiRwhhrc0BDKe openpgp:0xF933CFED";
+  # 个人域 PGP [A] 子密钥（EBDA3BB447D3ECC4）导出的 SSH 公钥；
+  # 仅授权个人主机与 aliyun-01，绝不混入工作本公钥。
+  ssh.personalPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ+3TKhGSAEhVkCOO1KGSDqCDolM9nYr+tF9C/SCijpi openpgp:0x47D3ECC4";
 }

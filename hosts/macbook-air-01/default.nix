@@ -8,13 +8,10 @@
     ../../modules/system/sshd-darwin.nix
   ];
 
-  # 首次启用前需将管理员 age identity 复制到 /var/lib/sops-nix/key.txt。
-  sops = {
-    defaultSopsFile = ../../secrets/macbook-air-01.yaml;
-    age = {
-      keyFile = "/var/lib/sops-nix/key.txt";
-      sshKeyPaths = [];
-    };
+  # 本机独立 age host key（不再复用管理员密钥），首次启用前在目标机生成 /var/lib/sops-nix/key.txt。
+  sops.age = {
+    keyFile = "/var/lib/sops-nix/key.txt";
+    sshKeyPaths = [];
   };
 
   fonts.packages = [pkgs.maple-mono.NF-CN];

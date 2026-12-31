@@ -1,4 +1,5 @@
 {
+  config,
   vars,
   pkgs,
   ...
@@ -15,7 +16,7 @@
         user = {
           email = vars.git.email;
           name = vars.git.name;
-          signingKey = "23D4E0D603C3F90E";
+          signingKey = config.my.gnupg.signingKey;
         };
 
         core.editor = "nvim";
