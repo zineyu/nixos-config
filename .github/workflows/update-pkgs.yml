@@ -105,7 +105,7 @@ jobs:
           shopt -s nullglob
           failed=(_out/failed/*.txt)
           if [ "${#failed[@]}" -gt 0 ]; then
-            echo "::error::以下包的 updateScript 失败: ${failed[*]}"
+            echo "::error::以下包的 updateScript 失败: ${failed[*]-}"
             exit 1
           fi
 
@@ -155,8 +155,8 @@ jobs:
               printf '%s\n' "patch apply failed" > "_verify_fail/fail-${name}.txt"
             fi
           done
-          echo "to_build=${to_build[*]}" >> "$GITHUB_OUTPUT"
-          echo "to_build=${to_build[*]}"
+          echo "to_build=${to_build[*]-}" >> "$GITHUB_OUTPUT"
+          echo "to_build=${to_build[*]-}"
 
       - uses: ./.github/actions/free-disk
         if: steps.prepare.outputs.to_build != '' && runner.os == 'Linux'
@@ -197,7 +197,7 @@ jobs:
           shopt -s nullglob
           failed=(_verify_fail/fail-*.txt)
           if [ "${#failed[@]}" -gt 0 ]; then
-            echo "::error::以下包在 ${{ matrix.system }} 上验证失败: ${failed[*]}"
+            echo "::error::以下包在 ${{ matrix.system }} 上验证失败: ${failed[*]-}"
             exit 1
           fi
 
