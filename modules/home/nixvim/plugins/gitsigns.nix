@@ -35,18 +35,6 @@
     }
     {
       mode = "n";
-      key = "<leader>hs";
-      action.__raw = ''function() require("gitsigns").stage_hunk() end'';
-      options.desc = "Stage hunk";
-    }
-    {
-      mode = "v";
-      key = "<leader>hs";
-      action.__raw = ''function() require("gitsigns").stage_hunk({ vim.fn.line("."), vim.fn.line("v") }) end'';
-      options.desc = "Stage hunk";
-    }
-    {
-      mode = "n";
       key = "<leader>hr";
       action.__raw = ''function() require("gitsigns").reset_hunk() end'';
       options.desc = "Reset hunk";

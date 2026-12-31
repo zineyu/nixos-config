@@ -51,8 +51,6 @@
       settings.signs = true;
     };
 
-    illuminate.enable = true;
-
     guess-indent.enable = true;
   };
 
@@ -60,7 +58,7 @@
     {
       mode = "n";
       key = "<leader>ft";
-      action = "<cmd>TodoTelescope<cr>";
+      action.__raw = "function() Snacks.picker.todo_comments() end";
       options.desc = "Find TODOs";
     }
     {
@@ -86,6 +84,18 @@
       key = "<leader>o";
       action.__raw = "function() require('mini.files').open(vim.uv.cwd()) end";
       options.desc = "Open explorer at cwd";
+    }
+  ];
+
+  programs.nixvim.autoCmd = [
+    {
+      event = "User";
+      pattern = "MiniFilesActionRename";
+      callback.__raw = ''
+        function(event)
+          Snacks.rename.on_rename_file(event.data.from, event.data.to)
+        end
+      '';
     }
   ];
 }

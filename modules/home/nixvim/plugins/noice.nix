@@ -18,6 +18,5 @@
         };
       };
     };
-    notify.enable = true;
   };
 }

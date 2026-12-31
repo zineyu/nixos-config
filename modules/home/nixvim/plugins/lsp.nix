@@ -70,9 +70,75 @@ in {
   programs.nixvim.keymaps = [
     {
       mode = "n";
-      key = "<leader>ih";
-      action.__raw = "function() vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled()) end";
-      options.desc = "Toggle inlay hints";
+      key = "K";
+      action.__raw = "function() vim.lsp.buf.hover() end";
+      options.desc = "Hover doc";
+    }
+    {
+      mode = "n";
+      key = "gl";
+      action.__raw = ''
+        function()
+          vim.diagnostic.open_float({
+            border = "rounded",
+            format = function(d)
+              if vim.bo[0].filetype ~= "rust" then
+                return d.message
+              end
+              return d.message:find("\n`$") and d.message:gsub("\n`$", "`") or d.message
+            end,
+            header = "",
+            prefix = { "• ", "Title" },
+            focus = false,
+          })
+        end
+      '';
+      options.desc = "Line diagnostics";
+    }
+    {
+      mode = "n";
+      key = "gd";
+      action.__raw = "function() Snacks.picker.lsp_definitions() end";
+      options.desc = "Goto definition";
+    }
+    {
+      mode = "n";
+      key = "gD";
+      action.__raw = "function() Snacks.picker.lsp_declarations() end";
+      options.desc = "Goto declaration";
+    }
+    {
+      mode = "n";
+      key = "grr";
+      action.__raw = "function() Snacks.picker.lsp_references() end";
+      options.desc = "References";
+    }
+    {
+      mode = "n";
+      key = "gI";
+      action.__raw = "function() Snacks.picker.lsp_implementations() end";
+      options.desc = "Goto implementation";
+    }
+    {
+      mode = "n";
+      key = "gy";
+      action.__raw = "function() Snacks.picker.lsp_type_definitions() end";
+      options.desc = "Goto type definition";
+    }
+    {
+      mode = [
+        "n"
+        "v"
+      ];
+      key = "<leader>ca";
+      action.__raw = "function() vim.lsp.buf.code_action() end";
+      options.desc = "Code action";
+    }
+    {
+      mode = "n";
+      key = "<leader>rn";
+      action.__raw = "function() vim.lsp.buf.rename() end";
+      options.desc = "Rename";
     }
   ];
 }

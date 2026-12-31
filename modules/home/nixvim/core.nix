@@ -16,6 +16,12 @@ in {
     enableMan = false;
     nixpkgs.useGlobalPackages = true;
 
+    performance.byteCompileLua = {
+      enable = true;
+      initLua = true;
+      configs = true;
+    };
+
     clipboard = {
       register = "unnamedplus";
       providers.wl-copy.enable = isLinux && !isWsl;
@@ -47,17 +53,17 @@ in {
         integrations = {
           blink_cmp = true;
           bufferline = true;
+          dropbar = {
+            enabled = true;
+            color_mode = true;
+          };
           gitsigns = true;
-          illuminate.enabled = true;
-          indent_blankline.enabled = true;
-          lsp_saga = true;
+          grug_far = true;
           mini.enabled = true;
           noice = true;
-          notify = true;
           rainbow_delimiters = true;
           render_markdown = true;
           snacks.enabled = true;
-          telescope.enabled = true;
           treesitter = true;
           treesitter_context = true;
           trouble = true;
@@ -66,10 +72,6 @@ in {
         };
       };
     };
-    plugins = {
-      lualine.enable = true;
-    };
-
     opts = {
       tabstop = 4;
       shiftwidth = 4;

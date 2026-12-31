@@ -31,7 +31,15 @@
         }
         {
           __unkeyed-1 = "<leader>h";
-          group = "Git Hunk";
+          group = "Hunk";
+        }
+        {
+          __unkeyed-1 = "<leader>j";
+          group = "Jujutsu";
+        }
+        {
+          __unkeyed-1 = "<leader>s";
+          group = "Search & Replace";
         }
         {
           __unkeyed-1 = "gs";
