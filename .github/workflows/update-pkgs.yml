@@ -33,9 +33,6 @@ jobs:
           set -euo pipefail
           nix eval --raw .#checks.x86_64-linux.update-scripts.drvPath
           json=$(nix eval --json .#packageMatrix)
-          # 每个系统一个 update job（job 内串行跑该系统所有包的 updateScript），
-          # 每个系统一个 verify job（job 内串行构建该系统所有受影响包），取代原来的
-          # 每包（每系统）一个 runner。
           echo "update=$(jq -c '{include: ([.update[] | {system, runner}] | unique_by(.system))}' <<<"$json")" >> "$GITHUB_OUTPUT"
           echo "verify=$(jq -c '{include: ([.verify[] | {system, runner}] | unique_by(.system))}' <<<"$json")" >> "$GITHUB_OUTPUT"
           jq '.' <<<"$json"
@@ -55,7 +52,6 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _out/patches _out/failed _out/changed
-          # meta 文件保证即使后续步骤失败也会上传 artifact，下游下载不会落空。
           printf '{}\n' > "_out/meta-${{ matrix.system }}.json"
 
       - uses: ./.github/actions/free-disk
@@ -64,7 +60,6 @@ jobs:
       - uses: ./.github/actions/nix-setup
         with:
           cachix-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          # updateScript 会校验甚至重建 FOD，store 体积交给 cachix。
           store-cache: "false"
 
       - name: Run updateScript for ${{ matrix.system }} packages
@@ -90,8 +85,6 @@ jobs:
               echo "::error::${name} updateScript 执行失败"
               printf '%s\n' "updateScript failed" > "_out/failed/${name}.txt"
             fi
-            # 每个包跑完都恢复到干净工作区，避免某个 updateScript 中途失败
-            # 留下的半成品 package.nix 让后续包的 flake 求值连带失败。
             git reset -q -- "$dir" >/dev/null 2>&1 || true
             git checkout -- "$dir" >/dev/null 2>&1 || true
             git clean -fdq -- "$dir" >/dev/null 2>&1 || true
@@ -292,7 +285,6 @@ jobs:
           echo "::error::以下包停在旧版本，需要人工处理: $BLOCKED"
           exit 1
 
-  # 含 commit 阶段的“有包停在旧版本”失败，统一汇总为一个 issue。
   report:
     name: report
     needs: [discover, update, verify, commit]
