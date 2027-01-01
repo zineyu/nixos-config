@@ -6,25 +6,23 @@
 }: let
   cfg = config.my.hyprlock;
   scale = n: builtins.floor (n * cfg.fontScale);
-  lockIfIdle = pkgs.writeShellScript "hypridle-lock-if-idle" ''
-    if ${lib.getExe pkgs.playerctl} -a status 2>/dev/null | grep -qx Playing; then
-      exit 0
-    fi
-    exec loginctl lock-session
-  '';
-  batteryStatus = pkgs.writeShellScript "hyprlock-battery" ''
-    for bat in /sys/class/power_supply/BAT*; do
-      [ -r "$bat/capacity" ] || continue
-      cap=$(cat "$bat/capacity")
-      status=$(cat "$bat/status" 2>/dev/null || echo "")
-      if [ "$status" = "Charging" ]; then
-        echo "󰂄 $cap%"
-      else
-        echo "󰁹 $cap%"
-      fi
-      exit 0
-    done
-  '';
+  batteryStatus = pkgs.writeShellApplication {
+    name = "hyprlock-battery";
+    runtimeInputs = [pkgs.coreutils];
+    text = ''
+      for bat in /sys/class/power_supply/BAT*; do
+        [ -r "$bat/capacity" ] || continue
+        cap=$(cat "$bat/capacity")
+        status=$(cat "$bat/status" 2>/dev/null || echo "")
+        if [ "$status" = "Charging" ]; then
+          echo "󰂄 $cap%"
+        else
+          echo "󰁹 $cap%"
+        fi
+        exit 0
+      done
+    '';
+  };
 in {
   options.my.hyprlock.fontScale = lib.mkOption {
     type = lib.types.float;
@@ -75,7 +73,7 @@ in {
           # 日期
           {
             monitor = "";
-            text = ''cmd[update:43200000] date +"%A, %B %d"'';
+            text = ''cmd[update:43200000] ${lib.getExe' pkgs.coreutils "date"} +"%A, %B %d"'';
             color = "$subtext1";
             font_size = scale 20;
             font_family = "Inter";
@@ -108,7 +106,7 @@ in {
           # 底部状态（键盘布局 + 电池）
           {
             monitor = "";
-            text = ''cmd[update:30000] echo "󰌌 $LAYOUT  •  $(${batteryStatus})"'';
+            text = ''cmd[update:30000] echo "󰌌 $LAYOUT  •  $(${lib.getExe batteryStatus})"'';
             color = "$subtext0";
             font_size = scale 13;
             font_family = "Maple Mono NF CN";
@@ -140,31 +138,6 @@ in {
             position = "0, ${toString (scale (-70))}";
             halign = "center";
             valign = "center";
-          }
-        ];
-      };
-    };
-
-    services.hypridle = {
-      enable = true;
-      systemdTarget = "umbriel-session.target";
-
-      settings = {
-        general = {
-          lock_cmd = "${lib.getExe' pkgs.procps "pidof"} hyprlock || ${lib.getExe pkgs.hyprlock}";
-          before_sleep_cmd = "loginctl lock-session";
-          after_sleep_cmd = "umbriel msg dpms-on";
-        };
-
-        listener = [
-          {
-            timeout = 300;
-            on-timeout = "${lockIfIdle}";
-          }
-          {
-            timeout = 600;
-            on-timeout = "umbriel msg dpms-off";
-            on-resume = "umbriel msg dpms-on";
           }
         ];
       };

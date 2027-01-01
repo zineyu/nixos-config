@@ -85,6 +85,10 @@ in {
   # 启用系统级 hyprlock 支持（提供 /etc/pam.d/hyprlock 认证规则）。
   programs.hyprlock.enable = true;
 
+  # NixOS 的 programs.hyprlock 模块会强制开启 services.hypridle 并把 hyprland
+  # 拉进系统闭包；空闲守护改由 Home Manager 的 swayidle 负责，这里显式禁用。
+  services.hypridle.enable = lib.mkForce false;
+
   # 自动登录进桌面后立即通过 hyprlock 锁屏；若锁屏启动失败或异常退出则停止会话
   # （SDDM 默认 Relogin=false，会安全退回登录界面而不会死循环）。
   systemd.user.services.hyprlock-autolock = {
